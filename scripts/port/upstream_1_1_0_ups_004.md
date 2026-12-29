@@ -1,0 +1,433 @@
+# UPS-004: SDL3 on the Mac, Apple TV and the browser
+
+The fifth milestone of the
+[upstream 1.1.0 merge plan](upstream_1_1_0_merge_plan.md) (FORK-148): the
+three builds upstream does not have, brought to SDL3 and to upstream's
+Core commit, `9b25caee`, on the `upstream-1.1.0` branch. It follows
+[UPS-003](upstream_1_1_0_ups_003.md), which left Windows and Linux
+building at both widths. Until this stage is done the Mac, Apple TV and
+the browser do not build on the branch.
+
+**Status:** draft, written on 2026-12-29 and not accepted. Nothing on the
+branch was changed for it. [Decisions](#decisions) 1 to 6 are the owner's.
+
+**What the measuring found** ([What was measured](#what-was-measured)):
+most of each build already compiles against SDL3's headers. The browser
+tree fails in 3 of 455 files, the Mac's in 24 of 572 and Apple TV's in 36
+of 498, from seven causes in all, and four of the seven are upstream's own
+new lines that no Apple compiler had read. That is compiling only: none of
+the three was linked or run. One thing the count cannot show was found by
+reading: the browser's own sound output, which the fork built on SDL2's
+queue calls, is not connected on the branch at all.
+
+## What the stage does
+
+- **Moves the browser build to SDL3 3.4.18,** built from source by the
+  pinned toolchain, with the fork's canvas, pause, touch, storage and
+  sound code on it, and `web_asyncify.py` passing against a reviewed list
+  written anew for SDL3.
+- **Moves the Mac build to SDL3:** the development trees, the release
+  tree and its package, the window, the system's fullscreen, HDR Output,
+  the hidden window, the file panels and the updater's dialogs.
+- **Moves the Apple TV build to SDL3:** a static SDL3 with OpenGL ES
+  turned on by two compile definitions (the merge plan's decision 10) and
+  one hunk of the old patch carried over, the remote, the store and the
+  life-cycle events.
+- **Brings the aarch64 development container to SDL3,** which UPS-003
+  moved here, and with it the `i686:a64` lines of the equivalence
+  runner's expected differences.
+- **Carries the new save file to the two places that keep saves their own
+  way:** the browser's storage and backup, and the Apple TV store.
+- **Brings back the checks that were switched off on the branch** for
+  these builds: CI's Mac job, the browser workflow's run on the branch,
+  `test_web_logo.py` and `test_web_touch.sh`.
+
+It does not take upstream's next commit, publish a package, deploy the
+browser build to Pages, or change what the 32-bit Windows and the Linux
+and Windows 64-bit programs do.
+
+## What was measured
+
+On 2026-12-29, with the branch at `34de3c9e`.
+
+**How.** Each tree was configured as its build tool configures it, and
+every file was then compiled for syntax alone with SDL3 3.4.18's headers
+where the tree had SDL2's. Nothing was downloaded: the headers are the
+ones in the branch's `third_party` folder. The browser's tree was done in
+the pinned `emscripten/emsdk:6.0.13` image on the Windows laptop with no
+network. The Mac's and Apple TV's were done on the owner's Mac over
+`ssh mac` (macOS 27.2.1, Xcode 27.3), at low priority, in a scratch folder
+under `/tmp` holding a copy of the branch's files; the folder was deleted
+afterwards and the Mac's clone was not touched. A file that stops at a
+missing include shows nothing after it, and a syntax pass sees no link
+fault, no pause and nothing of what the program does.
+
+| Tree | Files | Compile | Want a header the build writes | Fail |
+|---|---:|---:|---:|---:|
+| Browser, video | 455 | 446 | 6 | 3 |
+| Mac, video | 572 | 539 | 9 | 24 |
+| Apple TV simulator, video | 498 | 456 | 6 | 36 |
+
+The middle column is `port_buildinfo.h` and `port_whats_new_data.h`,
+which a real build makes first; those files are not faults.
+
+**The browser's three files.**
+
+- `port/web/lifecycle.c` (34 errors) includes `<SDL.h>`, declares four of
+  SDL2's internal functions (`SDL_ResetKeyboard`, `SDL_SetKeyboardFocus`,
+  `SDL_SetMouseFocus`, `SDL_SendMouseButton`) and uses SDL2's names for
+  relative mouse mode and button state.
+- `port/web/audio_output.c` (28 errors) is the layer that stood in for
+  SDL2's audio queue calls.
+- `port/src/romdata_tables.c` (3 errors) declares three tables as bytes
+  that upstream's headers now declare as records (`headHat_array_8003E464`,
+  `c_item_entries`, `PitemZ_entries`). It fails in the browser tree alone;
+  why it does not fail in the others was not traced.
+
+**The browser's sound is not connected.** On `main`, `port/src/audio_pc.c`
+includes `port/web/audio_config.h` and `port/web/audio_bridge.inl` under
+`__EMSCRIPTEN__`: the first sets the browser's period and queue depths and
+renames six SDL2 queue calls to the fork's own output
+(`port/web/audio_output.js`, FORK-041), the second is the page's bridge
+to it. On the branch `audio_pc.c` is upstream's rewrite on
+SDL3's audio streams with 5 of `main`'s 10 browser guards put back, and it
+includes neither file. Upstream's code calls `SDL_OpenAudioDeviceStream`,
+`SDL_PutAudioStreamData` and `SDL_GetAudioStreamQueued`, which the old
+renaming would not catch. As it stands the browser game would play through
+SDL3's own browser sound at upstream's desktop period.
+
+**Seven causes on the Mac and Apple TV.** The first four are in both
+trees.
+
+| Cause | Files | Whose line |
+|---|---:|---|
+| `port/include/port_game.h` declares `sprintf`, which Apple's headers define as a macro | 21 | Upstream's, new in `9b25caee` |
+| `port/src/harness_level.c` declares `strchr` inside a function, against the SDK's | 1 | Upstream's, new in `9b25caee` |
+| `port/src/crash_handlers.c` includes `<ucontext.h>`, which Apple's SDK refuses without `_XOPEN_SOURCE` | 1 | Upstream's new file |
+| `port/src/video_thread.c` asks SDL2's `SDL_SysWMinfo` for the Mac's window | 1 | The fork's |
+| `port/include/port_tvos_remote.h` includes `<SDL.h>` | 10 | The fork's (Apple TV only) |
+| `port/src/port_tvos_remote.c` includes `<SDL.h>` | 1 | The fork's (Apple TV only) |
+| `port/src/port_tvos.m` includes `<SDL.h>` | 1 | The fork's (Apple TV only) |
+
+UPS-000's Mac probe found the window through SDL3's window property, so
+the fourth has its answer already.
+
+**The platform guards came across the merge.** Counted in `port`, `src`
+and `include`: `__EMSCRIPTEN__` 172 times on the branch and 175 on `main`,
+`__APPLE__` 246 and 242, the Apple TV tests 183 and 180, moved with
+upstream's break-up of the files they were in. One guard `main` has is not
+on the branch: the form `src/game/stan.c` takes on Apple for clang's
+sanitizer (`main`, line 3472). The count sees a guard that is gone, not
+one whose body no longer fits.
+
+**What still names SDL2**, by the count of lines that do:
+
+| Where | Lines |
+|---|---:|
+| `Dockerfile` (the development image still builds SDL2 beside SDL3) | 24 |
+| `CMakeLists.txt` (the Mac's and Apple TV's branches: `SDL2_MACOS_ROOT`, `SDL2_TVOS_ROOT`) | 21 |
+| `scripts/port/tvos_build.py` and its two tests | 32 |
+| `scripts/port/macos_build.py`, `package_macos.py`, its checks and test | 35 |
+| `.github/workflows/windows-release.yml` (the Mac job) | 12 |
+| `port/fast3d/gfx_hdr.inl`, `gfx_sdl3.cpp` (comments and the Mac's HDR notes) | 21 |
+| `tools/pose_lab/pose_lab.cmake`, `tools/rumble_lab/rumble_lab.cmake` (the lines off Windows) | 5 |
+| `cmake/emscripten.cmake` (`--use-port=sdl2`), `scripts/port/web_build.py` (the licence notice) | 4 |
+| `scripts/port/lp64-arm64.Dockerfile` (`libsdl2-dev`) | 1 |
+
+`scripts/port/web_asyncify_reviewed.txt` has 32 lines, 14 of them naming
+SDL2's internals. `scripts/port/tvos/sdl2-scene.patch` is a patch to
+SDL2's sources.
+
+**The save file.** Ten files of the web app name `eeprom.bin` and none
+names `midas.sav`: `web/src/backup.ts`, its test and
+`persistent-files.ts`, six audits under `web/tools` and
+`web/tests/filesystem.c`. The Apple TV store keeps every file of
+`Data/Saves`, so `midas.sav` falls in its set by its folder, and so would
+the `.bak` and `.tmp` files upstream's save code writes beside it; their
+size against the store's 400 KB was not measured.
+
+**What the machines have.**
+
+- The laptop has the browser toolchain's image and its cache volume, and
+  SDL 3.4.18's source archive inside the `goldeneye-ups` image. The
+  branch's worktree has no `web/node_modules`.
+- The Mac has Xcode, CMake and Ninja from Homebrew, Homebrew's SDL2,
+  Docker, and SDL2 built for both Apple TV SDKs under its clone's
+  `build/tvos/deps`. The SDL3 the probes built there is gone. Its clone is
+  on `main`, 63 commits behind, and its disk has 14 GB free.
+
+**Carried from UPS-000's probes** ([its record](upstream_1_1_0_ups_000.md#what-the-probes-found)),
+each to be checked on the game itself:
+
+- Browser: more functions reach a pause on paper with SDL3 (201 of 1,030
+  in the probe, 62 of them through a pointer), nearly all through SDL's
+  delay; a message box with two buttons needs SDL's pauses on, which the
+  build keeps off; a canvas sized by CSS does not keep the size asked at
+  creation; a touch also arrives as a mouse; the wheel's mouse id is not
+  fixed; SDL3 sets the page's title.
+- Mac: the layer's HDR switch does nothing when set before the first
+  frame; the float attribute cannot be read back; a hidden run stays out
+  of the Dock with `SDL_HINT_MAC_BACKGROUND_APP`.
+- Apple TV: each background event arrives twice; SDL3 supplies the scene
+  delegate, where the app's `Info.plist` names the fork's own; the
+  remote's Menu needs the second hunk of the old patch; whether the game
+  still knows the remote by its shape was not asked; the link line comes
+  from `sdl3.pc`.
+
+## Decisions
+
+1 to 6 are the owner's. The rest are the builder's, written down so that
+the owner can change one.
+
+1. **Where the Mac and Apple TV work is done.**
+   - **From this session, over `ssh mac` (recommended).** Sources are
+     edited on the laptop and a copy of the working tree is sent to a
+     folder of its own on the Mac to build and run; commits are made on
+     the laptop, so one session writes to the branch. The final builds are
+     made from a checkout of the pushed commit, a linked worktree of the
+     Mac's clone in a folder of its own. The owner's clone, its `build`
+     folder and the other checkouts on the Mac are left alone.
+   - **A session on the Mac,** as UPS-000's probes had. It works on the
+     files directly. It starts without this session's history of the
+     merge, and two sessions then write to one branch.
+   Either way a run on the Mac is hidden and out of the Dock, no run reads
+   or writes the player's folders, and a game the owner is playing there
+   is never stopped ([the 64-bit rules](native_64bit_rules.md#macos-trees-and-checks)).
+2. **SDL3 for the Mac's trees.**
+   - **3.4.18 from the pinned archive in every tree (recommended),** as
+     the release tree and Apple TV take SDL2 today. Every build of the
+     fork then has one SDL version, nothing is installed on the owner's
+     Mac with Homebrew, and CI's Mac job builds it once and caches it.
+   - **Homebrew's `sdl3` for the development trees,** as they take
+     Homebrew's SDL2 today. Less to build; its version moves with
+     Homebrew and would differ from the release's.
+3. **The browser's sound.**
+   - **The fork's own output, put back on SDL3's stream calls
+     (recommended).** The same seam as before: open, put, queued, clear
+     and pause go to `port/web/audio_output.c` in the browser build, with
+     the browser's period and queue depths. FORK-041 records why the
+     fork does not play through SDL's browser sound: SDL2's ran on the
+     game's own thread, so a long frame or a level load buzzed. The
+     sound audits are written against the fork's output.
+   - **SDL3's own browser sound.** UPS-000's probe heard a tone through
+     it. It would retire the fork's output and its audits' figures.
+     Whether SDL3's still runs on the game's thread was not read, and
+     nothing has measured it on the game.
+4. **What is built, and where it goes.** Recommended: nothing is
+   published and nothing replaces what the owner has installed.
+   - The Mac's release package is built and checked on the Mac and not
+     published. The game for the owner's play runs from a folder of its
+     own with a copy of the owner's saves. A local build is never offered
+     an update ([the update plan](self_update_plan.md)).
+   - The Apple TV app goes on the owner's Apple TV under a bundle
+     identifier of its own, so the installed game and its saves stay as
+     they are. The ROM reaches only that install
+     ([the Apple TV plan](apple_tv_plan.md)).
+   - The browser build is served on the laptop's network for the sitting
+     and is never deployed to Pages from the branch.
+5. **The owner's sittings.** The merge plan asks that each of the three be
+   played. Recommended, three sittings of about 15 to 20 minutes each:
+   - **Mac:** a mission with keyboard and mouse and with a controller,
+     the system's fullscreen by the game and by the green button, a
+     second start with HDR Output saved on, on the HDR display.
+   - **Apple TV:** the remote through the menus and a mission, Menu
+     leaving to the Home screen from the game's first screen, a
+     controller, the TV button and back.
+   - **Browser:** Chrome on the laptop and Chrome on the tablet: a
+     mission with sound, touch on the tablet, a save that is still there
+     after the page is loaded again.
+6. **Downloads, asked before each.** Expected:
+   - the Sentry SDK's pinned commit on the Mac, if the release tree's
+     copy there is not that commit (a `git fetch`, a few kB to 15 MB);
+   - the web app's packages in the branch's worktree
+     (`bun install --frozen-lockfile`; from bun's cache on the laptop
+     where it has them);
+   - the Ubuntu packages an aarch64 image build fetches on the Mac, every
+     layer counted.
+   SDL 3.4.18's source archive is copied from the laptop to the Mac and
+   into the browser build, so it is not downloaded again. CI fetches it by
+   its SHA-256 on GitHub's runners.
+7. **Order of the work.** The browser first, since it is built on the
+   laptop and its sound is the stage's largest unknown; then the Mac;
+   then Apple TV, which shares the Mac's fixes; then the aarch64
+   container.
+8. **Shared files.** A change for one of these builds goes behind
+   `__EMSCRIPTEN__`, `__APPLE__` or the Apple TV test, or in a platform
+   file, and upstream's line stays as written for the others. After each
+   task that touches a shared file the 32-bit Windows program's loaded
+   code and data are compared with the task's start, and the 64-bit gate
+   is run. UPS-003's last fix showed why: an include moved for every
+   platform changed the Windows program.
+9. **Upstream's lines that Apple's compiler refuses.** `port_game.h`'s
+   `sprintf`, `harness_level.c`'s `strchr` and `crash_handlers.c`'s
+   include are guarded for Apple and left as written elsewhere. Whether
+   upstream's crash report file is built on the Mac at all, beside the
+   fork's Sentry reporting, follows what UPS-002's decision 3 has on
+   Windows.
+10. **Apple TV's patch.** The second hunk of `sdl2-scene.patch`, written
+    again for SDL3's `SDL_uikitview.m`, lives beside the old one as
+    `scripts/port/tvos/sdl3-menu.patch`, and `tvos_build.py` applies it
+    whole or stops. The old patch goes with SDL2.
+11. **The browser's pauses.** The reviewed list is written from SDL3's
+    own call graph, each line read against SDL3's source, and no line is
+    carried over by name. A function that really pauses is never
+    reviewed away. If more of the build is instrumented than with SDL2
+    and Render ms rose, SDL's delay is kept out of the instrumented set
+    before anything else is tried.
+12. **The saves of players who already have one.** The game imports
+    `eeprom.bin` the first time it finds no `midas.sav` (UPS-002). The
+    browser's storage and the Apple TV store keep both files, a backup
+    made by the branch's web app holds `midas.sav`, and a backup made
+    before the merge still restores.
+13. **CI for the branch.** The Mac test job's condition comes off, its
+    SDL3 built from the pinned archive and cached. The browser workflow
+    is started by hand on the branch; its deploy runs on `main` alone
+    already. `main`'s workflows are not touched before the landing.
+14. **SDL2 in the images.** The development image keeps SDL2 beside SDL3
+    until the landing, for `main`'s checkouts and the benchmark tools'
+    builds of commits from before the merge.
+15. **The inventory** is updated on the branch with each change, in the
+    entries the change touches (FORK-027, FORK-041, FORK-082, FORK-123
+    and FORK-130 above all), and the record of the stage is kept on
+    `main`, as in UPS-003. No `WHATS_NEW.md` line is written before the
+    landing.
+
+## Tasks
+
+1. **Ready the branch.** Merge `main`. Put SDL 3.4.18's archive where the
+   browser build and the Mac's tools take it. Make the folder on the Mac
+   (decision 1). Build `main`'s browser build and `main`'s Mac game as
+   the "before" of the measurements.
+2. **The browser links.** `web_build.py` builds SDL 3.4.18 for the
+   browser from the archive, once, in the toolchain's cache;
+   `cmake/emscripten.cmake` links it in place of the SDL2 port; the
+   licence notice is SDL3's. `port/web/lifecycle.c` on SDL3's public
+   calls, with what it took from SDL2's internals done another way;
+   `romdata_tables.c`.
+3. **The browser's sound** (decision 3).
+4. **The browser's pauses** (decision 11): the reviewed list,
+   `web_asyncify.py` passing, `test_web_asyncify.py`.
+5. **The browser's page.** The canvas's size set after creation, touch
+   and mouse told apart as `port/web/touch.c` expects, the two-button
+   boxes, the page's title; `midas.sav` in the web app's storage, backup
+   and restore (decision 12); the web app's type check, tests and audits;
+   `test_web_logo.py`, `test_web_touch.sh`; the room.
+6. **The Mac compiles and links.** `macos_build.py` and the Mac's
+   branches of `CMakeLists.txt` and the two labs on SDL3 (decision 2);
+   the four causes (decision 9); `stan.c`'s guard; the link and
+   `macos_link_check.py`; the headless and video trees.
+7. **The Mac's window.** The window from SDL3's property, the system's
+   fullscreen, HiDPI, the hidden window out of the Dock, HDR Output from
+   the first frame, the ROM and save panels and the dropped file, the
+   updater's dialogs, the controller's trigger effect. Each Mac branch
+   UPS-002 moved by reading is compiled and exercised here.
+8. **The Mac's checks and package.** `macos_harnesses.sh`, the gate and
+   the clang narrowing list on the Mac tree, `lp64_boot.py`, the platform
+   cases, the mission smoke and the play sets; `package_macos.py`, its
+   checks and test; CI's Mac job (decision 13).
+9. **Apple TV.** `tvos_build.py` builds a static SDL3 with the two
+   definitions and the Menu patch (decision 10); the three files on
+   SDL3's header; `SDL_main` and the virtual joystick under their SDL3
+   names; the scene delegate the `Info.plist` names; a life-cycle handler
+   that does nothing the second time; the remote's shape; the store with
+   `midas.sav` and its neighbours measured against the limit; the app in
+   the simulator; `test_tvos_build.py`, `test_tvos_cmake.py`.
+10. **The aarch64 container.** `lp64-arm64.Dockerfile` with SDL3 from the
+    pinned archive, built on the Mac under the branch's own image name;
+    the gate there; the `i686:a64` and libm lines of
+    `lp64_equiv_expected.txt`; the guides that name the `goldeneye` image.
+11. **Verify** as below, with the owner's three sittings (decision 5).
+12. **Record.** The inventory on the branch, this plan's record, the
+    merge plan's status row, FORK-148, the Mac, Apple TV and web target
+    plans' status tables, and what is left for UPS-005.
+
+## Verification
+
+Of the merge plan's ten items this stage must meet 9 and 10, with 2, 3 and
+6 still holding everywhere, and 7 and 8 as below.
+
+- **Nothing else moved.** The 32-bit Windows program is identical in
+  loaded code and data at the stage's end to its start
+  (`compare_win32.py`), or each difference is explained. The 64-bit gate
+  and the harnesses pass as UPS-003 left them.
+- **Browser:** `web_build.py video` and `files` link; `web_asyncify.py`
+  passes; the web app's type check and tests; the workflow's audits
+  (launcher, room, startup, stage, touch, storage, filesystem, sampler);
+  the sound audits; a ROM smoke of the core build. Render ms on the
+  branch beside `main`, played twice in opposite order.
+- **Mac:** the headless and video trees build with no new warning; the
+  gate, `narrowing --check` and `lp64_boot.py --expect-run`;
+  `macos_harnesses.sh`; the platform cases with the Dock watch on; the
+  mission smoke 20 of 20 and the play sets; the hand gallery beside
+  `main`'s Mac game on the same Mac, every differing cell looked at; a
+  hidden smoke benchmark and `late_load_audit.py` beside `main`'s Mac
+  game; the package's checks.
+- **Apple TV:** the device's and the simulator's SDL3 build; the app
+  builds and starts in the simulator and plays a stage there; the build
+  tool's tests.
+- **Saves:** a browser storage and an Apple TV store that hold only
+  `eeprom.bin` come up with the player's game; a `midas.sav` written on
+  one platform loads on another.
+- **aarch64:** the gate in the container, and the equivalence runner's
+  `i686:a64` cases with every expected difference's cause named.
+- **The owner's sittings** (decision 5).
+
+Not checked in this stage: a published package, the Pages site, a Steam
+Deck, multiplayer with more than one player, and the Menus stage's rows
+on Apple TV (`test_tvos_menu_rows.py`, UPS-007).
+
+## Stops
+
+The builder stops and asks the owner when:
+
+- SDL3 lacks something one of the three builds needs and the only way to
+  it is a change to SDL3's own files beyond the Menu hunk;
+- a function the browser build calls through a pointer really pauses;
+- the browser's Render ms, or the Mac game's frame cost or load, is worse
+  than `main`'s beyond the runs' range and keeping SDL's delay out of the
+  instrumented set does not settle it;
+- a player's existing save would not come across in the browser, on Apple
+  TV or on the Mac;
+- a fix for one of these builds cannot be had without changing the 32-bit
+  Windows program or the Linux and Windows 64-bit ones;
+- the Mac's free disk, 14 GB today, will not hold the trees;
+- signing or installing on the Apple TV needs more of the owner's Apple
+  account than `tvos_build.py` uses today;
+- a download is needed that decision 6 does not name.
+
+## Estimate
+
+About 6 working sessions, and it could be 4 to 10, with the owner's three
+sittings beside them. It is a guess, resting on: 63 failing files in
+seven causes, most of them one line each; UPS-003, guessed at 8 sessions
+and done in the sessions of two days; and three things whose size is not
+known until they run, the browser's sound, the browser's pause list and
+what each game does when it first starts on SDL3. The first figure worth
+trusting comes when the browser build first plays, at the end of Task 3.
+
+Jobs measured so far: the syntax pass over the browser tree took 34
+seconds on the laptop, and over both Apple trees 15 seconds on the Mac
+with the copy of the files. CI's browser run takes about 9 minutes and its
+Mac job about 16. A browser build, a Mac release tree, an SDL3 build for
+Apple TV and the aarch64 image are not timed on this branch; each gets its
+estimate when it starts.
+
+## For the landing
+
+- SDL2 leaves the development image, `tvos_build.py`'s old patch and the
+  workflows (decision 14).
+- The Mac's package holds SDL3's library in place of SDL2's. That the
+  in-game update from the last SDL2 release carries it is checked before
+  the merged release, in UPS-011.
+- The Apple TV app goes back to its own bundle identifier.
+- A browser player's stored `eeprom.bin` is imported at the first start
+  on the merged build; the Pages site is deployed from `main` only.
+- The render time measured beside `main`'s x64 game in UPS-003 is not
+  traced (owner's decision, 2026-12-29).
+- The fault from the owner's play of UPS-002 (the watch-raise animation
+  after a window switch) is still to trace, and the Mac game is checked
+  for it at its sitting.
+
+## What was done
+
+Nothing yet: the plan is a draft.

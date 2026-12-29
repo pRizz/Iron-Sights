@@ -11,7 +11,8 @@ done (2026-12-27), UPS-001, upstream's Cleanup commit, done on the
 done on the 32-bit Windows build there (2026-12-28) with one fault from
 the owner's play open, UPS-003 done there on Windows x64 and Linux
 with the owner's play of the x64 game and the Linux packages built and
-checked (2026-12-29),
+checked (2026-12-29), UPS-004's plan drafted and not yet accepted
+(2026-12-29),
 and every other milestone at
 "Not started". `main` holds
 none of upstream's 1.1.0 code. One of the plan's first nine questions had
@@ -525,7 +526,9 @@ with those builds moved to SDL3. For it two 64-bit trees of the branch
   before, found its type list stale and one 64-bit fault behind it,
   fixed. CI on the branch passes its three test legs at `cde721c5`, on its second run.
 - Measured beside `main`'s x64 game, hidden: render time is up 0.02
-  to 0.06 ms a frame in three of six cells, beyond the runs' range,
+  to 0.06 ms a frame in three of six cells, beyond the runs' range
+  (not traced, by the owner's decision of 2026-12-29: "We are ok not
+  investigating the render-time rise"),
   with the profile showing the display-list walk level; loading is
   longer (Dam 131 to 315 ms), which is upstream's own work at load;
   no stage has a new late load; the hand gallery from the x64 game is
@@ -556,7 +559,30 @@ with those builds moved to SDL3. For it two 64-bit trees of the branch
   network (FORK-031). None is published, and none was tried on a
   Linux desktop or a Steam Deck.
 
-**Sources:** `scripts/port/upstream_1_1_0_ups_003.md`,
+**UPS-004 (SDL3 on the Mac, Apple TV and the browser), plan drafted on
+2026-12-29 and not accepted:**
+[its plan](../scripts/port/upstream_1_1_0_ups_004.md) covers the three
+builds upstream does not have, the aarch64 development container, and
+the new save file in the browser's storage and the Apple TV store.
+
+- Measured on the branch at `34de3c9e`, every file compiled for syntax
+  against SDL3 3.4.18's headers, the browser's tree in the pinned
+  toolchain image on the laptop and the Mac's and Apple TV's on the
+  owner's Mac over SSH in a scratch folder: 3 of 455 files fail in the
+  browser tree, 24 of 572 in the Mac's and 36 of 498 in Apple TV's.
+- Seven causes on the Apple trees, four of them upstream's new lines
+  that Apple's compiler refuses (`port_game.h`'s `sprintf` alone is 21
+  files) and three the fork's own SDL2 includes and window call.
+- Found by reading: the browser's own sound output (FORK-041) is not
+  connected on the branch, since upstream's sound code now calls
+  SDL3's audio streams and the fork's layer renamed SDL2's queue
+  calls.
+- Nothing was linked or run, nothing was downloaded, and nothing on
+  the branch was changed. The plan's first six decisions are the
+  owner's.
+
+**Sources:** `scripts/port/upstream_1_1_0_ups_004.md`,
+`scripts/port/upstream_1_1_0_ups_003.md`,
 `scripts/port/upstream_1_1_0_ups_002.md`,
 `scripts/port/upstream_1_1_0_ups_001.md`,
 `scripts/port/upstream_1_1_0_merge_plan.md`,
