@@ -646,8 +646,9 @@ and upstream's dated crash logs.
 - Late loads. `late_load_audit.py` toured the 26 stages on each game; no
   shader compiled in play on either. `--compare` finds 18 stages with the
   same late events by kind and name and 8 where the branch has fewer:
-  five fewer 8x8 uploads in each of the six multiplayer arenas and one
-  fewer 32x32 upload on Surface 1 and 2. No stage has a new late load.
+  five fewer 8x8 uploads and one fewer 8x12 upload in each of six
+  multiplayer arenas, and one fewer 32x32 upload on Surface 1 and 2. No
+  stage has a new late load.
   Both audits ran beside other jobs, so their timings (frames over
   budget, load milliseconds) are not recorded here; the stage's record on
   `main` has what a quiet rerun gave.
