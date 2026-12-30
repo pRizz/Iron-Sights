@@ -521,21 +521,27 @@ changed the 32-bit Windows program (48 bytes of code); with the guard
 `compare_win32.py commits` finds that program identical in loaded code and
 data. The x86_64 build did not need it.
 
-On the `upstream-1.1.0` branch (FORK-148, UPS-004 Task 11) a repeated
-capture no longer has to match to the byte. In the owner's sitting the
-Apple TV's icon screen stood at 0 and went away with no icons. The stage
-draws each icon twice on black and twice on white and gives up on all 38
-when one repeat differs. In the Apple TV simulator it gave up at icon 1 on
-the branch and on `main` alike, and a log line added for the check showed
-why: 3 to 6 of a capture's 9.4 million colour values differed, most by a
-step or two of 255 and once by 36, which is Apple's OpenGL ES drawing a
-pixel or two differently from one frame to the next. `portIconSamePicture`
-(`port/include/port_icon_compare.h`) adds the differences up and takes a
-total of up to 1,024 steps, about one pixel turned from black to white, as
-the same picture; the log line of a refusal gives how many values and by how much.
-The rule holds on every platform, for the in-process stage and the worker.
-`test_icon_progress.sh` covers it at both widths.
-With it, and with the stage's 60-second limit raised for the check alone,
-two simulators each made all 38 icons, in 127 and 128 seconds; `main`'s app
-gave up at icon 1 beside them in two runs of two. The Apple TV itself has
-not run it yet.
+On the `upstream-1.1.0` branch (FORK-148, UPS-004 Task 11) the Apple TV
+makes its icons with HDR Output off. In the owner's sittings its icon screen
+stood at 0 and went away with no icons. The second time its log was kept:
+"empty/clipped icon 1", then OpenGL error 0x0500. HDR Output, on from the
+first start since TV-006, gives every target a half-float picture, and the
+stage reads its captures back as bytes, which OpenGL ES refuses of one, so
+each capture was blank. `gl_hdr_sync` (`port/fast3d/gfx_hdr.inl`, tvOS only)
+now holds HDR Output off while the stage draws and starts it after. The
+simulator has no HDR Output; with every target made half-float there by a
+temporary switch it failed with the same line and the same error, and not
+with that line without. `main` has the same code, so a fresh install of its
+app should fail the same way; the owner's had made its icons before TV-006.
+
+The first try blamed a stray pixel, which was wrong for the Apple TV. That
+change stays: a repeated capture no longer has to match to the byte.
+`portIconSamePicture` (`port/include/port_icon_compare.h`) adds the
+differences up and takes up to 1,024 steps of 255 in all, about one pixel
+turned from black to white, as the same picture, and a refusal's log line
+says how many values differ and by how much. It is for the Apple TV
+simulator, whose software renderer draws a pixel or two differently from one
+frame to the next, on `main` too. It does not cure it: two simulators made
+all 38 icons once (with the stage's 60-second limit raised for the check),
+and later runs were still refused at icon 1 by 348 values.
+`test_icon_progress.sh` covers the rule at both widths.

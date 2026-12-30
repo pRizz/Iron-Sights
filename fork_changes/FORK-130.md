@@ -1146,5 +1146,24 @@ device and cannot tell which it is on, and the choice costs Windows nothing:
 
 WebKit is Playwright's, with one short run of each; the Chrome runs were in
 the order 1, 0, 0, 1. Chrome's frame times on the Mac do not show the
-difference (13 and 14 ms), only the time the run took. No iPad was timed:
-the owner's second try on it is what shows the cause was this.
+difference (13 and 14 ms), only the time the run took. On the owner's second
+try the iPad was faster, still slower than the published game, and touch did
+not move the menu cursor.
+
+Both of those come from one more line of upstream's: `allow_hidpi`, on for
+every platform (`port/src/video.c`). The page sizes the framebuffer in the
+screen's real pixels (`portWebResizeFramebuffer`), and SDL3 multiplied that
+by the screen's density again, so at an iPad's density of 2 the game drew
+4096x3072 for 2048x1536, with the pointer on another scale than the page's.
+The line is compiled out in the browser build now, as it already was on
+Apple's platforms (FORK-093). `touch-game-audit.mjs` at an iPad's size
+(`MIDAS_TABLET=1`) failed on the framebuffer's size before; after, it passes
+whole in Chrome on the laptop and in WebKit on the Mac, menus worked by the
+touch cursor included. Run in Tasks 1 to 5 it would have found this: the
+benchmark's page has a density of 1, and so had the laptop's sitting.
+
+Beside the published game in WebKit on the Mac (600 ticks of the Dam walk,
+mean frame interval): 19.2 and 19.0 ms published, 17.6 ms the branch at
+1024x768. At 2048x1536 the branch takes 18.9 and 18.6 ms; the published
+game's run at that size gave no result in three tries (not looked into), so
+it is not compared there.

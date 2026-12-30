@@ -2477,7 +2477,8 @@ Nothing was installed on the Apple TV and nothing signed for it.
 **The owner's sitting (UPS-004 Task 11, 2026-12-29).** The branch's app
 under its own bundle identifier was installed and played on the Apple TV.
 One fault was named: the weapon icons' screen stood at 0 and was skipped.
-FORK-019 has the cause found in the simulator and the change. `main`'s app
-had made all 38 on the same Apple TV, so the device's own log is still
-wanted: that the simulator's cause is the device's is likely, not shown,
-until the owner's second try.
+A first change, for a cause seen in the simulator, did not help. The
+installer made for the second try started the game and kept its log, which
+named the real one: HDR Output's half-float picture cannot be read back as
+bytes (FORK-019). HDR Output now waits until the icons are made. The owner
+has not tried that build yet.
