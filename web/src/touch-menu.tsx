@@ -25,9 +25,14 @@ export function TouchMenu(props: {
     const position = (event: PointerEvent) => {
         // SDL receives cursor motion only; it must never see a touch-down mouse
         // press. Select goes through the existing native A-button pulse on tap-up.
+        // SDL3 listens to pointer events alone, where SDL2 took mousemove. No contact
+        // has the ID -1, so this event is never taken for the finger's own.
         props.canvas().dispatchEvent(
-            new MouseEvent('mousemove', {
+            new PointerEvent('pointermove', {
                 bubbles: true,
+                pointerId: -1,
+                pointerType: 'mouse',
+                button: -1,
                 clientX: event.clientX,
                 clientY: event.clientY,
             }),

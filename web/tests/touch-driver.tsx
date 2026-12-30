@@ -43,12 +43,16 @@ let picker!: HTMLInputElement;
 const [fileMenu, setFileMenu] = createSignal(false);
 const [message, setMessage] = createSignal(false);
 const canvas = document.createElement('canvas');
-canvas.addEventListener('mousemove', (event) => {
+// As SDL3 listens: pointer events only, and a cursor only from a mouse's.
+canvas.addEventListener('pointermove', (event) => {
+    if (event.pointerType !== 'mouse') throw new Error('Menu motion was not a mouse pointer');
+    if (event.buttons !== 0) throw new Error('Menu synthesized a mouse press');
     cursor = [event.clientX, event.clientY];
 });
-canvas.addEventListener('mousedown', () => {
-    throw new Error('Menu synthesized a mouse press');
-});
+for (const type of ['mousedown', 'pointerdown'])
+    canvas.addEventListener(type, () => {
+        throw new Error('Menu synthesized a mouse press');
+    });
 document.body.append(canvas);
 const [state, setState] = createSignal<Playback>({ kind: 'playing' });
 const game = {

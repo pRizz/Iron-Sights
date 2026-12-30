@@ -1150,7 +1150,8 @@ difference (13 and 14 ms), only the time the run took. On the owner's second
 try the iPad was faster, still slower than the published game, and touch did
 not move the menu cursor.
 
-Both of those come from one more line of upstream's: `allow_hidpi`, on for
+The speed, and part of the cursor's fault, come from one more line of
+upstream's: `allow_hidpi`, on for
 every platform (`port/src/video.c`). The page sizes the framebuffer in the
 screen's real pixels (`portWebResizeFramebuffer`), and SDL3 multiplied that
 by the screen's density again, so at an iPad's density of 2 the game drew
@@ -1158,9 +1159,11 @@ by the screen's density again, so at an iPad's density of 2 the game drew
 The line is compiled out in the browser build now, as it already was on
 Apple's platforms (FORK-093). `touch-game-audit.mjs` at an iPad's size
 (`MIDAS_TABLET=1`) failed on the framebuffer's size before; after, it passes
-whole in Chrome on the laptop and in WebKit on the Mac, menus worked by the
-touch cursor included. Run in Tasks 1 to 5 it would have found this: the
-benchmark's page has a density of 1, and so had the laptop's sitting.
+whole in Chrome on the laptop and in WebKit on the Mac. Run in Tasks 1 to 5
+it would have found this: the benchmark's page has a density of 1, and so had
+the laptop's sitting. The dead menu cursor had a second cause, which that
+audit did not see: the page's event was one SDL3 does not listen to
+([FORK-028](FORK-028.md)).
 
 Beside the published game in WebKit on the Mac (600 ticks of the Dam walk,
 mean frame interval): 19.2 and 19.0 ms published, 17.6 ms the branch at

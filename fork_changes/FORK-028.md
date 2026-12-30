@@ -366,6 +366,7 @@ guide](../web/README.md),
 [N64 layout audit](../web/tools/touch-n64-audit.mjs),
 [gesture-surface audit](../web/tools/touch-surface-audit.mjs),
 [private game audit](../web/tools/touch-game-audit.mjs),
+[its menu cursor check](../web/tools/touch-cursor-audit.mjs),
 [Linux game runner](../web/tools/linux-game-audit.sh),
 [Pages checks](../.github/workflows/web-pages.yml),
 [web CMake](../cmake/emscripten.cmake), [focus reset](../port/web/lifecycle.c),
@@ -537,3 +538,24 @@ pass; an isolated Windows build (`build_win/touch-clearance`) compiles, and the
 render gallery regenerated from it with zero changed images. Not yet run: the
 browser build with the real ROM, or a physical iPad, so the drop's look and the
 lift's size on a device are unreviewed.
+
+**On the `upstream-1.1.0` branch (FORK-148, UPS-004 Task 11):** a finger did
+not move the menu cursor at all, found by the owner on an iPad. The overlay
+gave SDL the finger's place as a `mousemove` event; SDL2 listened to that,
+and SDL3 listens to the canvas's pointer events alone. `touch-menu.tsx` now
+sends a `pointermove` of pointer type `mouse`, with no button and the ID -1,
+which no finger has.
+
+No check had seen it. `touch-game-audit.mjs` reached Dam by taps, and a tap
+also presses A, on a row the menus highlight by themselves; the page fixture
+listened to `mousemove` too. The fixture now listens as SDL3 does, and the
+game audit first drags a finger over the Files menu and reads the game's own
+`cursor_h_pos` and `cursor_v_pos` (`touch-cursor-audit.mjs`, which needs the
+local `build/web/video` the site was made from). Before the change the cursor
+stayed at (155, 128) under a drag through four points; after it, it is within
+half a unit of each, of 440 by 330, in Chrome on Windows and in WebKit on the
+Mac at an iPad's size, and in Chrome at a phone's.
+`touch-slider-audit.mjs` and the 007 slider, list, weapon-list and naming
+steps of `touch-options-audit.mjs` pass too; that audit's Player Options step
+fails on the published game as well, whose seats no longer wait, and its bind
+and device steps were not run.

@@ -6,6 +6,7 @@ import { resolve } from 'node:path';
 import { launchAuditBrowser } from './browser-choice.mjs';
 import { installGameProbe } from './native-game-audit.mjs';
 import { observeAudio, readAudio } from './audio-observer.mjs';
+import { auditTouchCursor } from './touch-cursor-audit.mjs';
 import { auditTouchWatch } from './touch-watch-audit.mjs';
 import { auditFramePace } from './frame-pace-audit.mjs';
 import {
@@ -58,7 +59,7 @@ if (kind === 'chromium') {
 // the control for its step below.
 const frameGate = process.env.MIDAS_FRAME_GATE !== '0';
 await installGameProbe(page, {
-    readMemory: !!process.env.MIDAS_TOUCH_WATCH_MAP,
+    readMemory: true,
     env: frameGate ? {} : { GE_WEB_FRAME_GATE: '0' },
 });
 await page.addInitScript(observeAudio);
@@ -258,6 +259,7 @@ try {
         await expect(page.locator('.touch-controls button')).toHaveCount(0);
         if (step < 10) await page.screenshot({ path: resolve(output, `navigation-${step}.png`) });
         if (await page.evaluate(() => midasAuditGame._portWebFileMenuMetric(0))) {
+            if (!filesChecked) await auditTouchCursor(page, kind, origin);
             filesChecked = true;
             await expect(page.locator('.touch-n64')).toHaveCount(0);
             await expect(
