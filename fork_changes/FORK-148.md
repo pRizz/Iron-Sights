@@ -8,13 +8,12 @@ baseline in [FORK_CHANGES.md](../FORK_CHANGES.md) is unchanged at
 `adfbbf81`, and the plan's own status table has UPS-000, the SDL3 probes,
 done (2026-12-27), UPS-001, upstream's Cleanup commit, done on the
 `upstream-1.1.0` branch (2026-12-27), UPS-002, upstream's Core commit,
-done on the 32-bit Windows build there (2026-12-28) with one fault from
-the owner's play open, UPS-003 done there on Windows x64 and Linux
+done on the 32-bit Windows build there (2026-12-28), UPS-003 done there on Windows x64 and Linux
 with the owner's play of the x64 game and the Linux packages built and
 checked (2026-12-29), UPS-004, the browser, the Mac, Apple TV and the
 aarch64 container on SDL3, done there with the owner's sittings
-(2026-12-30), UPS-005 done there but for the owner's play (Tasks 1 to 7 of 8,
-2026-12-30), and every other milestone at "Not started". `main` holds
+(2026-12-30), UPS-005, upstream's Rendering commit, done there with the
+owner's play on Windows x64 (2026-12-30), and every other milestone at "Not started". `main` holds
 none of upstream's 1.1.0 code. One of the plan's first nine questions had
 no recommendation and is still open (below); the owner's tenth decision
 came out of the probes.
@@ -260,9 +259,8 @@ only. Upstream's Core commit is merged on the branch (`0be4ad3b`,
   screen to a window and back, Bond's watch-raise animation at a pause
   felt about twice as fast. It is not reproduced or traced, and whether
   `main`'s game does it is not known; the play's log shows frames after
-  the switch on which the pacer waited 0.0 ms. The stage plan's last
-  block has what is known, and it is to be traced before the branch
-  lands.
+  the switch on which the pacer waited 0.0 ms. Closed on 2026-12-30:
+  it is the original game's behaviour (UPS-005's last item below).
 - The driven play (2026-12-28, `ca1d565e` on the branch): the owner
   pressed the step written as their own play, so the session drove the
   branch's game hidden with the harness's switches beside a copy of
@@ -718,7 +716,14 @@ does not keep its value over a restart. Tasks 1 to 7 are done on the branch:
   letters when first drawn, 1 to 2 ms in all on the three stages timed.
 - The 64-bit checks pass, every platform builds, and the branch's CI passes;
   the plan's Task 7 has each platform's checks.
-- Not done: the owner's play on Windows and the closing record.
+- The owner played the x64 game on 2026-12-30 (build 1445 of `fb21fcef`)
+  and found it good but for the fast watch raise of UPS-002, which they met
+  again. That is the original game's own: each opening of the watch in a
+  mission is a tenth faster than the last, up to 1.7 times, until the next
+  level load. The raise takes 80 ticks at the first opening and 48 from the
+  seventh, the same on the branch and on `main`'s game. Nothing was
+  changed. HDR Paper White on an HDR picture and VRR on a VRR display are
+  still unseen.
 
 **Sources:** `scripts/port/upstream_1_1_0_ups_005.md`,
 `scripts/port/upstream_1_1_0_ups_004.md`,

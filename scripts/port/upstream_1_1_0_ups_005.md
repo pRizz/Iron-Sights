@@ -7,11 +7,11 @@ upstream's commit `172bc0d3`, "Rendering: Vulkan, HDR, HD Font", on the
 which left every platform the fork ships building and played on SDL3.
 
 **Status:** accepted by the owner on 2026-12-30 with its recommendations.
-Tasks 1 to 7 are done on the branch the same day
+Done on the branch the same day: all eight tasks
 ([Tasks 1 and 2](#tasks-1-and-2-done), [Tasks 3 and 4](#tasks-3-and-4-done),
-[Tasks 5 to 7](#tasks-5-to-7-done)); Task 8, the owner's play on Windows and
-the closing record, is not started. The plan below was measured in a
-throwaway worktree, since removed.
+[Tasks 5 to 7](#tasks-5-to-7-done), [Task 8](#task-8-done)), with the
+owner's play on Windows x64. The plan below was measured in a throwaway
+worktree, since removed.
 
 **What the measuring found** ([What was measured](#what-was-measured)): this
 is a small merge. Six files conflict, and a trial of it built at 32 and at
@@ -389,6 +389,78 @@ and after with font files.
 
 **Not checked:** HD Font on a Mac or a Linux desktop with real font files, a
 VRR display, and HDR Paper White on an HDR display.
+
+### Task 8, done
+
+Done on 2026-12-30 with the branch at `fb21fcef` (build 1445).
+
+**The folder.** The Windows x64 play folder,
+`build_win64\upstream-1.1.0-play` in the main checkout, was given the new
+game with the owner's saves and settings from their play of UPS-003 left in
+place, and copies of two of Windows' own fonts under the names HD Font looks
+for, for the owner's trial on this laptop only. Hidden runs of a copy
+reached the file select past the intro, loaded the save, showed HD Font's
+row and its letters in the menus, and played Dam.
+
+**The owner's play:** "Mostly good; the only issue we have is that I did
+reproduce the fast animation when switching to and from windowed." The
+owner did not go through the list line by line. The play's log shows about
+six minutes: Dam twice and Archives, at 120 frames a second in play and 60
+with the watch up, HD Font drawing both fonts from the files and then turned
+off, HDR Paper White changed from 200 to 480 and saved, display settings
+saved seven times, no error and a clean exit.
+
+**The fast watch animation is the original game's, not a fault.** The watch
+rises and falls at `watch_transition_time`, which is 0.91 at each level load
+and which `trigger_solo_watch_menu` multiplies by 1.1 at every opening, up
+to 1.7. By the seventh opening in a mission the raise takes 0.6 of its first
+time, and it starts again at the next level load. The first upstream release
+the repository holds (`718a122f`) has the same lines, from the game's own
+data, and nothing in them reads the window or the frame rate. Changing the
+display mode from the watch takes openings of it, and the owner's log has
+six in Archives.
+
+Measured hidden on Dam, the watch opened ten times, ticks of the raise at
+120 a second:
+
+| Game | Openings 1 to 10 |
+|---|---|
+| The branch, x64, build 1445 | 80, 74, 66, 60, 56, 50, 48, 48, 48, 48 |
+| The same, `set fullscreen` to full screen and back during the first opening | the same ten figures |
+| `main`'s 32-bit game, build 1271 | the same ten figures |
+
+The middle row says little of a real switch: its window was hidden, and the
+log does not show that Windows changed anything. The case rests on the code,
+on `main`'s game doing the same and on the pace of the owner's own log,
+which is right after each switch. The unpaced frames noted in UPS-002 are
+not the cause. Nothing was changed. Fast Pause (Port Options) holds the
+watch at the fastest rate from the first opening; no setting holds it at
+the first rate.
+
+**Verification, item by item:** pictures, fonts, the settings checks, the
+64-bit checks, the cost and the platforms are Tasks 3 to 7's; Skip Intro
+was on for the owner's play. **Not verified:** HDR Paper White on an HDR
+picture, since the play's log has no line of HDR Output starting and
+Windows' HDR was off when the game started; VRR on a VRR display; HD Font
+with real files on a Mac or a Linux desktop. The log does not say which VSync
+choices or which glass the owner tried. The Linux release packages were
+not rebuilt since UPS-003.
+
+**Left for UPS-006**, which merges `002c4b4a`, "Input and sound":
+
+- Its new settings may already have rows held on the second list of
+  upstream's keys, from this stage's table of 123. A row whose code arrives
+  leaves the list, and one that a fork setting already covers gets one
+  owner, as decision 6 did here.
+- Input that a page or a watch row needs is checked for keyboard, mouse,
+  gamepad and browser touch; anything new on the page's side of SDL3 speaks
+  pointer events (FORK-028).
+- The browser's sound has a pump of its own since UPS-004.
+
+**Left for a later stage or the landing:** HDR Paper White and VRR on a
+display that has them; which page shows Skip Intro (UPS-007); Frigate's one
+missing picture in the Apple TV simulator; what UPS-004 left, but for the
+watch-raise fault, which is closed.
 
 ## Verification
 
