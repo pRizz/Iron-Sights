@@ -109,6 +109,8 @@ criteria_deposit
 criteria_picture
 criteria_roomentered
 dummy_struct
+fontpic
+fontset
 jpncacheitem
 jpncharpixels
 object_animation_controller

@@ -780,3 +780,13 @@ On the laptop with these changes: the gate over `gate`, `gate-video` and
 and `lp64_overlays.py check --no-defects` pass; `compare_win32.py commits
 HEAD WORKTREE` finds the 32-bit Windows program identical in loaded code
 and data.
+
+**UPS-005 Task 5 on the `upstream-1.1.0` branch (2026-12-30):** upstream's
+HD Font (`port/src/port_fonts.c`) added five reads for the overlay check,
+all `typed` (a float comparator, glyph pixels as bytes, a hash over three
+words), and two pointer-only types, `fontset` and `fontpic`, with their row
+in [the R11 table](FORK-089/LP64-005-tasks-1-4.md). The overlay check had
+also stopped on "the listing repeats a key" during the merge, over the two
+files still in conflict, which Git lists more than once; on the committed
+branch it lists each site once. The gate over `gate`,
+`gate-video` and `gate-mingw` compiles 448, 567 and 520 files with 0 failed.
