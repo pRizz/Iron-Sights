@@ -8,6 +8,7 @@
  * in pcsched.c remains the fallback (and the headless soak mode).
  */
 #include "video_internal.h"
+#include "port_skip_intro.h"
 #include "port_graphics.h"   /* FORK-082: the Graphics defaults in the fresh midas.ini */
 #include "port_crosshair.h"
 #include "port_enhanced_fonts.h"
@@ -156,7 +157,6 @@ static int s_CfgFixXeniaTime = 0;          /* [display] fix_xenia_time: Train's 
 static int s_CfgFixBodyHeight = 0;         /* [display] fix_body_height: Co-Op teammates fall and climb where they are (Fixes) */
 static int s_CfgMoreHeads = 0;             /* [display] more_guard_heads: 25 random heads a level, not Rare's 4 (Tweaks) */
 static int s_CfgCheatHints = 0;            /* [display] cheat_hints: the cheat menu's LOCKED list (Tweaks) */
-static int s_CfgSkipIntro = 0;              /* [display] skip_intro: the legal screen goes straight to the folders (Tweaks) */
 static int s_CfgMpCharHiRes = 0;           /* [display] mp_char_hires: the character pictures' HD set (Tweaks) */
 static int s_CfgDiffPresets = 0;           /* [display] difficulty_presets: License to Kill / Dark LTK rows (Tweaks) */
 static int s_CfgGpuSync = 0;               /* [display] gpu_sync: the CPU waits for the GPU each frame (Renderer) */
@@ -1212,7 +1212,7 @@ static const struct VideoIntOpt {
     { "more_guard_heads",        &s_CfgMoreHeads,               VO_BOOL, 1 },
     { "cheat_hints",             &s_CfgCheatHints,              VO_BOOL, 1 },
     { "mp_char_hires",           &s_CfgMpCharHiRes,             VO_BOOL, 1 },
-    { "skip_intro",              &s_CfgSkipIntro,               VO_BOOL, 1 },
+    /* skip_intro is FORK-121's (port_skip_intro.c): a row here answers first and leaves it unread */
     { "difficulty_presets",      &s_CfgDiffPresets,             VO_BOOL, 1 },
     { "gpu_sync",                &s_CfgGpuSync,                 VO_BOOL, 1 },
     { "mp_unlimited_explosions", &s_CfgMpUnlimitedExplosions,   VO_BOOL, 1 },
@@ -1499,6 +1499,7 @@ int videoSetDisplayOption(const char *key, const char *value)
                          || SDL_strcasecmp(value, "metal") == 0 || SDL_strcmp(value, "1") == 0) ? 1 : 0;
         return 1;
     }
+#ifdef GE_GPU   /* elsewhere the key is HDR Output's (port_graphics.c, FORK-082), which this would leave unread */
     if (SDL_strcasecmp(key, "hdr_paper_white") == 0)
     {
         int nits = SDL_atoi(value);
@@ -1513,6 +1514,7 @@ int videoSetDisplayOption(const char *key, const char *value)
 #endif
         return 1;
     }
+#endif
     if (videoClassicPartIndex(key) >= 0)
     {
         const int bit = 1 << videoClassicPartIndex(key);
@@ -2213,6 +2215,7 @@ static void videoWriteDefaultIni(void)
     fprintf(f, "lean_tilt=0\n");    /* PORT_LEAN_TILT_DEFAULT (FORK-073) */
     fprintf(f, "fog=1\n");          /* PORT_FOG_DEFAULT (FORK-074) */
     fprintf(f, "show_debug_pos=0\n"); /* PORT_DEBUG_POS_DEFAULT (FORK-084) */
+    fprintf(f, "skip_intro=%d\n", PORT_SKIP_INTRO_DEFAULT);   /* FORK-121 */
     /* FORK-082: the Graphics page (port_graphics.h defaults) */
     fprintf(f, "graphics_look=%d\n", PORT_LOOK_DEFAULT); /* before the sliders it sets */
     fprintf(f, "tone_mapping=%d\n", PORT_TONE_MAPPING_DEFAULT);
@@ -4799,7 +4802,10 @@ s32 portCheatHints(void)
  * gun barrel / GoldenEye logo run ([display] skip_intro, Tweaks; Murk 2026-12-18) */
 s32 portSkipIntro(void)
 {
-    return s_CfgSkipIntro != 0;
+    s32 on = 0;
+
+    portSkipIntroOptionGet("skip_intro", &on);   /* one owner: FORK-121 */
+    return on;
 }
 
 s32 portMpCharHiRes(void)

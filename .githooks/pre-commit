@@ -9,6 +9,7 @@ python=$(git config --get midas.galleryPython || true)
 if [ -z "$python" ]; then python=python3; fi
 "$python" scripts/port/settings_placement.py
 "$python" scripts/port/settings_reset.py
+if [ -f scripts/port/option_owners.py ]; then "$python" scripts/port/option_owners.py; fi
 if [ -f scripts/port/ra_fairplay.py ]; then "$python" scripts/port/ra_fairplay.py; fi
 if [ -f scripts/port/pool_stress_settings.py ]; then "$python" scripts/port/pool_stress_settings.py; fi
 if [ -f scripts/port/whats_new.py ]; then "$python" scripts/port/whats_new.py; fi

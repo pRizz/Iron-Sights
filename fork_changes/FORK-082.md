@@ -1518,3 +1518,11 @@ SDL3's is SDL's own code, which could order equal centroids otherwise and so
 change the picture. Facility's trace gave the same line from `main`'s game and
 the branch's: 25,493 vertices, 13,616 triangles, mean ratio 0.853, 395 below
 40%. The text above describes `main`.
+
+**On the `upstream-1.1.0` branch (FORK-148, UPS-005 Task 1, 2026-12-30):**
+upstream 1.1.0 has an `hdr_paper_white` of its own, for its SDL_GPU renderer.
+Its reading of `midas.ini` came first, so from UPS-002 until this change the
+row changed HDR Paper White while the game ran, but a saved value was not
+read at the next start: a hidden run with 300 saved answered 200. That
+reading is now under `GE_GPU`, which the fork builds off, and the same run
+answers 300. Not seen on an HDR display.

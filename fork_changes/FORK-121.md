@@ -131,3 +131,15 @@ its get and set in `port/src/joy_port.c`.
   checks were run again on the synced tree and passed; the 64-bit gate and
   the seven runs were not repeated (the sync brought only browser sources and
   an `__EMSCRIPTEN__` branch of `port/src/pcsched.c`).
+
+**On the `upstream-1.1.0` branch (FORK-148, UPS-005 Task 1, 2026-12-30):**
+upstream 1.1.0 has a `skip_intro` of its own in `port/src/video.c`, whose
+table was asked first, so from UPS-002 until this change the setting did
+nothing there. Its row is gone from that table, its `portSkipIntro()` answers
+from `port_skip_intro.c`, and a new `midas.ini` lists the key after
+`show_debug_pos`. Checked in hidden runs: with the setting on, frame 300 is
+the file select where the build before showed the Nintendo logo, and with it
+off the picture is the same as before.
+`scripts/port/option_owners.py` (FORK-148) fails when upstream's code answers
+a key of the fork's first. Which page of upstream's menus shows the row is
+the owner's, at UPS-007.
