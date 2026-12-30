@@ -689,6 +689,16 @@ the new save file in the browser's storage and the Apple TV store.
   UPS-002. The plan's Task 12 has the check of each verification item and
   what is left for UPS-005.
 
+**UPS-005 (upstream's Rendering commit), plan drafted on 2026-12-30** and
+waiting for the owner
+([its plan](../scripts/port/upstream_1_1_0_ups_005.md)). A trial merge of
+`172bc0d3`, made in a throwaway worktree, has six conflicted files; the
+32-bit Windows game built and ran hidden and the Linux x86_64 tree compiled.
+Found on the way: `skip_intro` and `hdr_paper_white` are answered by
+upstream's code on the branch, so Skip Intro (FORK-121) does nothing there,
+which a run beside `main`'s game showed, and HDR Paper White (FORK-082)
+should not either, by reading. The plan's first task mends both.
+
 **Sources:** `scripts/port/upstream_1_1_0_ups_004.md`,
 `scripts/port/upstream_1_1_0_ups_003.md`,
 `scripts/port/upstream_1_1_0_ups_002.md`,
