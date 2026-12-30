@@ -1,0 +1,259 @@
+# UPS-005: Upstream's Rendering commit
+
+The sixth milestone of the
+[upstream 1.1.0 merge plan](upstream_1_1_0_merge_plan.md) (FORK-148):
+upstream's commit `172bc0d3`, "Rendering: Vulkan, HDR, HD Font", on the
+`upstream-1.1.0` branch. It follows [UPS-004](upstream_1_1_0_ups_004.md),
+which left every platform the fork ships building and played on SDL3.
+
+**Status:** drafted on 2026-12-30, waiting for the owner. Nothing of it is
+on the branch: what follows was measured in a throwaway worktree, since
+removed.
+
+**What the measuring found** ([What was measured](#what-was-measured)): this
+is a small merge. Six files conflict, and a trial of it built at 32 and at
+64 bits the same day. Most of its 11,000 lines are the Vulkan renderer,
+which the fork builds off, a font library and documents. What needs
+settling is where both sides built the same thing: two font systems, two
+owners of two settings, and a table of 123 new settings most of whose
+features come in later commits. Two of the fork's settings, Skip Intro and
+HDR Paper White, already do nothing on the branch because of this.
+
+## What the stage does
+
+- **Takes HD Font:** the player's own font files in place of the
+  cartridge's letters, beside the fork's Fonts setting
+  ([decision 1](#decisions)).
+- **Takes the Vulkan renderer's sources and builds them nowhere,** as the
+  merge plan decided (its decision 5). Upstream's HDR belongs to that
+  renderer, so the fork's HDR Output stays the only HDR.
+- **Takes upstream's drawing changes:** cut-outs such as fences drawn
+  straight away from the room cache, and glass kept together with the
+  bullet holes on it, so that the holes do not flicker.
+- **Takes VSync's two new choices,** Adaptive and VRR, where a platform can
+  do them.
+- **Gives each shared setting one owner,** which mends Skip Intro and HDR
+  Paper White on the branch.
+- **Keeps every platform building:** Windows and Linux at both widths, the
+  Mac, Apple TV, the browser and the aarch64 container.
+
+It publishes nothing, does not try the Vulkan renderer, and does not take
+upstream's next commit.
+
+## What was measured
+
+On 2026-12-30, with the branch at `b89c4850`, on the Windows laptop.
+
+**The merge.** Upstream's commit changes 31 files. Six conflict:
+
+| File | What meets | Settled as |
+|---|---|---|
+| `.github/workflows/main.yml` | Upstream's workflow, which the fork deleted | Stays deleted |
+| `port/fast3d/gfx_cc.cpp` | The line of the cut-outs, on the branch since UPS-004 (FORK-057) | One copy |
+| `port/src/port_options.c` | HD Font's row beside the fork's display rows | Both, but for the shared keys below |
+| `port/src/port_watchpages.c` | Upstream's three Vulkan rows beside Reset This Page | Both; the three compile only with `GE_GPU` |
+| `src/game/bg.c` | A guard upstream removed around the fork's near-depth tag (FORK-101) | The tag without the guard |
+| `src/game/textrelated.c` | The outline of text, which each side draws in its own way | By hand (Task 3) |
+
+**The trial.** With those settled roughly, the 32-bit Windows game built
+and linked in 1 minute 46 seconds, and all 567 files of the Linux x86_64
+tree with video compiled at 64 bits. The 64-bit narrowing check passed. Not
+clean yet:
+
+- `lp64_overlays.py` stops at 65 reads it has no reviewed line for, 57 in
+  `bg.c` and 8 in `textrelated.c`. That may be one repeated key and its
+  neighbours rather than 65 new reads; it was not looked into.
+- `unprototyped --check`, run on that one tree alone, named three calls of
+  the icon stage in files this commit does not change. CI runs it over
+  three trees together. Task 1 runs it that way on the branch first.
+- The file-length check names `stb_truetype.h` (5,079 lines) and
+  `gfx_sdlgpu.cpp` (2,408).
+
+**The two font systems.** The renderer's half of HD Font came with the
+Core commit and is on the branch. Six hidden runs of the trial, two with
+the player's folder holding two of Windows' own fonts under the names HD
+Font looks for (used on this laptop only), showed on the difficulty page:
+
+| Fonts (the fork's) | Font files present | What is drawn |
+|---|---|---|
+| Original | no | The cartridge's letters |
+| Original | yes | The files' letters, sharp, on the fork's own rows too |
+| Enhanced | no | The Enhanced letters |
+| Enhanced | yes | The files' letters; Enhanced has no visible effect |
+
+With both on, each letter's rectangle is grown by both systems. The
+difference on that page is at most 8 steps of 255. Without files HD Font
+does nothing, though it is on by default. **Not seen:** outlined text, as
+on the HUD (the run made for it showed no text), split screen, and what
+the letters cost to make at a level's load.
+
+**Two settings with two owners.** Upstream's `video.c` answers
+`skip_intro` and `hdr_paper_white` before the fork's code is asked. UPS-002
+noted it and left it.
+
+- **Skip Intro does nothing on the branch.** With it on, `main`'s game is
+  at the file select at frame 300; the trial is still at the Nintendo
+  logo, with a picture identical to the one with it off. The code that
+  would act on upstream's copy comes with its Menus commit.
+- **HDR Paper White, by reading,** sets upstream's figure for the Vulkan
+  renderer, and the fork's HDR Output draws from its own, which stays at
+  200. Not run: the harness has no HDR display.
+
+The merge adds a second row for each key to the options table.
+
+**The table of settings.** The commit rewrites the options table for all
+of 1.1.0, not for its own features:
+
+- 123 keys are new. 99 of them are named in no other source file yet; their
+  code comes with Input, Menus, Gameplay, Co-Op or Multiplayer.
+- 7 keys go: the multiplayer cheats `mp_dk_mode`, `mp_invisibility`,
+  `mp_no_radar`, `mp_paintball`, `mp_tiny_players`, `mp_turbo_mode` and
+  `mp_unlimited_ammo`. The fork's menus and `video.c` still use them, and
+  what replaces them comes with the Multiplayer commit (UPS-010).
+- The fork's four settings checks take every new key for a setting of the
+  fork's: the placement, reset, fair-play and pool-stress checks all fail.
+
+**The Vulkan switch turns itself on.** Upstream's `CMakeLists.txt` builds
+the renderer whenever it finds two shader libraries on the machine. None
+of the fork's images has them. The owner's Mac has one of the two, so
+installing one package there would change what a build contains.
+
+## Decisions
+
+1 to 4 are the owner's. The rest are the builder's, written down so that
+the owner can change one.
+
+1. **HD Font beside Fonts.** Three ways:
+   - **Keep both rows; the player's own files win (recommended).** HD Font
+     stays on upstream's Video page, Fonts stays under Iron Sights >
+     System, and whoever puts font files in the folder sees them whatever
+     Fonts says. A letter the files lack is drawn as Fonts says. Both help
+     texts name the other. It follows the rule that an upstream setting
+     stays where upstream put it, and later upstream changes merge.
+   - **One row.** Fonts gains a choice, Own Files, and HD Font's row goes.
+     Tidier for a player, but the fork then carries a change to upstream's
+     setting for good.
+   - **Leave HD Font out.** Its code is already half on the branch, so
+     this is the most work for the least.
+2. **Where HD Font is offered.** Recommended: Windows, Linux with the
+   Steam Deck, and the Mac, where a player can reach the folder. On Apple
+   TV and in the browser nobody can put a file there, so the row is hidden.
+   The files are never bundled, fetched or named for download, as
+   the [font styles plan](font_styles_plan.md) has it for Enhanced.
+3. **The seven multiplayer cheats** that upstream's table drops here.
+   Recommended: their rows stay until UPS-010 brings the replacements, so
+   that no stage of the branch is without them.
+4. **More of SDL3 in the Linux release,** a question UPS-003 left for this
+   stage. Recommended: no. The renderer that wanted it is off, and the
+   game runs through X11 as `main`'s does. Native Wayland is worth its own
+   look after the landing.
+5. **The Vulkan switch is off unless asked for.** The fork's default is
+   `OFF` on every platform, whatever is installed. Upstream's workflow
+   steps and its two scripts for shader libraries are not run.
+6. **The fork owns both shared keys** in a build without the Vulkan
+   renderer. Upstream's reading of `hdr_paper_white` goes under `GE_GPU`;
+   `skip_intro` goes to FORK-121's code. Which page shows Skip Intro is
+   still the owner's, at UPS-007, where upstream's Tweaks page arrives.
+   This is made first, as a commit of its own.
+7. **How the checks know upstream's settings.** A second list, made from
+   upstream's `9930e8cc` as the first is from the baseline, names 1.1.0's
+   keys as upstream's. The baseline list is not changed; the two become
+   one at the landing. The merge plan's open question about fair play
+   (decision 8 there) is not answered by it.
+8. **Rows without code** are taken with the table and shown nowhere until
+   their commit arrives. A page of upstream's that would show one hides it
+   on the branch.
+9. **Upstream's new labels are taken** for its own settings: More
+   Explosions, Start Armed, Enemy Rockets Fix.
+10. **Outlined text.** Upstream draws a file font's outline from a picture
+    of its own; the fork's renderer traces the outline of every other
+    font. Each keeps its way, with a file font's outline drawn once, in
+    the outline pass, so that it never covers the letter before it.
+11. **VSync.** Upstream's four choices are taken. On a platform that
+    cannot do Adaptive, and while Windows' HDR Output presents the
+    picture, what the choice does is measured, and the help text says so.
+
+## Tasks
+
+1. **Ready the branch.** Merge `main`. Run the 64-bit checks over the three
+   trees as they are, so that a later failure is this stage's. Mend the two
+   shared settings (decision 6), with a check that each reaches the code
+   that acts on it.
+2. **The merge.** `172bc0d3` with its six conflicts, the Vulkan default,
+   one row a key, the seven cheats kept, the second list of upstream's
+   keys and the two file-length lines. The 32-bit Windows game builds and
+   starts hidden.
+3. **HD Font.** One place in the renderer decides which system draws a
+   letter, so that only that one grows its rectangle; the outline
+   (decision 10); the row in both menus, hidden where decision 2 says; its
+   help, its reset line and `tools/midas_ini_help.txt`. A harness for the
+   choice between the systems. Pictures of menus, the watch, the HUD's
+   outlined text, tabs on their side and split screen, with files and
+   without.
+4. **Drawing.** Pictures of Dam's fence and of bullet holes in glass from
+   several angles, before and after. VSync's choices on each platform.
+5. **64 bits.** The gate, the narrowing, prototype, pointer-type, cast and
+   overlay checks. Each new read gets its reviewed line.
+6. **Cost.** A hidden smoke benchmark and one profile each of the game
+   before and after, on routes that draw cut-outs; the late-load audit,
+   with font files and without, since a letter's picture is made at the
+   load and sent to the graphics card when first drawn.
+7. **The other platforms.** The Mac, Apple TV in the simulator, the
+   browser, both Linux widths and the aarch64 container build and pass
+   their smoke checks; the browser's touch audit runs with
+   `MIDAS_TABLET=1`. CI on the branch, started by hand.
+8. **The owner's play and the record.** The Windows x64 play folder is
+   made anew. The stage's record, the inventory on the branch, the status
+   row, FORK-148, and what is left for UPS-006.
+
+## Verification
+
+- **Without font files and at the same settings,** pictures match the
+  branch's from before the merge, except where the fence and glass changes
+  are meant to show. Each difference is looked at.
+- **Fonts:** each of the four rows of the table above draws what it says,
+  and a letter missing from a file falls back to what Fonts says.
+- **The two settings:** Skip Intro reaches the file select as on `main`,
+  and HDR Paper White reaches HDR Output's own figure.
+- **The four settings checks** pass with no line held that this stage
+  could settle.
+- **The 64-bit checks** pass at every width, and the harnesses.
+- **Cost:** render time within the runs' own range, or stated with its
+  reason. No new late load without font files.
+- **Every platform** builds, and no build contains the Vulkan renderer.
+- **The owner plays** on Windows: HD Font with font files of their own if
+  they have any, HDR Paper White, Skip Intro, VSync's new choices, and
+  glass that has been shot. HDR Paper White can be judged only there.
+
+Not checked in this stage: the Vulkan renderer, upstream's HDR, and the 99
+settings whose code has not arrived.
+
+## Stops
+
+The builder stops and asks the owner when:
+
+- a picture without font files changes for a reason that is not one of the
+  two drawing changes;
+- the drawing changes cost more per frame than the runs' own range and the
+  cause cannot be fixed;
+- a font file can crash the game in a way a check at loading cannot catch
+  (upstream's font library trusts the file it is given);
+- a sitting on the Mac, the Apple TV or the iPad turns out to be needed;
+- any download is needed. None is expected.
+
+## Estimate
+
+Two to four working sessions. It rests on the trial, which settled the six
+conflicts and built both widths in one sitting, and on UPS-004, whose
+platform builds and checks were most of its time. The unknown is Task 4:
+UPS-004's faults were all in pictures nobody had looked at. A Windows
+build takes about two minutes and the 64-bit gate about one a tree.
+
+## For the landing
+
+- The two lists of upstream's settings become one when the baseline moves.
+- For players: HD Font, VSync's two choices and the glass fix are new, and
+  each gets its `WHATS_NEW.md` line then.
+- The Vulkan renderer: a plan of its own, if the owner wants it.
+- The font folder is named in the README, with a word that a font file
+  should come from someone the player trusts.
