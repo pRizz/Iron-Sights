@@ -12,7 +12,8 @@ Windows build on 2026-12-28 ([What was done](#what-was-done)), with the
 branch at `d2fc1dbe`. Four faults found by driving the game were fixed
 (`ca1d565e`), the owner played that build from its own folder on
 2026-12-28 and found it working, and the stage is done on the 32-bit
-Windows build with one fault from that play open (the last block of
+Windows build. The one fault from that play was closed on 2026-12-30 as the
+original game's behaviour (the last block of
 [What was done](#what-was-done)). Nothing was built at 64 bits or for
 another platform, and CI was not started on the branch.
 
@@ -1170,7 +1171,11 @@ a quicksave and two suspend slots written and a slot and the quicksave
 loaded in the running game, display settings changed and saved, and the
 window's place saved at the end.
 
-- **Open: the watch-raise animation after a window switch.** After
+- **Closed on 2026-12-30, the original game's behaviour: the watch-raise
+  animation after a window switch.** Each opening of the watch in a mission
+  is a tenth faster than the last, up to 1.7 times, on `main`'s game too;
+  [UPS-005's Task 8](upstream_1_1_0_ups_005.md#task-8-done) has the
+  measurement. As it stood after this play: after
   switching from full screen to a window and back, Bond's watch-raise
   animation at a pause felt about twice as fast (the owner's report; the
   owner is not sure whether `main`'s game does it too). Not reproduced

@@ -448,7 +448,9 @@ verified (2026-12-28). A line with a stage's name waits for that stage.
 
 ## Added by the owner's play
 
-- Open fault, to trace before the branch lands: after a switch from full
+- Closed on 2026-12-30: the original game's behaviour, the same on `main`
+  ([UPS-005's Task 8](upstream_1_1_0_ups_005.md#task-8-done)). It had been
+  an open fault, to trace before the branch lands: after a switch from full
   screen to a window and back, the watch-raise animation at a pause felt
   about twice as fast (the owner, 2026-12-28, build 1368). Not known
   whether `main`'s game does it. The play's log shows frames after the
