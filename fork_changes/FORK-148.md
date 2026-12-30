@@ -674,7 +674,13 @@ the new save file in the browser's storage and the Apple TV store.
   On the iPad, upstream's high-density window made SDL3 draw four times the
   pixels with the pointer on another scale; the browser build no longer asks
   for it. Both are on the branch at `527cc01a`; the touch audit passes at an
-  iPad's and a phone's size. The owner's third try on the devices is left.
+  iPad's and a phone's size.
+- **UPS-004 Task 11, the third try (2026-12-30):** the Apple TV made all 38
+  icons and passes. A finger still did not move the iPad's menu cursor: the
+  page sent SDL a `mousemove`, and SDL3 listens to pointer events alone. The
+  touch audit had missed it, since its taps press the row already
+  highlighted; it now reads the game's cursor under a dragged finger. The
+  change is on the branch at `19d88bfc`. The owner's try of the iPad is left.
 
 **Sources:** `scripts/port/upstream_1_1_0_ups_004.md`,
 `scripts/port/upstream_1_1_0_ups_003.md`,
