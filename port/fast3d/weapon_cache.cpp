@@ -18,6 +18,7 @@
 #include "port_icon_cache.h"
 #include "port_modal.h"
 #include "port_icon_cache_format.h"
+#include "port_icon_compare.h"
 #include "port_icon_progress.h"
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -337,9 +338,16 @@ extern "C" void portIconWorkerCapture(int icon, int capture, int w, int h, const
     size_t size=(size_t)w*h*3;
     if (capture==1) black.assign(rgb,rgb+size);
     if (capture==2) white.assign(rgb,rgb+size);
-    if ((capture==3 && (black.size()!=size || std::memcmp(black.data(),rgb,size)))
-        || (capture==4 && (white.size()!=size || std::memcmp(white.data(),rgb,size)))) {
-        portConLogf("ge: icons: non-repeatable capture for icon %d\n",icon); return fail();
+    if (capture==3 || capture==4) {
+        const Bytes &first=capture==3 ? black : white;
+        if (first.size()!=size) return fail();
+        const PortIconDifference d=std::memcmp(first.data(),rgb,size) ? portIconCompare(first.data(),rgb,size)
+                                                                      : PortIconDifference{};
+        if (!portIconSamePicture(d)) {
+            portConLogf("ge: icons: non-repeatable capture for icon %d (%u values differ, by up to %d)\n",
+                        icon,(unsigned)d.values,d.most);
+            return fail();
+        }
     }
     if (capture==4) {
         /* Recovery (about 40 ms an image) runs on a thread while the next

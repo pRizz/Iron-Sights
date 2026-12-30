@@ -1126,3 +1126,25 @@ did in UPS-003 (upstream 1.1.0's own drawing), so the figures
 are of the merge as a whole and not of SDL3 alone. Dam loads 80 ms longer,
 as the desktop game's does: upstream's work at load, before play. These
 are headless figures on one laptop; no phone or tablet was measured.
+
+**On the `upstream-1.1.0` branch (FORK-148, UPS-004 Task 11):** in the
+owner's sitting the browser build ran at 5 to 10 frames a second on an iPad,
+menus included, and well on the Windows laptop. Upstream 1.1.0's vertex ring
+(`GE_GLSTREAM`, `port/fast3d/gfx_opengl.cpp`) is the likely cause: a browser
+on an Apple device draws WebGL through Metal, where the ring's
+`glBufferSubData` waits for the GPU, as it did in the Mac game (FORK-093).
+`GL_STREAM_DEFAULT` is now 0, a `glBufferData` a draw as `main` has it, in
+the browser build as well as on Apple's platforms. One runtime serves every
+device and cannot tell which it is on, and the choice costs Windows nothing:
+
+| Browser, Dam walk | ring (1) | per draw (0) |
+| --- | --- | --- |
+| WebKit on the M4 Max Mac, median interval | 39.0 ms | 20.0 ms |
+| the same, `run` / `swap` | 30.0 / 30.0 ms | 10.0 / 7.0 ms |
+| Chrome on the Mac, the run's whole time | 29 and 28 s | 14 and 14 s |
+| Chrome on the Windows laptop, mean interval | 10.74, 10.75 ms | 10.72, 10.83 ms |
+
+WebKit is Playwright's, with one short run of each; the Chrome runs were in
+the order 1, 0, 0, 1. Chrome's frame times on the Mac do not show the
+difference (13 and 14 ms), only the time the run took. No iPad was timed:
+the owner's second try on it is what shows the cause was this.

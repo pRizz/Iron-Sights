@@ -2473,3 +2473,11 @@ Nothing was installed on the Apple TV and nothing signed for it.
   above. The simulator's video play sets and an `a64:tvos` comparison
   were not run. CI's tvOS steps have not run on the branch with these
   changes.
+
+**The owner's sitting (UPS-004 Task 11, 2026-12-29).** The branch's app
+under its own bundle identifier was installed and played on the Apple TV.
+One fault was named: the weapon icons' screen stood at 0 and was skipped.
+FORK-019 has the cause found in the simulator and the change. `main`'s app
+had made all 38 on the same Apple TV, so the device's own log is still
+wanted: that the simulator's cause is the device's is likely, not shown,
+until the owner's second try.

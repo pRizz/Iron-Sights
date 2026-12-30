@@ -1179,14 +1179,18 @@ static void gfx_opengl_set_use_alpha(bool use_alpha, bool modulate) {
  * GE_GLSTREAM=0 = the old per-draw glBufferData, 1 = ring + glBufferSubData,
  * 2 = ring + unsynchronized glMapBufferRange. */
 #ifndef GL_STREAM_DEFAULT
-#ifdef __APPLE__
+#if defined(__APPLE__) || defined(__EMSCRIPTEN__)
 /* UPS-004 (FORK-148): a Mac and an Apple TV keep the per-draw glBufferData the
  * fork drew with before upstream 1.1.0's ring. Apple's OpenGL is drawn through
  * Metal, and its glBufferSubData into a buffer a queued draw still reads
  * flushes the context and waits for the GPU at every draw: Cradle took 10.3 ms
  * a frame to draw with the ring against 1.4 ms without, on an M4 Max, hidden.
  * GE_GLSTREAM=1 is the ring here too; 2 measured about a fifth quicker than 0
- * and is left for a change of its own. */
+ * and is left for a change of its own.
+ * The browser build keeps it too: on an Apple device its WebGL is drawn
+ * through the same Metal, and the build cannot tell which device it is on. The
+ * ring took an iPad to 5 to 10 frames a second, and Dam in WebKit on a Mac
+ * from 20 ms a frame to 39; Chrome on Windows took the same time with either. */
 #define GL_STREAM_DEFAULT 0
 #else
 #define GL_STREAM_DEFAULT 1

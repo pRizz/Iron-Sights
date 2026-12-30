@@ -56,3 +56,35 @@ mission, up to 6 ms each. Twenty came from that audit's own runs and three
 from `record_shaders.sh`, run hidden over every stage, screen and demo. The
 audit run again shows no shader compiled during play in any stage. The text
 above describes `main`.
+
+On the `upstream-1.1.0` branch (FORK-148, UPS-004 Task 11) that option bit
+is read back. Upstream's Core commit gives the fragment shader a discard on
+the pass's alpha window, `xlu_cut`, compiled in when the option is set, but
+the line of `gfx_cc_get_features` (`port/fast3d/gfx_cc.cpp`) that sets it
+comes only with upstream's later Vulkan, HDR and HD Font commit
+(`172bc0d3`, UPS-005). Without it the discard was never compiled, and the
+pass drew the whole of a cut-out solid: the owner saw black boxes in the
+fence near the end of Dam. The branch has upstream's line now, so UPS-005's
+merge meets it word for word. Every other `opt_` field of `gfx_cc.h` is set.
+Compared in pictures on the 32-bit Windows game with `main`'s: Dam's
+railings, tower balcony and chain-link gate were solid black before and are
+as `main` draws them after. The Mac game shows the same before and after,
+and in Chrome the railings and balcony are clear.
+
+*Cost* (`bench.py run --smoke --hidden`, the commit before and after, three
+repeats, hidden, 2026-12-30): no cell moves beyond the runs' range.
+
+| Scenario, preset | Render ms before | after | Average fps before | after |
+| --- | --- | --- | --- | --- |
+| Cradle, default | 0.82 | 0.79 | 594 | 599 |
+| Dam, default | 0.53 | 0.53 | 680 | 671 |
+| Temple, four players, default | 0.71 | 0.72 | 462 | 453 |
+| Cradle, matched | 0.79 | 0.77 | 787 | 794 |
+| Dam, matched | 0.43 | 0.43 | 1179 | 1172 |
+| Temple, four players, matched | 0.58 | 0.60 | 1015 | 1014 |
+
+Cradle's and Dam's routes draw the pass (3 of 238 and 3 of 125 draws go
+with `GE_XLU_CORE=0`). In Chrome, Render ms is 1.18, 0.77 and 1.05 for
+Cradle, Dam and Temple (one or two runs each, a day later) where Tasks 1
+to 5 measured 1.21 to 1.24, 0.82 and 1.04. Dam's late-load audit logs the
+same 1,545 events before and after.

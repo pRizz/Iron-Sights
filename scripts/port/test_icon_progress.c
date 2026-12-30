@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "port_icon_compare.h"
 #include "port_icon_progress.h"
 
 #define CHECK(cond) \
@@ -143,6 +144,38 @@ static void a_late_step_after_the_stage_shows_nothing(void)
     CHECK(!after_end);
 }
 
+static void a_stray_pixel_is_the_same_picture(void)
+{
+    // Arrange: what Apple's graphics do to a pixel now and then
+    unsigned char first[1200] = { 0 }, repeat[1200] = { 0 };
+    repeat[600] = 36;
+    repeat[601] = 1;
+
+    // Act
+    const PortIconDifference same = portIconCompare(first, first, sizeof(first));
+    const PortIconDifference stray = portIconCompare(first, repeat, sizeof(first));
+
+    // Assert
+    CHECK(same.values == 0 && same.total == 0 && same.most == 0 && portIconSamePicture(same));
+    CHECK(stray.values == 2 && stray.total == 37 && stray.most == 36 && portIconSamePicture(stray));
+}
+
+static void a_changed_picture_is_refused(void)
+{
+    // Arrange: a few pixels far off, and many a step off (a texture that came late)
+    unsigned char first[1200] = { 0 }, far_off[1200] = { 0 }, many[1200];
+    memset(far_off, 255, 6);
+    memset(many, 1, sizeof(many));
+
+    // Act
+    const PortIconDifference few = portIconCompare(first, far_off, sizeof(first));
+    const PortIconDifference all = portIconCompare(many, first, sizeof(first));
+
+    // Assert
+    CHECK(few.values == 6 && !portIconSamePicture(few));
+    CHECK(all.values == sizeof(many) && all.most == 1 && !portIconSamePicture(all));
+}
+
 int main(void)
 {
     begin_shows_zero_of_total();
@@ -153,5 +186,7 @@ int main(void)
     label_fits_a_small_buffer();
     no_total_gives_an_empty_bar();
     a_late_step_after_the_stage_shows_nothing();
+    a_stray_pixel_is_the_same_picture();
+    a_changed_picture_is_refused();
     return 0;
 }

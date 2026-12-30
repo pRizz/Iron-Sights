@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The weapon icon progress screen's model (FORK-019): port/src/port_icon_progress.c,
 # what the tvOS progress screen shows while the in-process icon stage runs,
-# from scripts/port/test_icon_progress.c. ROM-free, at every width
+# and whether a repeated icon capture is the same picture
+# (port/include/port_icon_compare.h), from scripts/port/test_icon_progress.c. ROM-free, at every width
 # harness_widths.sh offers.
 set -euo pipefail
 cd "$(dirname "$0")/../.."

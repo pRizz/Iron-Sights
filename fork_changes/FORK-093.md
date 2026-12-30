@@ -4879,7 +4879,8 @@ folders of its own. Nothing is published and nothing installed.
      every draw: Cradle took 10.3 ms a frame to draw against 1.4 ms.
      `GL_STREAM_DEFAULT` in `port/fast3d/gfx_opengl.cpp` is 0 on Apple
      (a `glBufferData` a draw, as before the merge) and 1 elsewhere;
-     `GE_GLSTREAM=1` is the ring there too. `GE_GLSTREAM=2` (the ring,
+     `GE_GLSTREAM=1` is the ring there too. The browser build is 0 as well
+     since the owner's sitting (FORK-130). `GE_GLSTREAM=2` (the ring,
      mapped unsynchronized) measured about a fifth quicker than 0 and is
      left for a change of its own.
   3. *A pipeline made in play.* FORK-134 has it: upstream's solid-core
