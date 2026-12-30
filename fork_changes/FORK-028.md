@@ -554,7 +554,8 @@ game audit first drags a finger over the Files menu and reads the game's own
 local `build/web/video` the site was made from). Before the change the cursor
 stayed at (155, 128) under a drag through four points; after it, it is within
 half a unit of each, of 440 by 330, in Chrome on Windows and in WebKit on the
-Mac at an iPad's size, and in Chrome at a phone's.
+Mac at an iPad's size, and in Chrome at a phone's. The owner confirmed it on
+their iPad on 2026-12-30.
 `touch-slider-audit.mjs` and the 007 slider, list, weapon-list and naming
 steps of `touch-options-audit.mjs` pass too; that audit's Player Options step
 fails on the published game as well, whose seats no longer wait, and its bind
