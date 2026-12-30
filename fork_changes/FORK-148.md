@@ -659,6 +659,15 @@ the new save file in the browser's storage and the Apple TV store.
   Downloads, asked first: the Sentry SDK's pinned commit on the Mac,
   and for the aarch64 image apt's lists (37.6 MB) and four packages
   (368 kB). Nothing is published or installed.
+- **UPS-004 Task 11, the first sittings (2026-12-29):** the owner played
+  the branch on their Mac, which passed, in Chrome on the laptop and an
+  iPad, and on their Apple TV under a bundle identifier of its own. Three
+  faults, changed on the branch at `17104f84`: fences and railings
+  drew solid black on every platform (a line upstream added only in a later
+  commit), upstream's vertex ring slowed the browser build on Apple
+  devices, and one stray pixel made the weapon icons' stage give up. The
+  first is checked in pictures on Windows, the Mac and Chrome; the other
+  two wait for the owner's second try on the iPad and the Apple TV.
 
 **Sources:** `scripts/port/upstream_1_1_0_ups_004.md`,
 `scripts/port/upstream_1_1_0_ups_003.md`,
