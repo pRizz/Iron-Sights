@@ -34,8 +34,12 @@ The x86_64 build has two images, both reached through
 | `midas-linux-release-x86_64` | `scripts/port/linux-release-x86_64.Dockerfile` | Ubuntu 22.04 (digest-pinned), GCC 11.4, glibc 2.35 | the shipped packages: `linux_build.py --arch x86_64` and `package_linux.py --arch x86_64`, here and in CI |
 
 `python3 scripts/port/lp64_env.py build-images --release` builds both (and
-the aarch64 and i686 video images). The aarch64 image, `midas-lp64-arm64`,
-is for development only; no aarch64 package is made. The release image is
+the aarch64 and i686 video images). The aarch64 image, `midas-lp64-arm64`
+(`midas-lp64-arm64-ups` on the `upstream-1.1.0` branch, whose image builds
+SDL 3.4.18 from the pinned source archive into
+`/home/dev/sdl3-linux-aarch64`; a video tree there takes
+`-DSDL3_LINUX_ROOT=/home/dev/sdl3-linux-aarch64`), is for development only;
+no aarch64 package is made. The release image is
 the i686 release image's base with the 64-bit development packages and no
 i386 architecture; `linux-release.Dockerfile`, the i686 one, is unchanged.
 

@@ -15,6 +15,7 @@
 #include "objective_status.h"
 #include <string.h>
 /* gun.h / gunfire.c - gun.h itself clashes here (both define WatchContButtonPositions) */
+struct WatchContButtonPositions; /* UPS-004: named before the two prototypes below, or clang reads it as local to each */
 Gfx *gunDrawWatchAmmoDisplay(Gfx *gdl);
 Gfx *set_enviro_fog_for_items_in_solo_watch_menu(Gfx *gdl, ITEM_IDS itemid, Mtxf *mtx, s32 arg3, s32 arg4);
 Gfx *watchRenderController(Gfx *gdl, Mtxf *basemtx, s32 envcolour, bool animatebuttons, struct WatchContButtonPositions *buttonpositions, s8 *contpadnum);

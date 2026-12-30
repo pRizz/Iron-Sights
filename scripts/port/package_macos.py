@@ -7,12 +7,12 @@ tree macos_build.py makes and nothing else:
 
 It refuses a folder that already holds a bundle, and a tree that is not a release tree: a test
 build (package_linux.py's refusals by cache option), a game that is not arm64 alone, a
-build-info.json that does not name aarch64, a tree without macos-build.json, an SDL2 that is not
+build-info.json that does not name aarch64, a tree without macos-build.json, an SDL3 that is not
 the one that file records (Homebrew's is refused), or a minos that is not the deployment target.
 It also refuses an updater test build; a release tree has the in-game updater (UPD-008).
 The bundle holds exactly package_macos_checks.bundle_sources(); the game, the Sentry SDK and its
-helper are stripped of their debug maps (their dSYMs stay in the tree), the game and SDL2 are
-pointed at the bundled SDL2, and the inner code (SIGNED_INNER) and then the bundle are signed.
+helper are stripped of their debug maps (their dSYMs stay in the tree), the game and SDL3 are
+pointed at the bundled SDL3, and the inner code (SIGNED_INNER) and then the bundle are signed.
 Nothing touches the bundle after that. The SDK and helper (MAC-005 Task 3) must be the ones
 macos-build.json records.
 
@@ -129,7 +129,7 @@ def minos(path: Path) -> list:
 
 
 def refuse_unshippable_tree(build: Path, target: str) -> Path:
-    """Raise when BUILD is not a macOS release tree for TARGET; return its SDL2 library."""
+    """Raise when BUILD is not a macOS release tree for TARGET; return its SDL3 library."""
     refuse_comparison_build(build)
     options = cache_options(build)
     for option, kind in UNSHIPPABLE_OPTIONS:
@@ -152,9 +152,9 @@ def refuse_unshippable_tree(build: Path, target: str) -> Path:
     library = Path(checks.ROOT / record["sdl_prefix"] / "lib" / checks.LIBRARY)
     linked = [line.strip().split(" (")[0] for line in checks.output("otool", "-L", game).stdout.splitlines()[1:]]
     if str(library) not in linked:
-        raise ValueError(f"{game} does not link the pinned SDL2 {library} (it links {linked})")
+        raise ValueError(f"{game} does not link the pinned SDL3 {library} (it links {linked})")
     if not library.is_file() or sha256(library) != record["sdl_library_sha256"]:
-        raise ValueError(f"{library} is not the SDL2 macos-build.json records")
+        raise ValueError(f"{library} is not the SDL3 macos-build.json records")
     for name, digest in record.get("sentry_sha256", {}).items():
         if not (build / name).is_file() or sha256(build / name) != digest:
             raise ValueError(f"{build / name} is not the Sentry file macos-build.json records")

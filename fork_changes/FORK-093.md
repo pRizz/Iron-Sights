@@ -4834,3 +4834,138 @@ change must keep. What it means for this entry's rules:
 - **Platform check:** case (o), HDR Output saved on, with HDR Brightness
   at 50% since 2026-12-12, in `macos_platform_strict_cases.py`; 15 cases
   with the ROM.
+
+**On the `upstream-1.1.0` branch (FORK-148, UPS-004 Tasks 6 to 8,
+2026-12-29): the Mac build on SDL 3.4.18.** Made from the Windows laptop
+over SSH, on a copy of the sources in a folder of its own on the Mac (M4
+Max, macOS 27.2.1, Xcode 27.3); every run hidden, out of the Dock and with
+folders of its own. Nothing is published and nothing installed.
+
+- **SDL.** Every Mac tree links the SDL 3.4.18 that `macos_build.py`
+  builds from the pinned source archive (SHA-256 checked, as the other
+  builds pin it), without SDL's tests and examples; `--sdl-only` builds
+  it under `build/mac/deps` and stops. `CMakeLists.txt` looks there
+  (`SDL3_MACOS_ROOT`, in place of `SDL2_MACOS_ROOT` and Homebrew's
+  prefix) and links `lib/libSDL3.dylib`; a release tree bundles
+  `libSDL3.0.dylib` and `SDL3-LICENSE.txt`. Nothing comes from Homebrew
+  but `bash`, `ninja` and `pkgconf`.
+- **What Apple clang refused in upstream 1.1.0's code, each guarded for
+  Apple and left as written elsewhere:** `port/include/port_game.h`
+  declares `sprintf`, which Apple's `<stdio.h>` defines as a macro;
+  `port/src/harness_level.c` declares `strchr` of `char`, where on Apple
+  `<stdio.h>` brings in the game's `include/string.h` and its `strchr` of
+  `unsigned char`; `port/src/crash_handlers.c` includes `<ucontext.h>`,
+  which Apple's SDK refuses without `_XOPEN_SOURCE`. One edit is for
+  every build and changes no program: `port/include/watch_internal.h`
+  names `struct WatchContButtonPositions` before the two prototypes that
+  take it, which clang otherwise reads as local to each. FORK-027 has the
+  two guards in the original game's files. The Apple form `main` has in
+  `src/game/stan.c`, for clang's sanitizer, is not on the branch: the
+  debug block it sat in is gone with upstream's file.
+- **The window.** `port/src/video_thread.c` takes the `NSWindow` for the
+  system's fullscreen from SDL3's window property
+  (`SDL_PROP_WINDOW_COCOA_WINDOW_POINTER`) where SDL2 had
+  `SDL_GetWindowWMInfo`. The rest of the Mac's window code came across in
+  UPS-002's `gfx_sdl3.cpp`.
+- **Three faults the checks found, each fixed under `__APPLE__`:**
+  1. *Pixels a point.* Upstream 1.1.0 sets `allow_hidpi` on every
+     platform (`port/src/video.c`), which overrode the fork's rule that a
+     run with `GE_WINDOW` set draws one pixel a point: the hand gallery
+     refused its 1920 x 1080 captures, which came out 3840 x 2160. The
+     block is compiled out on Apple, where the fork's rule stands.
+  2. *The draw.* Upstream 1.1.0 streams vertices into a ring with
+     `glBufferSubData`. Apple's OpenGL is drawn through Metal, and that
+     call into a buffer a queued draw still reads waits for the GPU at
+     every draw: Cradle took 10.3 ms a frame to draw against 1.4 ms.
+     `GL_STREAM_DEFAULT` in `port/fast3d/gfx_opengl.cpp` is 0 on Apple
+     (a `glBufferData` a draw, as before the merge) and 1 elsewhere;
+     `GE_GLSTREAM=1` is the ring there too. `GE_GLSTREAM=2` (the ring,
+     mapped unsynchronized) measured about a fifth quicker than 0 and is
+     left for a change of its own.
+  3. *A pipeline made in play.* FORK-134 has it: upstream's solid-core
+     pass asked for a second Metal pipeline the warm-up did not make.
+  FORK-022 has a fourth, in a tool: the gallery's frame cap.
+- **Tools and lists.** `package_macos.py`, `package_macos_checks.py`
+  (`bundle_sources` names `libSDL3.0.dylib` and `SDL3-LICENSE.txt`),
+  `macos_platform.py` and `macos_platform_cases.py` (a build is watched
+  in the Dock when `otool -L` names `libSDL3`), `test_pointer_bits.sh`
+  (the Mac video link names `libSDL3.dylib`; a missing `SDL3_MACOS_ROOT`
+  is refused by name) and their tests name SDL3.
+  `lp64_narrowing_clang.txt` lists 31 narrowings in 18 files, two fewer:
+  clang no longer lists `src/music.c`'s two on the branch's sources.
+  `harness_widths.sh` takes a Mac harness's SDL3 from the checkout's
+  `build/mac/deps/sdl`. [The guide](../scripts/port/macos.md) and the
+  rules page say SDL3.
+- **Checked on the Mac.** `build/mac/headless` and `build/mac/video`
+  build with the two warnings `main` has (the linker's `__DATA,__common`
+  alignment; `-Wnull-character` in `port_mission_record_card.c`);
+  `macos_link_check.py` `OK` (706 and 702 weak references, 0 strong).
+  The gate compiles 450 and 503 files with 0 failed and `narrowing
+  --check` passes. `lp64_boot.py --expect-run --frames 600` `OK`;
+  `macos_no_rom.sh` `OK`; `macos_harnesses.sh` 71 passed, 2 skipped by
+  name, 0 failed; `macos_platform.py check` `OK (16 checks)` with the ROM
+  on the video build, the Dock watched, and `OK (7 checks)` without it on
+  the headless one; the window exercise under the Main Thread Checker
+  exits 0, and 40 of 40 quit runs joined the render thread. Mission
+  smoke: 20 `PASS` headless and 20 `PASS` with video. Play sets: `OK: 117
+  of 117 cases` headless and `OK: 119 of 119` with video; both sound
+  captures have signal. `lp64_play.py peaks --budget` fails only on four
+  FORK-146 tables that have no budget line, as on `main`.
+  `test_macos_build.py`, `test_package_macos.py`,
+  `test_macos_platform_cases.py` and `test_harness_widths.sh` pass.
+- **Pictures.** The hand gallery of the branch's game beside `main`'s,
+  both rendered on this Mac, hidden: `Changed cells: 0 of 146`.
+- **Frame cost** (`bench.py run --smoke --hidden`, three repeats, `main`
+  built against SDL2 then the branch, one session; hidden figures).
+  Render ms, `main` then the branch. Default preset: Cradle 1.40, 1.46,
+  1.43 against 1.33, 1.36, 1.38; Dam 1.29 against 1.27; Temple with four
+  players 1.93 against 1.87. Matched preset: Cradle 0.73 against 0.66,
+  Dam 0.44 against 0.43, Temple 0.57 against 0.52. Frames a second
+  differ by less than the runs' own range of 3 to 11%. **Dam's load is
+  longer:** 69 ms against 48 with the default preset and 51 against 30
+  matched, about 21 ms, the rise the Windows game (UPS-002) and the
+  browser build (UPS-004 Task 5) also show since the merge; Temple's is
+  27 against 26. It is the stage's one figure worse than `main`'s and is
+  stated as the merge's price, not traced. `GE_PROFILE` writes nothing on
+  a Mac, so no profile was read.
+- **Late loads** (`late_load_audit.py --no-pack`, 26 stages, a freshly
+  built game, hidden, beside `main`'s on the same Mac): 16 stages log the
+  same late events as `main`; the six arenas log 4 fewer late uploads
+  each, Control and Facility 2 fewer, Surface 2 fewer and Surface 2 (the
+  stage) 1 fewer; none logs more, and the branch logs no late pipeline
+  where `main` logs five.
+- **The package.** `macos_build.py` built the release tree (`sdl 3.4.18`,
+  Apple clang 21.0.0, Sentry 0.17.4 at the pinned commit, no extra
+  defines) and `package_macos.py` the image, 4,523,154 bytes, and the
+  update archive, 4,476,197 (the published release's are 3,849,149 and
+  3,792,948: SDL3's library is the larger). `package_macos.py check`
+  `OK (6 checks)` with the ROM (the platform cases on the image and on a
+  copy, the 20 missions from the image) and `OK (5 checks)` without;
+  `rom_leak.py scan build/mac/dist` `OK: no ROM in 67 files`. The package
+  is not published. *A condition of this Mac:* the tool's `xcrun
+  --show-sdk-version` fails while the selected SDK is the Command Line
+  Tools' (27.2), so the first run stopped after the link, writing no
+  `macos-build.json`; with `SDKROOT` naming Xcode's SDK (27.3) it runs
+  whole. `main`'s tool makes the same call; the tool is unchanged.
+- **The comparison build** (`-DGE_COMPARE=ON`, the 38 cases twice, each
+  run agreeing with itself) against the aarch64 container's on the same
+  Mac: `sim` identical headless and with video under both profiles (38
+  streams), `snd` identical under both (24), and `gfx` identical under
+  the default profile (38). Under `--profile all` every case's `gfx`
+  differs from its first picture in one call, the colour grade's
+  settings: the profile turns HDR Output on with HDR Brightness at 100%,
+  where a Mac's peak (`gfx_sdl_mac_edr_peak`, MAC-007) is 1 and Linux's
+  is the profile's 1000 over 200. `main`'s two builds, made and run for
+  this, differ in the same call with the same two digests, so the
+  difference is older than the merge (since MAC-007, after which no
+  record shows this comparison run under that profile). No `a64:mac`
+  line was written and the guide's "all must be identical" was left: it
+  is `main`'s to settle, by a fixed peak in a comparison build or a line.
+- **Not done here.** A person's checks wait for the owner's sitting: the
+  ROM and save panels, a dropped file, the system's fullscreen seen,
+  HDR Output's brightness on the screen, the updater's dialogs, a
+  controller's trigger effect, sound by ear, and the watch-raise speed
+  after a fullscreen switch (the fault from the owner's Windows play).
+  `test_sentry_macos.py` was not run (it downloads `sentry-cli`, which
+  was not asked for). CI's macOS job has not run on the branch with
+  these changes.

@@ -16,8 +16,9 @@ under the sanitizers, and to compare its simulation with the Linux
 builds'.
 
 **What MAC-002 added: the game in a
-window,** with picture, sound, keyboard, mouse and gamepad through SDL2
-and Apple's OpenGL 4.1. Its files under `port/fast3d/` reached `main`
+window,** with picture, sound, keyboard, mouse and gamepad through SDL
+(SDL3 since the merge of upstream 1.1.0, FORK-148; SDL2 before it) and
+Apple's OpenGL 4.1. Its files under `port/fast3d/` reached `main`
 through the owner's Windows laptop, which regenerated the hand gallery
 (the gate of the time, retired on 2026-12-20; FORK-022): the laptop landed
 them on 2026-12-05, and a Mac rebuilt and checked `main` the same day.
@@ -63,7 +64,13 @@ Nothing has run on an Intel Mac, and CMake refuses to configure one.
 - Xcode's command-line tools (Apple clang, `nm`), CMake 3.16 or later,
   Ninja and Python 3.
 - Bash 4 or later for the harnesses (`brew install bash`; the system's is
-  3.2) and, for `test_start_input` alone, SDL2 (`brew install sdl2`).
+  3.2) and `pkg-config`.
+- SDL 3.4.18, for the video tree and for the harnesses `test_start_input`
+  and `test_osk_typing`: `python3 scripts/port/macos_build.py --sdl-only`
+  builds it from its pinned source archive into `build/mac/deps/sdl`
+  (about 20 s; the archive is a download of about 16 MB, checked against
+  its SHA-256). Nothing is taken from Homebrew: every tree and every
+  build of the fork has the one SDL version (FORK-148, UPS-004).
 - The US ROM, for anything that plays. Pass it with `--rom` or `GE_ROM`;
   it is never copied into the tree. The build itself needs no ROM.
 - For the comparison with Linux, and for the Linux and Windows halves of
@@ -115,36 +122,36 @@ MAC-004), so an existing tree moves to 11.0 when it next configures.
 `otool -l IronSights | grep minos` says `minos 11.0`. Any other non-empty
 `-DCMAKE_OSX_DEPLOYMENT_TARGET`, or `MACOSX_DEPLOYMENT_TARGET`, still
 wins, for a measuring build. Every macOS compile has
-`-Werror=unguarded-availability` (the game from `CMakeLists.txt`, SDL2
+`-Werror=unguarded-availability` (the game from `CMakeLists.txt`, SDL
 and the Sentry SDK from `macos_build.py`): a call to an API newer than
 11.0 must sit behind an `@available` or `__builtin_available` check, or
-the build fails. A video tree linked against Homebrew's SDL2 prints one
-linker warning, `building for macOS-11.0, but linking with dylib ...
-built for newer version 26.0`: that tree is for development only, and
-the release tree builds its own SDL2 at 11.0.
+the build fails. Every tree links the SDL3 that `macos_build.py` builds
+at 11.0, so the linker's `building for macOS-11.0, but linking with dylib
+... built for newer version` warning, which a video tree linked against
+Homebrew's SDL2 printed, is gone.
 
 Only macOS 26 and later are run now: CI's `macos-26` runner and this
 Mac, on 27. The package once also ran on `macos-15` (the removed
 `macos-arm64-oldest` job). macOS 11 to 25 are held by the compiler's
 availability errors and the `minos` checks alone.
 
-**The release tree** is what the package is made from: SDL2 2.32.10
+**The release tree** is what the package is made from: SDL 3.4.18
 built from its source archive, checked against a pinned SHA-256, and the
 game against it, both for arm64 at that target, with source paths mapped
-so that neither file names the tree (about 25 s for SDL2 and 3 min for
-the game from clean; the archive is a download of about 8 MB):
+so that neither file names the tree (about 20 s for SDL3 and 3 min for
+the game from clean; the archive is a download of about 16 MB):
 
 ```bash
 python3 scripts/port/macos_build.py --work build/mac/deps --output build/mac/release
 ```
 
 `build/mac/release` then holds the game, `symbols/IronSights.dSYM`,
-`SDL2-LICENSE.txt` and `macos-build.json` (the SDL version and hashes,
+`SDL3-LICENSE.txt` and `macos-build.json` (the SDL version and hashes,
 the library's own hash, the compiler, Xcode, the SDK and the target).
 `--define NAME=VALUE`, repeatable, puts one more CMake option on the
 game's configure line and in that record's `defines`; the tree's cache
 keeps it, so such a build gets an `--output` of its own.
-Its game links SDL2 by the absolute path of `build/mac/deps/sdl/lib`, so
+Its game links SDL3 by the absolute path of `build/mac/deps/sdl/lib`, so
 it runs where it is built; the packager rewrites that for the bundle.
 
 ### The play sets
@@ -220,8 +227,8 @@ build never fuses, so every host now agrees on all of them.
 
 ## The game in a window
 
-MAC-002 adds the window, picture, sound and input: SDL2 and Apple's OpenGL
-4.1 core profile, the renderer the other builds use. **macOS work is
+MAC-002 adds the window, picture, sound and input: SDL (SDL3 since
+FORK-148's UPS-004) and Apple's OpenGL 4.1 core profile, the renderer the other builds use. **macOS work is
 committed to `main` from the Mac, like any other** (owner decision,
 2026-12-20). Until then every edit under `port/fast3d/` was made on the
 branch `macos/strict` and reached `main` when the owner's Windows laptop
@@ -239,11 +246,13 @@ python3 scripts/port/lp64_diagnostics.py narrowing --check build/mac/video
 ```
 
 Expected: `OK: N weak references, 0 strong` (702 when this was written),
-no compiler warning, `N files compiled, 0 failed` and `OK: 33 narrowings
-in 19 files, all allowed`. SDL2 comes from `SDL2_MACOS_ROOT`, a prefix
-holding `include/SDL2` and `lib/libSDL2.dylib`: Homebrew's `/opt/homebrew`
-by default (`brew install sdl2`), or `-DSDL2_MACOS_ROOT=<prefix>`. The
-link names that one library; macOS has no `libGL`.
+no compiler warning, `N files compiled, 0 failed` and `OK: 31 narrowings
+in 18 files, all allowed`. SDL3 comes from `SDL3_MACOS_ROOT`, a prefix
+holding `include/SDL3` and `lib/libSDL3.dylib`: the checkout's own
+`build/mac/deps/sdl` by default, which `python3
+scripts/port/macos_build.py --sdl-only` builds from the pinned archive,
+or `-DSDL3_MACOS_ROOT=<prefix>`. A configure without it stops and names
+that command. The link names that one library; macOS has no `libGL`.
 
 **What goes where.** Everything is committed on `main`. The Mac's clone
 installs the repository's hooks with `python3 scripts/port/hand_gallery.py
@@ -730,7 +739,7 @@ that cannot start (a selection that leaves no case, an executable `otool`
 cannot read) says `macos_platform: refused:` and exits 2. While a video
 build's run lives, `lsappinfo` is read every 0.2 s: a run listed as a
 Foreground app fails its case, and so does a run that played and was
-never listed. A build that does not link `libSDL2` (`otool -L`) is taken
+never listed. A build that does not link `libSDL3` (`otool -L`) is taken
 for headless and not watched.
 
 | Case | What it checks | Needs | Half |
@@ -938,7 +947,7 @@ python3 scripts/port/package_macos.py check build/mac/dist/Iron-Sights-macos-arm
 The packager refuses a folder that already holds a bundle and a tree that
 is not a release tree: a test or comparison build, one without video, a
 game that is not arm64 alone, a `build-info.json` that does not name
-`aarch64`, a tree without `macos-build.json`, an SDL2 other than the one
+`aarch64`, a tree without `macos-build.json`, an SDL3 other than the one
 that file records (Homebrew's is refused), or a `minos` other than the
 deployment target. The command also refuses an updater test build
 (`GE_UPDATE_TEST=ON`), always; any value CMake does not take for false counts
@@ -966,8 +975,8 @@ the signature and the image's form).
 **The bundle** holds exactly 21 files, the list in
 `package_macos_checks.bundle_sources`, and the check compares the bundle
 with it: `Contents/Info.plist`; `MacOS/IronSights`, stripped of its debug
-map (`strip -S`; the `dSYM` stays in the tree); `Frameworks/libSDL2-2.0.0.dylib`,
-the pinned SDL2, which the game finds through `@executable_path` and no
+map (`strip -S`; the `dSYM` stays in the tree); `Frameworks/libSDL3.0.dylib`,
+the pinned SDL3, which the game finds through `@executable_path` and no
 `LC_RPATH`; the crash reporter (MAC-005, "Crash reporting" below),
 `MacOS/sentry-crash` and `Frameworks/libsentry.dylib`, also stripped,
 with `Sentry-LICENSE.txt` and `sentry-build.json` in `Resources`; in
@@ -976,12 +985,12 @@ with `Sentry-LICENSE.txt` and `sentry-build.json` in `Resources`; in
 `midas_ini_help.txt`, `Data/shaders_base.txt`), the four notices
 (`LICENSE.txt`, `Save-Transfer-LICENSE.txt`, `Open-Assets-LICENSE.txt`,
 `rcheevos-LICENSE.txt`),
-`SDL2-LICENSE.txt`, `IronSights.icns`, `build-info.json`,
+`SDL3-LICENSE.txt`, `IronSights.icns`, `build-info.json`,
 `build-inputs.json` and `package.txt` (the flavor `macos-arm64-app`, which
 the in-game updater will read; the check compares its bytes); and
 `_CodeSignature/CodeResources`. The identifier is
 `io.github.prizz.iron-sights`; the version macOS shows is the build
-number; the category is games; there is no `LSUIElement`. SDL2, the SDK
+number; the category is games; there is no `LSUIElement`. SDL3, the SDK
 and the helper, one at a time, and then the bundle are signed ad hoc, and
 nothing touches the bundle after that; the check verifies each inner
 file's signature and the bundle's. It also fails on a debug map left in
@@ -1038,7 +1047,7 @@ do, with Iron Sights > System > Crash Reporting on by default.
 [The crash reporting guide](crash_reporting.md#macos-builds)
 covers what is sent, where the queue is and the environments. The release
 tree has the SDK: `macos_build.py` builds the pinned sentry-native with
-the native backend (its checkout cached with SDL2's archive under
+the native backend (its checkout cached with SDL3's archive under
 `build/mac/deps`) and puts `libsentry.dylib`, `sentry-crash`, their dSYMs
 and the game's under `build/mac/release`. The headless and video trees
 have no SDK: the menu row and the opt-out work, and nothing reports.
@@ -1120,7 +1129,7 @@ release requires.
 **What the packager does** (MAC-006 Tasks 1 and 2). Without options
 the packager signs ad hoc, byte for byte as before. `--identity ID` (a
 keychain identity's SHA-1 or part of its name, or
-`MACOS_SIGNING_IDENTITY`) signs SDL2, the SDK, the helper and the bundle
+`MACOS_SIGNING_IDENTITY`) signs SDL3, the SDK, the helper and the bundle
 with it, each with `--options runtime --timestamp` and no entitlements,
 and then the image with `--timestamp`. Only a Developer ID Application
 certificate is taken; `--development` lets an Apple Development one sign

@@ -4,8 +4,13 @@
 #ifdef GE_TVOS
 #include "port_tvos_life.h"
 
-void portTvosLifeEvent(PortTvosLife *life, int event)
+int portTvosLifeEvent(PortTvosLife *life, int event)
 {
+    if (life->last_event == event + 1)
+    {
+        return 0;
+    }
+    life->last_event = event + 1;
     switch (event)
     {
     case PORT_TVOS_WILL_BACKGROUND:
@@ -21,6 +26,7 @@ void portTvosLifeEvent(PortTvosLife *life, int event)
     default:
         break;
     }
+    return 1;
 }
 
 int portTvosLifeWaiting(const PortTvosLife *life)

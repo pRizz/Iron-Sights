@@ -25,7 +25,7 @@ with a HOME and GE_ICON_CACHE_DIR inside its folder whose names have a space, an
 player's own folder. While a video build's run lives, lsappinfo (read-only) is asked what its
 processes are, every 0.2 s: a run listed as a Foreground app, which has a Dock icon, fails its
 case, and so does a run that played and was never listed (a watch that saw nothing) or whose
-lsappinfo could not be asked. A headless build, which links no SDL2 (otool -L), is not watched. With the ROM a run plays 300 frames in all: GE_STAGE_AFTER's default two
+lsappinfo could not be asked. A headless build, which links no SDL3 (otool -L), is not watched. With the ROM a run plays 300 frames in all: GE_STAGE_AFTER's default two
 seconds of the title, then Dam. Without it the game stops at the no-ROM exit, status 3, after
 making its folder and copying the bundle's default files. A headless build runs the --no-rom
 cases the same way (CI, which has no ROM and no display). Case (e) runs without the ROM even when

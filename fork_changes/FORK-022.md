@@ -304,3 +304,17 @@ driver `dummy`; a regeneration against the existing executable took 31 s with
 zero changed image cells, and `verify` passed.
 Browser automation rejected the local file URL by policy, so interactive browser
 validation was not completed; the gallery can be opened manually offline.
+
+**On the `upstream-1.1.0` branch (FORK-148, UPS-004 Task 8):** a capture's
+frame cap (`GE_FRAMES`, which counts the pump's retraces, not the game's
+frames) is 100,000,000 where it was 1,000,000
+(`scripts/port/hand_gallery.py`). With upstream 1.1.0 merged the game
+pumps about twice as many retraces while it loads: of a run's first
+300,000, `main`'s Mac game reaches its play burst by 90,000 and the
+branch's by 180,000. On an M4 Max, whose retraces outrun its frames most, a
+capture reached the old cap at 84 of the 108 views and the gallery was
+refused as incomplete. The cap only ends a capture that would never finish
+(the timeout bounds a stuck one), and no picture depends on it. With it,
+the gallery of the branch's Mac game beside `main`'s on the same Mac,
+hidden: `Changed cells: 0 of 146`. The laptop's gallery was not rendered
+again for this change.

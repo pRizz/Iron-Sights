@@ -23,6 +23,13 @@
  * first draw when a gun or a pane first shows, are drawn the same way through
  * their own draw functions.
  *
+ * UPS-004 (FORK-148): upstream 1.1.0's solid-core pass (gfx_dxlu.inl) draws
+ * the opaque texels of a cut-out surface with blending off, through a program
+ * whose options say it blends (SHADER_OPT_GE_XLU_CUT with SHADER_OPT_ALPHA).
+ * That is a second pipeline for the program, and its first use was a 52.6 ms
+ * frame in Bunker 1. Each such program, 23 of the 119 listed, is drawn here
+ * a second time with blending off, wherever it is drawn with it on.
+ *
  * Not covered: a program the shader list does not have (compiled in play, as
  * before, and listed for the next run), the fork's other passes (bloom,
  * X-ray, exposure, grade, HDR), the decal clip's two passes that write no
@@ -197,15 +204,27 @@ extern "C" void gfx_opengl_pipelines_ahead(bool level_cube, bool rooms_retained)
             glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
         }
         const bool blend = (prg.shader_id1 & SHADER_OPT_ALPHA) != 0; /* gfx_pc.cpp: use_alpha is that option */
+        /* the solid-core pass's second pipeline: the same draw with blending off (see the top of this file) */
+        const bool core = blend && (prg.shader_id1 & SHADER_OPT_GE_XLU_CUT) != 0;
         if (scene) {
             gl_mac_pipe_draw(prg.opengl_program_id, blend, prg.num_attribs, prg.attrib_locations, prg.attrib_sizes,
                              nullptr, prg.num_floats);
+            if (core) {
+                gl_mac_pipe_draw(prg.opengl_program_id, false, prg.num_attribs, prg.attrib_locations,
+                                 prg.attrib_sizes, nullptr, prg.num_floats);
+                drawn++;
+            }
             prg.mac_pipe_keys[0] = scene_key;
             drawn++;
         }
         if (twin_scene) {
             gl_mac_pipe_draw(maybe_twin->program, blend, maybe_twin->num_attribs, maybe_twin->attrib_locations,
                              maybe_twin->attrib_sizes, maybe_twin->attrib_offsets, (size_t)prg.num_floats + 4);
+            if (core) {
+                gl_mac_pipe_draw(maybe_twin->program, false, maybe_twin->num_attribs, maybe_twin->attrib_locations,
+                                 maybe_twin->attrib_sizes, maybe_twin->attrib_offsets, (size_t)prg.num_floats + 4);
+                drawn++;
+            }
             prg.mac_pipe_keys[1] = twin_scene_key;
             drawn++;
         }
@@ -214,6 +233,11 @@ extern "C" void gfx_opengl_pipelines_ahead(bool level_cube, bool rooms_retained)
             glBindFramebuffer(GL_FRAMEBUFFER, gl_mac_pipe.cube_fbo);
             gl_mac_pipe_draw(maybe_twin->program, blend, maybe_twin->num_attribs, maybe_twin->attrib_locations,
                              maybe_twin->attrib_sizes, maybe_twin->attrib_offsets, (size_t)prg.num_floats + 4);
+            if (core) {
+                gl_mac_pipe_draw(maybe_twin->program, false, maybe_twin->num_attribs, maybe_twin->attrib_locations,
+                                 maybe_twin->attrib_sizes, maybe_twin->attrib_offsets, (size_t)prg.num_floats + 4);
+                drawn++;
+            }
             glBindFramebuffer(GL_FRAMEBUFFER, scene_fbo);
             prg.mac_pipe_keys[2] = twin_cube_key;
             drawn++;

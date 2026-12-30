@@ -8,10 +8,10 @@
 /* SDL's four application events, as this file names them. */
 enum
 {
-    PORT_TVOS_WILL_BACKGROUND, /* SDL_APP_WILLENTERBACKGROUND: resigning active */
-    PORT_TVOS_DID_BACKGROUND,  /* SDL_APP_DIDENTERBACKGROUND */
-    PORT_TVOS_WILL_FOREGROUND, /* SDL_APP_WILLENTERFOREGROUND */
-    PORT_TVOS_DID_FOREGROUND   /* SDL_APP_DIDENTERFOREGROUND: active again */
+    PORT_TVOS_WILL_BACKGROUND, /* SDL_EVENT_WILL_ENTER_BACKGROUND: resigning active */
+    PORT_TVOS_DID_BACKGROUND,  /* SDL_EVENT_DID_ENTER_BACKGROUND */
+    PORT_TVOS_WILL_FOREGROUND, /* SDL_EVENT_WILL_ENTER_FOREGROUND */
+    PORT_TVOS_DID_FOREGROUND   /* SDL_EVENT_DID_ENTER_FOREGROUND: active again */
 };
 
 /* Game ticks the Start press lasts: the game reads each tick's last
@@ -24,10 +24,14 @@ typedef struct
     int background;  /* in the background: the game waits */
     int leave_watch; /* left since play last looked: Start is pressed */
     int start_ticks; /* of the Start press still to run */
+    int last_event;  /* the event taken last, plus 1; 0 before the first */
 } PortTvosLife;
 
-/* Takes one of the events above. */
-void portTvosLifeEvent(PortTvosLife *life, int event);
+/* Takes one of the events above; 1 when it was taken, 0 when it repeats the
+ * one before it and so did nothing. SDL3 sends each twice, from its scene
+ * delegate and from the application's notification (UPS-004, FORK-148): a
+ * second Start press could close the watch the first one opened. */
+int portTvosLifeEvent(PortTvosLife *life, int event);
 
 /* 1 while the app is in the background, so the game draws nothing and waits
  * for the foreground. Resigning active alone (an overlay over the app) is

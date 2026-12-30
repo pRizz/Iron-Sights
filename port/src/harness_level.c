@@ -210,7 +210,9 @@ void portCheatApplyLoadTimeSafe(void)
          * read g_CheatActivated[] as its own options (Tournament Edition: 27
          * = Pad Intentions). Only the flag - no stock side effect is run. */
         const char *ids = getenv("GE_CHEATIDS");
+#ifndef __APPLE__ /* UPS-004: on Apple <stdio.h> brings in the game's include/string.h, whose strchr is of unsigned char */
         extern char *strchr(const char *, int);   /* include/string.h has none: implicit int cut the pointer on x64 (a list of two ids crashed) */
+#endif
 
         while (ids != NULL && *ids != '\0')
         {
@@ -220,7 +222,11 @@ void portCheatApplyLoadTimeSafe(void)
             {
                 g_CheatActivated[id] = TRUE;
             }
+#ifdef __APPLE__
+            ids = (const char *) strchr((const unsigned char *) ids, ',');
+#else
             ids = strchr(ids, ',');
+#endif
             if (ids != NULL)
             {
                 ids++;

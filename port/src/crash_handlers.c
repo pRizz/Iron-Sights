@@ -1080,7 +1080,9 @@ static void portCrashHandler(int sig) { exit(128 + sig); }
 #else
 #include <execinfo.h>
 #include <unistd.h> /* _exit */
+#ifndef __APPLE__ /* UPS-004: Apple's SDK refuses <ucontext.h> without _XOPEN_SOURCE, and has no REG_ERR to read */
 #include <ucontext.h>
+#endif
 
 /* Crash handler: the fault, a plain-language cause, a symbolised backtrace
  * (ProjectMidas.syms; addr2line -e ProjectMidas for file:line) and the full

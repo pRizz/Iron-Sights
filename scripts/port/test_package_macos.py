@@ -16,13 +16,13 @@ import package_macos_checks as checks  # noqa: E402
 
 BUILD_INFO = {"build_number": 859, "architecture": "aarch64"}
 GAME_LINKS = """IronSights:
-\t@executable_path/../Frameworks/libSDL2-2.0.0.dylib (compatibility version 3201.0.0, current version 3201.10.0)
+\t@executable_path/../Frameworks/libSDL3.0.dylib (compatibility version 401.0.0, current version 401.18.0)
 \t/System/Library/Frameworks/OpenGL.framework/Versions/A/OpenGL (compatibility version 1.0.0, current version 1.0.0)
 \t/usr/lib/libc++.1.dylib (compatibility version 1.0.0, current version 2000.67.0)
 \t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1356.0.0)
 """
-LIBRARY_LINKS = """libSDL2-2.0.0.dylib:
-\t@executable_path/../Frameworks/libSDL2-2.0.0.dylib (compatibility version 3201.0.0, current version 3201.10.0)
+LIBRARY_LINKS = """libSDL3.0.dylib:
+\t@executable_path/../Frameworks/libSDL3.0.dylib (compatibility version 401.0.0, current version 401.18.0)
 \t/usr/lib/libobjc.A.dylib (compatibility version 1.0.0, current version 228.0.0)
 """
 LOAD_COMMANDS = """Load command 9
@@ -93,10 +93,10 @@ class BundleSources(unittest.TestCase):
 
         # Assert
         self.assertEqual(sorted(sources), sorted([
-            "Info.plist", "MacOS/IronSights", "Frameworks/libSDL2-2.0.0.dylib", "Resources/IronSights.icns",
+            "Info.plist", "MacOS/IronSights", "Frameworks/libSDL3.0.dylib", "Resources/IronSights.icns",
             "Resources/gamecontrollerdb.txt", "Resources/gamecontrollerdefault.txt",
             "Resources/midas_ini_help.txt", "Resources/Data/shaders_base.txt", "Resources/LICENSE.txt",
-            "Resources/SDL2-LICENSE.txt", "Resources/Save-Transfer-LICENSE.txt",
+            "Resources/SDL3-LICENSE.txt", "Resources/Save-Transfer-LICENSE.txt",
             "Resources/Open-Assets-LICENSE.txt", "Resources/rcheevos-LICENSE.txt",
             "Resources/build-info.json", "Resources/build-inputs.json", "Resources/package.txt",
             "Frameworks/libsentry.dylib", "MacOS/sentry-crash", "Resources/Sentry-LICENSE.txt",
@@ -143,28 +143,28 @@ class Links(unittest.TestCase):
         # Act and assert
         self.assertEqual(checks.link_problems("Frameworks/x", LIBRARY_LINKS, checks.INSTALL_NAME), [])
 
-    def test_homebrews_sdl2_is_refused(self):
+    def test_homebrews_sdl_is_refused(self):
         # Arrange
-        links = GAME_LINKS.replace("@executable_path/../Frameworks", "/opt/homebrew/opt/sdl2/lib")
+        links = GAME_LINKS.replace("@executable_path/../Frameworks", "/opt/homebrew/opt/sdl3/lib")
 
         # Act
         problems = checks.link_problems("MacOS/IronSights", links)
 
         # Assert
-        self.assertEqual(problems, ["MacOS/IronSights links /opt/homebrew/opt/sdl2/lib/libSDL2-2.0.0.dylib"])
+        self.assertEqual(problems, ["MacOS/IronSights links /opt/homebrew/opt/sdl3/lib/libSDL3.0.dylib"])
 
 
 class Reporter(unittest.TestCase):
     """The crash reporter in the bundle (MAC-005 Task 3)."""
 
-    def test_the_sdk_may_not_link_sdl2(self):
+    def test_the_sdk_may_not_link_sdl(self):
         # Arrange
         links = ("libsentry.dylib:\n\t@executable_path/../Frameworks/libsentry.dylib (compatibility version 0.0.0)\n"
-                 "\t@executable_path/../Frameworks/libSDL2-2.0.0.dylib (compatibility version 1.0.0)\n")
+                 "\t@executable_path/../Frameworks/libSDL3.0.dylib (compatibility version 1.0.0)\n")
         # Act
         problems = checks.link_problems("Frameworks/libsentry.dylib", links, checks.SENTRY_INSTALL_NAME, allowed=())
         # Assert
-        self.assertEqual(problems, ["Frameworks/libsentry.dylib links @executable_path/../Frameworks/libSDL2-2.0.0.dylib"])
+        self.assertEqual(problems, ["Frameworks/libsentry.dylib links @executable_path/../Frameworks/libSDL3.0.dylib"])
 
     def test_an_rpath_install_name_is_named(self):
         # Arrange
@@ -192,7 +192,7 @@ class Reporter(unittest.TestCase):
         # Act
         order = checks.SIGNED_INNER
         # Assert
-        self.assertEqual(order, ("Frameworks/libSDL2-2.0.0.dylib", "Frameworks/libsentry.dylib", "MacOS/sentry-crash"))
+        self.assertEqual(order, ("Frameworks/libSDL3.0.dylib", "Frameworks/libsentry.dylib", "MacOS/sentry-crash"))
 
     def test_the_reporter_record_names_the_pinned_sdk_and_the_bundled_files(self):
         # Arrange

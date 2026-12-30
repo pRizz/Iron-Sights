@@ -141,3 +141,12 @@ files are moved to SDL3 by reading (`rumble_lab_ui.cpp`, `rumble_lab_glue.c`,
 `rumble_lab.cmake`'s backend file). The lab is built only on a Mac, whose
 build still names SDL2 until its stage, so it was not compiled or run. The
 text above describes `main`.
+
+**On the `upstream-1.1.0` branch (FORK-148, UPS-004 Tasks 6 and 8):** the
+Mac's Rumble Lab takes the pinned SDL3 every other Mac tree takes:
+`tools/rumble_lab/rumble_lab.cmake` adds `SDL3_MACOS_ROOT`'s `include` for
+`<SDL3/SDL.h>`, and `rumble_lab.py` carries `SDL3_MACOS_ROOT` from the
+video tree's options to the lab's tree. On the Mac (M4 Max, 2026-12-29)
+`rumble_lab.py build` built the lab (`OK: 702 weak references, 0 strong`)
+and its hidden `selftest` with the ROM passed; `test_rumble_lab.py` passes.
+The window and a controller's motors were not tried by a person.

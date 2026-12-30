@@ -16266,9 +16266,16 @@ void portMonitorGdlAudit(void)
                 {
                     nlog++;
                     Gfx *g0 = modelGetNodeRwData(obj->model, obj->model->obj->Switches[k])->DisplayListCollisions.gdl;
+#ifdef __APPLE__ /* UPS-004: clang checks the format, and a word is pointer-wide at 64 bits; the low half is what prints */
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wformat"
+#endif
                     fprintf(stderr, "ge: monaudit: STALE screen %d of obj %p (type %d) player %d onscreen %d gdl %p %08x %08x %08x %08x\n",
                             (int) k, (void *) obj, (int) obj->type, (int) get_cur_playernum(),
                             (prop->flags & PROPFLAG_ONSCREEN) != 0, (void *) g0, g0[0].words.w0, g0[0].words.w1, g0[1].words.w0, g0[1].words.w1);
+#ifdef __APPLE__
+#pragma clang diagnostic pop
+#endif
                 }
             }
         }

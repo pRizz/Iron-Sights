@@ -33,7 +33,9 @@ extern int atoi(const char *);
 extern double atof(const char *);
 extern long strtol(const char *, char **, int);
 extern int printf(const char *, ...);
+#ifndef __APPLE__ /* UPS-004: Apple's <stdio.h> defines sprintf as a macro, and declares it */
 extern int sprintf(char *, const char *, ...);
+#endif
 extern float powf(float, float);
 extern float sinf(float);
 extern float cosf(float);

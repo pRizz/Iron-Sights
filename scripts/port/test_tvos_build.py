@@ -1,4 +1,4 @@
-"""ROM-free tests for tvos_build.py: SDL2 for tvOS with the scene patch (TV-002 Task 1), the app
+"""ROM-free tests for tvos_build.py: SDL3 for tvOS with the Menu patch (TV-002 Task 1, UPS-004), the app
 and its run in the simulator (Task 7), the ROM staged into a copy of the app for a run
 (TV-003 Task 2), and the check that the store brings the saves back after a purge (Task 4)."""
 import contextlib
@@ -21,9 +21,7 @@ tvos_build = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(tvos_build)
 
 SOURCE, BUILD, PREFIX = (Path("/" + name) for name in ("SOURCE", "BUILD", "PREFIX"))
-PATCHED_FILE = "src/video/uikit/SDL_uikitwindow.m"
 VIEW_FILE = "src/video/uikit/SDL_uikitview.m"
-BOX_FILE = "src/video/uikit/SDL_uikitmessagebox.m"
 
 
 def strings(arguments):
@@ -32,7 +30,7 @@ def strings(arguments):
 
 
 def pinned_archive():
-    """The pinned SDL2 archive if a build has fetched it here, else None."""
+    """The pinned SDL3 archive if a build has fetched it here, else None."""
     for path in tvos_build.archive_candidates(tvos_build.ROOT / "build/tvos/deps"):
         if path.exists() and tvos_build.sha256(path) == tvos_build.SDL_SHA256:
             return path
@@ -40,11 +38,11 @@ def pinned_archive():
 
 
 def write_archive(path, files):
-    """Write a .tar.gz at PATH holding FILES ({name: text}) under SDL2-<version>/."""
+    """Write a .tar.gz at PATH holding FILES ({name: text}) under SDL3-<version>/."""
     with tarfile.open(path, "w:gz") as stream:
         for name, text in files.items():
             data = text.encode()
-            info = tarfile.TarInfo(f"SDL2-{tvos_build.SDL_VERSION}/{name}")
+            info = tarfile.TarInfo(f"SDL3-{tvos_build.SDL_VERSION}/{name}")
             info.size = len(data)
             stream.addfile(info, io.BytesIO(data))
 
@@ -86,8 +84,24 @@ class SdlArguments(unittest.TestCase):
         for expected in ("-DCMAKE_SYSTEM_NAME=tvOS", "-DCMAKE_OSX_SYSROOT=appletvsimulator",
                          "-DCMAKE_OSX_ARCHITECTURES=arm64", "-DCMAKE_OSX_DEPLOYMENT_TARGET=17.0",
                          "-DSDL_STATIC=ON", "-DSDL_SHARED=OFF", "-DSDL_TESTS=OFF",
+                         "-DSDL_TEST_LIBRARY=OFF", "-DSDL_EXAMPLES=OFF",
                          "-DCMAKE_INSTALL_PREFIX=/PREFIX"):
             self.assertIn(expected, arguments)
+
+    def test_opengl_es_is_compiled_in_by_the_two_definitions(self):
+        # Arrange / Act (UPS-000's T6: SDL3's CMake build leaves it out on tvOS and has no option)
+        arguments = self.arguments()
+        # Assert
+        for language in ("C", "OBJC"):
+            setting = next(a for a in arguments if a.startswith(f"-DCMAKE_{language}_FLAGS="))
+            flags = setting.split("=", 1)[1].split()
+            self.assertIn("-DSDL_VIDEO_OPENGL_ES=1", flags)
+            self.assertIn("-DSDL_VIDEO_OPENGL_ES2=1", flags)
+        self.assertFalse(any(a.startswith("-DSDL_OPENGLES") for a in arguments))
+
+    def test_there_is_one_library_and_no_main_library(self):
+        # Arrange / Act / Assert (SDL3/SDL_main.h supplies the entry point)
+        self.assertEqual(tvos_build.LIBRARIES, ("libSDL3.a",))
 
     def test_the_device_sdk_is_passed_through(self):
         # Arrange / Act
@@ -128,26 +142,11 @@ class Unpack(unittest.TestCase):
                 tvos_build.unpack(archive, destination)
             self.assertFalse(destination.exists())
 
-    def test_the_pinned_archive_unpacks_and_takes_the_patch_whole(self):
+    def test_the_pinned_archive_takes_the_menu_patch_whole(self):
         # Arrange
         archive = pinned_archive()
         if archive is None:
-            self.skipTest("the pinned SDL2 archive has not been fetched here")
-        with tempfile.TemporaryDirectory() as folder:
-            source = Path(folder) / "source"
-            # Act
-            tvos_build.unpack(archive, source)
-            tvos_build.apply_patch(source)
-            # Assert
-            text = (source / PATCHED_FILE).read_text()
-            self.assertIn("uiwindow.windowScene = (UIWindowScene *)scene;", text)
-            self.assertIn("apple_tv_tv_002.md", text)
-
-    def test_the_pinned_archive_takes_the_menu_hunk(self):
-        # Arrange
-        archive = pinned_archive()
-        if archive is None:
-            self.skipTest("the pinned SDL2 archive has not been fetched here")
+            self.skipTest("the pinned SDL3 archive has not been fetched here")
         with tempfile.TemporaryDirectory() as folder:
             source = Path(folder) / "source"
             # Act
@@ -156,22 +155,23 @@ class Unpack(unittest.TestCase):
             # Assert
             text = (source / VIEW_FILE).read_text()
             self.assertEqual(text.count("SDL_MenuEndsInUIKit(presses)"), 2)
-            self.assertIn("SDL_HINT_APPLE_TV_CONTROLLER_UI_EVENTS, SDL_FALSE) && SDL_HasMenuPress", text)
+            self.assertIn("SDL_HINT_APPLE_TV_CONTROLLER_UI_EVENTS, false) && SDL_HasMenuPress", text)
+            self.assertIn("apple_tv_tv_003.md", text)
 
-    def test_the_pinned_archive_puts_the_alert_window_in_the_scene(self):
-        # Arrange
+    def test_the_pinned_archive_has_scene_support_of_its_own(self):
+        # Arrange (UPS-000's T2 and T3: why the window and message box hunks of SDL2's patch are gone)
         archive = pinned_archive()
         if archive is None:
-            self.skipTest("the pinned SDL2 archive has not been fetched here")
+            self.skipTest("the pinned SDL3 archive has not been fetched here")
         with tempfile.TemporaryDirectory() as folder:
             source = Path(folder) / "source"
             # Act
             tvos_build.unpack(archive, source)
-            tvos_build.apply_patch(source)
             # Assert
-            text = (source / BOX_FILE).read_text()
-            self.assertIn("alertwindow.windowScene = (UIWindowScene *)scene;", text)
-            self.assertLess(text.index("alertwindow.windowScene"), text.index("[alertwindow makeKeyAndVisible]"))
+            for name in ("SDL_uikitwindow.m", "SDL_uikitmessagebox.m"):
+                text = (source / "src/video/uikit" / name).read_text()
+                self.assertIn("UIKit_GetActiveWindowScene()", text)
+                self.assertIn("initWithWindowScene:scene", text)
 
 
 class Patch(unittest.TestCase):
@@ -179,24 +179,22 @@ class Patch(unittest.TestCase):
         # Arrange
         with tempfile.TemporaryDirectory() as folder:
             source = Path(folder)
-            target = source / PATCHED_FILE
+            target = source / VIEW_FILE
             target.parent.mkdir(parents=True)
             target.write_text("int nothing_like_the_pinned_file;\n")
             # Act / Assert
             with self.assertRaises(subprocess.CalledProcessError):
                 tvos_build.apply_patch(source)
             self.assertEqual(target.read_text(), "int nothing_like_the_pinned_file;\n")
-            self.assertEqual(sorted(p.name for p in target.parent.iterdir()), ["SDL_uikitwindow.m"])
+            self.assertEqual(sorted(p.name for p in target.parent.iterdir()), ["SDL_uikitview.m"])
 
-    def test_the_patch_names_its_plans_and_three_files(self):
-        # Arrange / Act
-        text = tvos_build.SCENE_PATCH.read_text()
+    def test_the_patch_names_its_plan_and_one_file(self):
+        # Arrange / Act (UPS-004's decision 10: the Menu hunk alone, written again for SDL3)
+        text = tvos_build.MENU_PATCH.read_text()
         # Assert
-        self.assertEqual(text.count("+++ "), 3)
-        self.assertIn(f"+++ b/{PATCHED_FILE}", text)
+        self.assertEqual(tvos_build.MENU_PATCH.name, "sdl3-menu.patch")
+        self.assertEqual(text.count("+++ "), 1)
         self.assertIn(f"+++ b/{VIEW_FILE}", text)
-        self.assertIn(f"+++ b/{BOX_FILE}", text)
-        self.assertIn("apple_tv_tv_002.md", text)
         self.assertIn("apple_tv_tv_003.md", text)
 
 
@@ -221,9 +219,10 @@ class Record(unittest.TestCase):
         # Arrange / Act
         wanted = tvos_build.record("appletvos", "17.0")
         # Assert
-        patch_digest = hashlib.sha256(tvos_build.SCENE_PATCH.read_bytes()).hexdigest()
+        patch_digest = hashlib.sha256(tvos_build.MENU_PATCH.read_bytes()).hexdigest()
         self.assertEqual(wanted, {"sdl": tvos_build.SDL_VERSION, "sdl_sha256": tvos_build.SDL_SHA256,
-                                  "patch_sha256": patch_digest, "sdk": "appletvos", "target": "17.0"})
+                                  "patch_sha256": patch_digest, "defines": tvos_build.GLES_DEFINES,
+                                  "sdk": "appletvos", "target": "17.0"})
 
 
 def write_tree(folder, extra=None):

@@ -64,9 +64,10 @@ FORK-022.)
 
 The package (MAC-004, "The package" in [the macOS guide](macos.md)) is
 made only from a release tree, which lives in `build/mac/release` with
-its pinned SDL2 built in `build/mac/deps` beside it, both by
-`macos_build.py`; a development tree keeps Homebrew's SDL2 and is never
-packaged. Every file the package carries is on the packager's list
+its pinned SDL3 built in `build/mac/deps` beside it, both by
+`macos_build.py`; a development tree links that same SDL3 (FORK-148,
+UPS-004: `macos_build.py --sdl-only`; nothing comes from Homebrew) and is
+never packaged. Every file the package carries is on the packager's list
 (`bundle_sources` in `scripts/port/package_macos_checks.py`), and the
 check compares the bundle with that list, so a file joins the bundle by
 joining the list in the same change. An image is made with `hdiutil
@@ -94,8 +95,9 @@ cmake --build build/mac/video`, the gate and `narrowing --check` over
 `build/mac/video`, and `python3 scripts/port/audit_buffers.py
 --mission-smoke build/mac/video/IronSights --rom ROM --video --frames
 1800 --jobs 4 --output build/mac/smoke-video/missions.json` (20 `PASS`).
-SDL2 comes from `SDL2_MACOS_ROOT` (Homebrew's prefix by default); the
-link names that one library. An automated run on a Mac is hidden: the
+SDL3 comes from `SDL3_MACOS_ROOT` (the checkout's `build/mac/deps/sdl` by
+default, built by `macos_build.py --sdl-only`); the link names that one
+library. An automated run on a Mac is hidden: the
 tools give a video case `SDL_VIDEODRIVER=cocoa`, `GE_WINDOW_HIDDEN=1` (a
 real Cocoa window that is created and never shown) and
 `SDL_MAC_BACKGROUND_APP=1`, and refuse them from `--env`;

@@ -3046,6 +3046,9 @@ s32 interface_menu05_fileselect(void)
     {
         frontChangeMenu(MENU_LEGAL_SCREEN, TRUE);
     }
+#ifdef __APPLE__ /* UPS-004: clang warns of the missing value; the sole caller ignores it (see the return above) */
+    return 0;
+#endif
 }
 
 

@@ -9,7 +9,7 @@ function(midas_rumble_lab sources)
         ${imgui}/imgui.cpp ${imgui}/imgui_draw.cpp ${imgui}/imgui_tables.cpp ${imgui}/imgui_widgets.cpp
         ${imgui}/imgui_impl_sdl3.cpp ${imgui}/imgui_impl_opengl3.cpp)
     set_target_properties(ge_rumble_lab PROPERTIES INCLUDE_DIRECTORIES
-        "${CMAKE_SOURCE_DIR}/port/include;${imgui};${SDL2_MACOS_ROOT}/include/SDL2")
+        "${CMAKE_SOURCE_DIR}/port/include;${imgui};${SDL3_MACOS_ROOT}/include")
     set(${sources} ${${sources}} ${lab}/rumble_lab_core.c ${lab}/rumble_lab_glue.c
         $<TARGET_OBJECTS:ge_rumble_lab> PARENT_SCOPE)
 endfunction()

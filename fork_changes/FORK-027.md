@@ -30,3 +30,16 @@ The common CMake port-source glob picks up the sight module automatically.
 [browser audio bridge](../port/web/audio_bridge.inl).
 **Validation:** FORK-026 build, sight/projection, native render and browser
 lifecycle checks cover these boundaries. No unrelated game subsystem is split.
+
+**On the `upstream-1.1.0` branch (FORK-148, UPS-004 Task 6):** two edits in
+the original game's files let Apple clang compile upstream 1.1.0's code,
+each under `__APPLE__` so that no other build's text changes.
+`src/game/front.c`: `interface_menu05_fileselect` ends in `return 0;`,
+since clang warns of the missing value and its one caller ignores it.
+`src/game/propobj.c`: the fork's `portMonitorGdlAudit` prints display-list
+words, which are pointer-wide at 64 bits, with `%08x`, so its `fprintf`
+sits between `#pragma clang diagnostic` lines that turn `-Wformat` off for
+that call; the low half is what prints, as before. `compare_win32.py`
+finds the 32-bit Windows program identical in loaded code and data with
+and without the stage's changes, and the 64-bit gate passes. FORK-093 has
+the Mac build's other guards, which are in `port/`.

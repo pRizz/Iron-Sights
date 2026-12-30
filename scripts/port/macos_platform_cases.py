@@ -210,10 +210,10 @@ def foreground_problems(types: set[str] | frozenset[str]) -> list[str]:
 
 
 def links_sdl(otool_listing: str) -> bool:
-    """Whether OTOOL_LISTING, `otool -L EXECUTABLE`'s output, names SDL2. CMakeLists.txt links
-    libSDL2 into a video build only; a headless build has no SDL, so it never makes a window or
+    """Whether OTOOL_LISTING, `otool -L EXECUTABLE`'s output, names SDL3. CMakeLists.txt links
+    libSDL3 into a video build only; a headless build has no SDL, so it never makes a window or
     checks in with the window server, and lsappinfo has nothing of it to list."""
-    return 'libSDL2' in otool_listing
+    return 'libSDL3' in otool_listing
 
 
 class Refusal(Exception):

@@ -224,13 +224,20 @@ harness_host_sources() {
 # 1.1.0, FORK-148): an install prefix for WIDTH when there is one, else the
 # system's. SDL3_ROOT_32 and SDL3_ROOT_64 name the prefixes; their defaults are
 # where the build image keeps the libraries it builds from SDL's source
-# (Dockerfile). harness_sdl3_prefix prints the prefix, or nothing.
+# (Dockerfile, and lp64-arm64.Dockerfile on aarch64: the 64-bit one is named
+# by the machine, sdl3-linux-x86_64 or sdl3-linux-aarch64). On a Mac the
+# 64-bit default is the pinned SDL3 that
+# `macos_build.py --sdl-only` builds under the checkout's build/mac/deps
+# (UPS-004: no tree and no harness takes Homebrew's), found from this file's
+# place. harness_sdl3_prefix prints the prefix, or nothing.
 harness_sdl3_prefix() {
     local width=$1 root
     if [[ $width == 32 ]]; then
         root=${SDL3_ROOT_32:-/home/dev/sdl3-linux-i686}
+    elif [[ $(uname -s) == Darwin ]]; then
+        root=${SDL3_ROOT_64:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/build/mac/deps/sdl}
     else
-        root=${SDL3_ROOT_64:-/home/dev/sdl3-linux-x86_64}
+        root=${SDL3_ROOT_64:-/home/dev/sdl3-linux-$(uname -m)}
     fi
     if [[ -f $root/lib/pkgconfig/sdl3.pc ]]; then
         echo "$root"

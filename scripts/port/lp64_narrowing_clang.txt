@@ -1,7 +1,7 @@
 # What `lp64_diagnostics.py narrowing` lists on a clang tree (macOS, MAC-001 Task 5): each implicit
 # narrowing of a uintptr_t, intptr_t or romptr_t, counted by file. `narrowing --check` on a clang tree
 # requires an exact match with this file; a GCC tree is checked against lp64_narrowing_allowed.txt
-# (absent: GCC lists none). Clang keeps the typedef's name through arithmetic, so it lists these 33
+# (absent: GCC lists none). Clang keeps the typedef's name through arithmetic, so it lists these 31
 # places where GCC's -Wconversion run shows only `long unsigned int` (found there with --all).
 # Every place was read on 2026-11-27: none carries a host address into 32 bits. A new place fails
 # the check until it is fixed, or read and given its line here with the reason.
@@ -24,4 +24,3 @@ src/game/textrelated.c	2	differences of two addresses of one font segment (its s
 src/game/title.c	2	differences of two addresses of one segment (its size, rounded up)
 src/libultra/audio/load.c	2	an address past one sample table's end minus that end (an overflow byte count)
 src/libultra/audio/resample.c	1	a float's 32 bits carried through the filter's pointer-typed parameter, not an address
-src/music.c	2	differences of two addresses in the loaded ROM image (adjacent segments: a table size)

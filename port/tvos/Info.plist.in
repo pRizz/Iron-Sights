@@ -4,7 +4,8 @@
      CMakeLists.txt fills it in for the tree and embeds it in the executable's
      __TEXT,__info_plist section, which lets a bare executable run under
      simctl spawn as the harnesses run one; without it UIKit stops the
-     process at once. The scene manifest names port_tvos.m's delegate. -->
+     process at once. The scene manifest names SDL3's own scene delegate,
+     the one UIKit connects whatever is named here (UPS-004; port_tvos.m). -->
 <plist version="1.0">
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
@@ -53,7 +54,7 @@
 					<key>UISceneConfigurationName</key>
 					<string>Default</string>
 					<key>UISceneDelegateClassName</key>
-					<string>IronSightsSceneDelegate</string>
+					<string>SDLUIKitSceneDelegate</string>
 				</dict>
 			</array>
 		</dict>

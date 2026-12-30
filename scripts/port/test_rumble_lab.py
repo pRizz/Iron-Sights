@@ -18,7 +18,7 @@ VIDEO_CACHE = {
     'GE_POINTER_BITS': '64',
     'GE_VIDEO': 'ON',
     'GE_POSE_LAB': 'OFF',
-    'SDL2_MACOS_ROOT': '/opt/homebrew',
+    'SDL3_MACOS_ROOT': '/work/build/mac/deps/sdl',
     'MIDAS_SENTRY_DSN': 'https://key@example.invalid/1',
 }
 
@@ -32,7 +32,7 @@ class OptionTests(unittest.TestCase):
         self.assertEqual(options['GE_POINTER_BITS'], '64')
         self.assertEqual(options['GE_VIDEO'], 'ON')
         self.assertEqual(options['CMAKE_BUILD_TYPE'], 'Debug')
-        self.assertEqual(options['SDL2_MACOS_ROOT'], '/opt/homebrew')
+        self.assertEqual(options['SDL3_MACOS_ROOT'], '/work/build/mac/deps/sdl')
         self.assertNotIn('CMAKE_C_COMPILER', options)
         self.assertNotIn('MIDAS_SENTRY_DSN', options)
 

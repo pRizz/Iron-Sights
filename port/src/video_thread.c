@@ -338,8 +338,7 @@ void portRenderThreadStopBeforeExit(void)
  */
 static void videoMacSystemExercise(unsigned int change)
 {
-    extern SDL_Window *gfx_sdl_get_window(void); /* gfx_sdl2.cpp's; no C header declares it */
-    SDL_SysWMinfo info;
+    extern SDL_Window *gfx_sdl_get_window(void); /* gfx_sdl3.cpp's; no C header declares it */
 
     if (change == 1)
     {
@@ -350,11 +349,14 @@ static void videoMacSystemExercise(unsigned int change)
     portConLogf("ge: window exercise: %u the system's fullscreen toggle\n", change);
 #if TARGET_OS_TV
     /* TV-002: a tvOS window is always the whole screen; nothing to toggle. */
-    (void) info;
 #else
-    SDL_VERSION(&info.version);
-    portMacWindowToggleFullScreen(SDL_GetWindowWMInfo(gfx_sdl_get_window(), &info) ? (void *) info.info.cocoa.window
-                                                                                     : NULL);
+    {   /* UPS-004: SDL3 gives the NSWindow as a window property (SDL2: SDL_GetWindowWMInfo); NULL when it has none */
+        SDL_Window *const window = gfx_sdl_get_window();
+
+        portMacWindowToggleFullScreen(window != NULL
+            ? SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, NULL)
+            : NULL);
+    }
 #endif
     if (change == 3)
     {

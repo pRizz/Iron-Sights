@@ -27,7 +27,7 @@ class DockerCommand(unittest.TestCase):
         argv = env.docker_command('aarch64', Path('/repo'), None, ['true'])
         # Assert
         self.assertIn('linux/arm64', argv)
-        self.assertIn('midas-lp64-arm64', argv)
+        self.assertIn('midas-lp64-arm64-ups', argv)
 
     def test_checkout_is_mounted_as_the_working_directory(self):
         # Arrange / Act
@@ -66,7 +66,7 @@ class DockerCommand(unittest.TestCase):
                                 'midas-lp64-i686-video-ups', 'true'])
 
     def test_64_bit_video_runs_in_the_plain_images(self):
-        for arch, image in (('x86_64', 'goldeneye-ups'), ('aarch64', 'midas-lp64-arm64')):
+        for arch, image in (('x86_64', 'goldeneye-ups'), ('aarch64', 'midas-lp64-arm64-ups')):
             # Arrange / Act
             argv = env.docker_command(arch, Path('/repo'), None, ['true'], video=True)
             # Assert
@@ -112,7 +112,7 @@ class BuildCommands(unittest.TestCase):
         commands = env.build_commands(Path('/repo'), 501, 20, Path('/empty'))
         # Assert
         tags = [command[command.index('-t') + 1] for command in commands]
-        self.assertEqual(tags, ['goldeneye-ups', 'midas-lp64-arm64', 'midas-lp64-i686-video-ups'])
+        self.assertEqual(tags, ['goldeneye-ups', 'midas-lp64-arm64-ups', 'midas-lp64-i686-video-ups'])
 
     def test_the_i686_video_image_is_built_from_an_empty_context(self):
         # Arrange / Act

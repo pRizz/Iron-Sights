@@ -537,3 +537,9 @@ as port state, without which the lab's link failed. The lab was built in the
 worktree's own `build_win/pose-lab`; `test_pose_lab.sh`, `test_pose_lab.py`
 and `pose_lab.py selftest` pass, and the self-test's picture shows the panel,
 the orbit view and a handle. The text above describes `main`.
+
+**On the `upstream-1.1.0` branch (FORK-148, UPS-004 Task 6):** the Mac
+branch of `tools/pose_lab/pose_lab.cmake` names `SDL3_MACOS_ROOT`'s
+`include` where it named SDL2's, so that a Mac video tree still configures
+with the lab's rules read. Pose Lab is the Windows laptop's tool and was
+not built on a Mac; its Windows build on SDL3 is UPS-002's.

@@ -725,3 +725,58 @@ widths as before the merge. The text above describes `main`.
   was read (it names the folder now).
 - Not checked: `GE_WATCH` at Win64 was not run. Nothing was built with
   clang or on a Mac. CI was not started on the branch.
+
+**On the `upstream-1.1.0` branch (FORK-148, UPS-004 Task 10):** the aarch64
+image has SDL3. `scripts/port/lp64-arm64.Dockerfile` builds SDL 3.4.18 from
+the pinned source archive, checked against the SHA-256 the other builds
+pin, into `/home/dev/sdl3-linux-aarch64`, beside the SDL2 packages it had
+(the development images keep both until the landing). The branch's image
+is `midas-lp64-arm64-ups` (`lp64_env.py`'s `ARM64_IMAGE`), so that `main`'s
+checkouts on the same Mac go on building in `midas-lp64-arm64`.
+`harness_widths.sh` names the 64-bit SDL3 prefix by the machine
+(`sdl3-linux-x86_64` or `sdl3-linux-aarch64`) and, on a Mac, the checkout's
+`build/mac/deps/sdl`; [the 64-bit Linux guide](../scripts/port/linux_64bit.md)
+names the image and the prefix. The image was built on the Mac on top of
+the existing one (apt's lists, 37.6 MB, and four packages, 368 kB; SDL's
+archive copied from the laptop), with the recipe's own SDL3 lines; the
+recipe's build from Ubuntu's base image was not run.
+
+Checked in that image, native on an M4 Max (2026-12-29): the gate compiles
+447 and 566 files with 0 failed, `narrowing --check` finds none,
+`unprototyped --check` the 1 call allowed, and `test_osk_typing.sh` and
+`test_start_input.sh` pass at 64 bits. The comparison trees `cmp-a64` and
+`cmp-a64-video` build with the 2 and 12 warnings the x86_64 ones have.
+
+The equivalence runner's 38 cases, each run twice, on the 32-bit, x86_64
+(the laptop, native in Docker on WSL2) and aarch64 builds, headless, with
+video and with video under `--profile all`: every run agrees with itself.
+`x64:a64` is identical in `sim`, `gfx` and `snd` under both profiles and in
+the headless `sim` (38, 38 and 24 streams). `i686:x64` and `i686:a64`
+differ in `stage-jungle` alone, as recorded. In
+`scripts/port/lp64_equiv_expected.txt`:
+- the six `i686:a64` lines carry the `i686:x64` lines' indexes and pins,
+  which `lp64_equiv.py pins` prints from the aarch64 runs: UPS-003 had
+  pinned that pair to the streams upstream 1.1.0 changed (its fire cadence
+  and its Shoot-Through default) and left this one at `main`'s;
+- the libm pairs (`-DGE_COMPARE_LIBM=ON`, the two x86 widths) follow the
+  branch's streams: with video the pair lost `stage-dam` and
+  `stage-surface2` in `sim`, identical now, and gained `dam-twice` in `sim`
+  and `gfx`, `walk` in `gfx` and `stage-jungle` in `snd`; headless it lost
+  `dam-twice` and gained `stage-egypt`. The removing runs are the two
+  widths of a build with the in-tree `tanf` and libm's `atanf` and `cosf`
+  (`lp64_patches/libm-cosf-atanf-scratch.patch` on an export of the
+  branch's tree, which since MAC-001 also has Arm's `sinf`, `expf` and
+  `powf`): headless and with video they match in all 38 cases but
+  `stage-jungle`, in `sim`, `gfx` and `snd`. So libm's `tanf` alone was not
+  shown again, as the older lines have it; what was shown is that the
+  differences go with libm's maths replaced.
+`test_lp64_equiv*.py` (seven files) and `test_lp64_env.py` pass in the
+image. The trees and run folders were deleted after the task. FORK-093 has
+the Mac's own comparison runs.
+
+On the laptop with these changes: the gate over `gate`, `gate-video` and
+`gate-mingw` compiles 447, 566 and 519 files with 0 failed, 0 narrowings,
+1 unprototyped call allowed; `lp64_casts.py check` (56 casts in 19 files)
+and `lp64_overlays.py check --no-defects` pass; `compare_win32.py commits
+HEAD WORKTREE` finds the 32-bit Windows program identical in loaded code
+and data.

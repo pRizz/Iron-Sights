@@ -22,7 +22,7 @@ function(midas_pose_lab sources)
                 ${CMAKE_SOURCE_DIR}/third_party/SDL3-3.4.18/${GE_MINGW_TRIPLE}/include)
         endif()
     elseif(APPLE)
-        target_include_directories(ge_pose_lab PRIVATE ${SDL2_MACOS_ROOT}/include/SDL2)
+        target_include_directories(ge_pose_lab PRIVATE ${SDL3_MACOS_ROOT}/include) # <SDL3/SDL.h>, UPS-004
     elseif(SDL2_LINUX_ROOT)
         target_include_directories(ge_pose_lab PRIVATE ${SDL2_LINUX_ROOT}/include/SDL2)
     else()

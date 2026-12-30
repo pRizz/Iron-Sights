@@ -3958,11 +3958,16 @@ s32 videoInit(void)
     set.window_settings.fullscreen = s_CfgFullscreen != VIDEO_FS_WINDOWED;
     set.window_settings.fullscreen_is_exclusive = s_CfgFullscreen == VIDEO_FS_EXCLUSIVE;
     set.window_settings.maximized = false;
+#if !defined(__APPLE__) /* UPS-004 (FORK-148): a Mac and an Apple TV keep the fork's rule above, which
+                         * this line of upstream 1.1.0's overrode: a run with GE_WINDOW set drew four
+                         * pixels a point, so the gallery refused its captures and the tools' runs
+                         * drew at the display's size */
     {   /* a full-density drawable on macOS and scaled Wayland outputs (Windows and X11
          * are 1:1 anyway); GE_HIDPI=0 keeps the compositor-scaled window */
         const char *e = getenv("GE_HIDPI");
         set.window_settings.allow_hidpi = (e == NULL || e[0] != '0');
     }
+#endif
     set.window_settings.x = 100;
     set.window_settings.y = 100;
     set.window_settings.display = s_CfgWindowDisplay;

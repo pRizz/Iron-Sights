@@ -105,3 +105,16 @@ waits for a macOS runner and re-runs.
   start waited behind the first in their group, as intended. The third
   attempt was still waiting for a runner when the next push superseded
   the run, so this use did not end in a release of its own.
+
+**On the `upstream-1.1.0` branch (FORK-148, UPS-004 Task 8):** the macOS job
+of `windows-release.yml` runs on the branch again; UPS-003 had kept it off
+there while the Mac and Apple TV trees still named SDL2. It installs `bash`,
+`ninja` and `pkgconf` from Homebrew and no SDL. A new step, "Build the
+pinned SDL3", runs `macos_build.py --sdl-only --work build/mac/deps` before
+the video tree, and the cache of SDL's archive and the Sentry SDK's
+checkout is restored before that step, where it had been restored before
+the release tree. The video tree's configure line names no SDL prefix,
+since `CMakeLists.txt` looks in `build/mac/deps/sdl`. The two tvOS SDL
+caches' keys hash `scripts/port/tvos/sdl3-menu.patch` where they hashed
+SDL2's patch. `main`'s workflows are not changed before the landing
+(UPS-004's decision 13).

@@ -1,7 +1,7 @@
 # Cross-compile toolchain: tvOS on Apple TV, arm64 (TV-001,
 # scripts/port/apple_tv_tv_001.md). Builds only GE_POINTER_BITS=64: the headless
 # game, and the video build (TV-002, scripts/port/apple_tv_tv_002.md) against
-# SDL2 built by scripts/port/tvos_build.py. GE_TVOS_SDK picks the simulator
+# SDL3 built by scripts/port/tvos_build.py. GE_TVOS_SDK picks the simulator
 # (the default) or the Apple TV itself.
 # Usage: cmake -S . -B build/tvos/headless -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/tvos.cmake
 #            [-DGE_TVOS_SDK=appletvos] -DGE_POINTER_BITS=64 -DGE_HEADLESS=ON

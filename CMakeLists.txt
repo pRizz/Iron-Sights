@@ -848,18 +848,23 @@ list(APPEND PORT_SRC src/libultrare/io/vitbl.c)
 # renderer in pcsched.c stays the headless default.
 option(GE_VIDEO "Build the fast3d renderer (SDL3 + OpenGL)" OFF)
 if(APPLE AND GE_VIDEO AND CMAKE_SYSTEM_NAME STREQUAL "tvOS")
-    # TV-002 (scripts/port/apple_tv_tv_002.md): the tvOS video build links
-    # SDL2 static, built with the scene patch by tvos_build.py for its SDK.
-    set(SDL2_TVOS_ROOT "${CMAKE_SOURCE_DIR}/build/tvos/deps/${GE_TVOS_SDK}" CACHE PATH "Prefix holding include/SDL2, lib/libSDL2.a and lib/libSDL2main.a for the tvOS video build")
-    if(NOT EXISTS "${SDL2_TVOS_ROOT}/lib/libSDL2.a")
-        message(FATAL_ERROR "SDL2_TVOS_ROOT (${SDL2_TVOS_ROOT}) has no lib/libSDL2.a: run python3 scripts/port/tvos_build.py sdl --sdk ${GE_TVOS_SDK}, or pass -DSDL2_TVOS_ROOT=<prefix>")
+    # TV-002 (scripts/port/apple_tv_tv_002.md), and SDL3 since UPS-004
+    # (FORK-148): the tvOS video build links SDL3 static, built by
+    # tvos_build.py for its SDK from the pinned archive, with SDL's OpenGL ES
+    # code compiled in and the Menu patch.
+    set(SDL3_TVOS_ROOT "${CMAKE_SOURCE_DIR}/build/tvos/deps/${GE_TVOS_SDK}" CACHE PATH "Prefix holding include/SDL3 and lib/libSDL3.a for the tvOS video build")
+    if(NOT EXISTS "${SDL3_TVOS_ROOT}/lib/libSDL3.a")
+        message(FATAL_ERROR "SDL3_TVOS_ROOT (${SDL3_TVOS_ROOT}) has no lib/libSDL3.a: run python3 scripts/port/tvos_build.py sdl --sdk ${GE_TVOS_SDK}, or pass -DSDL3_TVOS_ROOT=<prefix>")
     endif()
 elseif(APPLE AND GE_VIDEO)
-    # MAC-002: the macOS video build takes SDL2 from one prefix, Homebrew's
-    # by default (MAC-004 pins and bundles its own build).
-    set(SDL2_MACOS_ROOT "/opt/homebrew" CACHE PATH "Prefix holding include/SDL2 and lib/libSDL2.dylib for the macOS video build")
-    if(NOT EXISTS "${SDL2_MACOS_ROOT}/lib/libSDL2.dylib")
-        message(FATAL_ERROR "SDL2_MACOS_ROOT (${SDL2_MACOS_ROOT}) has no lib/libSDL2.dylib: install SDL2 (brew install sdl2) or pass -DSDL2_MACOS_ROOT=<prefix>")
+    # MAC-002, and SDL3 since UPS-004 (FORK-148): the macOS video build takes
+    # SDL3 from one prefix, the pinned 3.4.18 that macos_build.py builds from
+    # its source archive under build/mac/deps. Every tree takes that one, the
+    # development trees and the release tree alike: nothing comes from
+    # Homebrew, so every build of the fork has one SDL version.
+    set(SDL3_MACOS_ROOT "${CMAKE_SOURCE_DIR}/build/mac/deps/sdl" CACHE PATH "Prefix holding include/SDL3 and lib/libSDL3.dylib for the macOS video build")
+    if(NOT EXISTS "${SDL3_MACOS_ROOT}/lib/libSDL3.dylib")
+        message(FATAL_ERROR "SDL3_MACOS_ROOT (${SDL3_MACOS_ROOT}) has no lib/libSDL3.dylib: run python3 scripts/port/macos_build.py --sdl-only, or pass -DSDL3_MACOS_ROOT=<prefix>")
     endif()
 endif()
 # The save backup's file panels (port_macos_panel.c, MAC-003): AppKit's own,
@@ -1071,9 +1076,9 @@ if(GE_VIDEO)
                     ${CMAKE_SOURCE_DIR}/third_party/SDL3-3.4.18/${GE_MINGW_TRIPLE}/include)
             endif()
         elseif(CMAKE_SYSTEM_NAME STREQUAL "tvOS")
-            target_include_directories(ge_save_transfer PRIVATE ${SDL2_TVOS_ROOT}/include/SDL2)
+            target_include_directories(ge_save_transfer PRIVATE ${SDL3_TVOS_ROOT}/include)
         elseif(APPLE)
-            target_include_directories(ge_save_transfer PRIVATE ${SDL2_MACOS_ROOT}/include/SDL2)
+            target_include_directories(ge_save_transfer PRIVATE ${SDL3_MACOS_ROOT}/include) # <SDL3/SDL.h>, UPS-004
         elseif(SDL3_LINUX_ROOT)
             # SDL3 on Linux since UPS-003 (FORK-148): <SDL3/SDL.h>, from the
             # self-built prefix or, without one, the system's include folder
@@ -1108,7 +1113,7 @@ if(GE_VIDEO)
                     ${CMAKE_SOURCE_DIR}/third_party/SDL3-3.4.18/${GE_MINGW_TRIPLE}/include)
             endif()
         elseif(APPLE)
-            target_include_directories(ge_rom_setup PRIVATE ${SDL2_MACOS_ROOT}/include/SDL2)
+            target_include_directories(ge_rom_setup PRIVATE ${SDL3_MACOS_ROOT}/include)
         elseif(SDL3_LINUX_ROOT)
             target_include_directories(ge_rom_setup PRIVATE ${SDL3_LINUX_ROOT}/include) # as ge_save_transfer
         endif()
@@ -1490,14 +1495,17 @@ if(GE_VIDEO AND NOT EMSCRIPTEN)
         # the game needs SDL3.dll beside the exe
         add_custom_command(TARGET ge POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_if_different ${SDL3_ROOT}/bin/SDL3.dll $<TARGET_FILE_DIR:ge>)
-    # The two Apple branches below still name SDL2: the Mac and Apple TV builds
-    # move to SDL3 in their own stages of the merge (FORK-148).
     elseif(CMAKE_SYSTEM_NAME STREQUAL "tvOS")
-        # TV-002: SDL2 static, with the frameworks its sdl2.pc names (two of
-        # them weak, as SDL itself checks for them at run time) and libobjc.
-        # OpenGL ES comes from the OpenGLES framework through SDL.
-        target_include_directories(ge PRIVATE ${SDL2_TVOS_ROOT}/include/SDL2)
-        target_link_libraries(ge ${SDL2_TVOS_ROOT}/lib/libSDL2main.a ${SDL2_TVOS_ROOT}/lib/libSDL2.a
+        # TV-002, SDL3 since UPS-004: SDL3 static, with the frameworks its
+        # sdl3.pc names and libobjc. CoreHaptics is weak there; GameController
+        # stays weak as it was with SDL2, whose sdl2.pc had it so.
+        # SDL3/SDL_main.h supplies the entry point, so there is no second
+        # library. OpenGL ES comes from the OpenGLES framework through SDL,
+        # whose sdl3.pc does not name it: SDL's CMake build leaves that code
+        # out on tvOS and tvos_build.py compiles it in. sdl3.pc's CoreMedia
+        # is on TV-006's line below.
+        target_include_directories(ge PRIVATE ${SDL3_TVOS_ROOT}/include)
+        target_link_libraries(ge ${SDL3_TVOS_ROOT}/lib/libSDL3.a
             "-framework CoreVideo" "-framework CoreAudio" "-framework AudioToolbox"
             "-framework AVFoundation" "-framework CoreBluetooth" "-framework CoreGraphics"
             "-framework Foundation" "-weak_framework GameController" "-framework Metal"
@@ -1506,14 +1514,14 @@ if(GE_VIDEO AND NOT EMSCRIPTEN)
             # TV-006: HDR Output's surfaces and the television's mode
             "-framework IOSurface" "-framework AVKit" "-framework CoreMedia")
     elseif(APPLE)
-        # MAC-002: SDL2 and two system libraries. macOS has no libGL (glad
+        # MAC-002: SDL3 (UPS-004) and two system libraries. macOS has no libGL (glad
         # resolves every GL function through SDL) and dlopen and threads are
         # in libSystem. CoreGraphics holds the window server's pointer hide
         # count and libobjc sends AppKit the question of what lies under
         # the pointer (port_macos.h): SDL's own way of hiding the arrow does
         # not hold on macOS 27.
-        target_include_directories(ge PRIVATE ${SDL2_MACOS_ROOT}/include/SDL2)
-        target_link_libraries(ge ${SDL2_MACOS_ROOT}/lib/libSDL2.dylib "-framework CoreGraphics" objc)
+        target_include_directories(ge PRIVATE ${SDL3_MACOS_ROOT}/include)
+        target_link_libraries(ge ${SDL3_MACOS_ROOT}/lib/libSDL3.dylib "-framework CoreGraphics" objc)
         if(GE_MAC_UPDATER_BUILT)
             target_link_libraries(ge "-framework Security")  # port_macos_update.c
         endif()

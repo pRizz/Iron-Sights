@@ -822,7 +822,8 @@ jobs:
           retention-days: 7
 
   # The macOS game on Apple clang, headless (MAC-001) and with its window
-  # (MAC-002: SDL2 and Apple's OpenGL), without a ROM (FORK-093;
+  # (MAC-002: SDL and Apple's OpenGL; SDL3 since FORK-148's UPS-004, built
+  # here from its pinned source archive), without a ROM (FORK-093;
   # scripts/port/macos.md). The video tree is only built and checked: the
   # runner has no ROM and no display. publish needs this job (MAC-006 Task 5,
   # decision 4: every release carries every platform). GitHub gives the job up
@@ -830,9 +831,6 @@ jobs:
   # then skipped; .github/workflows/retry-unclaimed-jobs.yml runs it again
   # (FORK-139).
   macos-arm64-tests:
-    # Not on the upstream-1.1.0 branch: the Mac and Apple TV trees still name SDL2 there, and
-    # moving them to SDL3 is UPS-004 (FORK-148), which removes this line.
-    if: github.ref != 'refs/heads/upstream-1.1.0'
     runs-on: macos-26
     concurrency:
       group: native-${{ github.ref }}-macos-arm64-tests
@@ -859,11 +857,13 @@ jobs:
           cmake --version
           uname -m
       - name: Install what the build and the harnesses need
-        # Bash 4 or later (the system's is 3.2), Ninja, and SDL2 for the video
-        # tree and test_start_input.
+        # Bash 4 or later (the system's is 3.2), Ninja, and pkg-config for the
+        # harnesses that compile against SDL3 (harness_sdl3_flags). SDL itself
+        # is not Homebrew's: the step before the video tree builds the pinned
+        # 3.4.18 (UPS-004).
         timeout-minutes: 10
         run: |
-          brew install bash ninja sdl2
+          brew install bash ninja pkgconf
           echo "$(brew --prefix)/bin" >> "$GITHUB_PATH"
       - name: Build the headless game and check its link
         timeout-minutes: 20
@@ -882,15 +882,29 @@ jobs:
           cmake --build build/tvos/headless
           cmake -S . -B build/tvos/device -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/tvos.cmake -DGE_TVOS_SDK=appletvos -DCMAKE_BUILD_TYPE=Debug -DGE_POINTER_BITS=64 -DGE_HEADLESS=ON
           cmake --build build/tvos/device
+      # UPS-004 (FORK-148): every macOS tree links the SDL 3.4.18 that
+      # macos_build.py builds from its pinned source archive into
+      # build/mac/deps/sdl, where CMakeLists.txt looks (SDL3_MACOS_ROOT) and
+      # the harnesses too. The archive is cached with the Sentry SDK's
+      # checkout, which the release tree further down uses.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            build/mac/deps/downloads
+            build/mac/deps/sentry/source
+          key: macos-deps-${{ hashFiles('scripts/port/macos_build.py', 'scripts/port/sentry_config.json') }}
+      - name: Build the pinned SDL3
+        timeout-minutes: 10
+        run: python3 scripts/port/macos_build.py --sdl-only --work build/mac/deps
       - name: Build the video game and check its link
-        # SDL2 from Homebrew's prefix (SDL2_MACOS_ROOT); the link names that
-        # one library, and the link check fails on a strong undefined symbol.
+        # SDL3 from build/mac/deps/sdl; the link names that one library, and
+        # the link check fails on a strong undefined symbol.
         # With the RetroAchievements client (RA-MAC, FORK-136), so that Apple
         # clang compiles it and the gate below reads it. The release tree
         # further down has it too, since RA-005.
         timeout-minutes: 20
         run: |
-          cmake -S . -B build/mac/video -G Ninja -DCMAKE_BUILD_TYPE=Debug -DGE_POINTER_BITS=64 -DGE_VIDEO=ON -DGE_RETROACHIEVEMENTS=ON -DSDL2_MACOS_ROOT="$(brew --prefix)" -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+          cmake -S . -B build/mac/video -G Ninja -DCMAKE_BUILD_TYPE=Debug -DGE_POINTER_BITS=64 -DGE_VIDEO=ON -DGE_RETROACHIEVEMENTS=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
           cmake --build build/mac/video
       - name: Run the 64-bit compile gate and the narrowing check
         timeout-minutes: 15
@@ -920,22 +934,16 @@ jobs:
           python3 scripts/port/test_macos_platform_settings_cases.py
           python3 scripts/port/test_macos_platform_strict_cases.py
           python3 scripts/port/test_late_load_pipelines.py
-      # MAC-004: the release tree with SDL2 from its pinned source archive, the
+      # MAC-004: the release tree with SDL3 from its pinned source archive, the
       # bundle and disk image, and the package check without a ROM. The image is
       # kept as an unsigned workflow artifact for a week and never published.
       # MAC-005: the tree also builds the pinned Sentry SDK, whose checkout is
-      # cached with SDL2's archive.
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            build/mac/deps/downloads
-            build/mac/deps/sentry/source
-          key: macos-deps-${{ hashFiles('scripts/port/macos_build.py', 'scripts/port/sentry_config.json') }}
+      # cached with SDL3's archive (restored before the video tree above).
       - name: Choose build identity
         run: |
           echo "MIDAS_BUILD_TIME_UTC=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
           echo "MIDAS_RELEASE_TAG=build-${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}-${GITHUB_SHA:0:12}" >> "$GITHUB_ENV"
-      - name: Build the release tree with the pinned SDL2 and Sentry SDK
+      - name: Build the release tree with the pinned SDL3 and Sentry SDK
         timeout-minutes: 20
         run: |
           python3 scripts/port/macos_build.py --work build/mac/deps --output build/mac/release
@@ -949,8 +957,8 @@ jobs:
           key: macos-deps-${{ hashFiles('scripts/port/macos_build.py', 'scripts/port/sentry_config.json') }}
       # TV-002 Task 8: the tvOS video trees, the game with its picture and
       # sound for the simulator and the Apple TV, each with its link check, so
-      # a change that breaks them fails here. SDL2 for tvOS is the macOS
-      # build's pinned archive (restored above) with the scene patch, built by
+      # a change that breaks them fails here. SDL3 for tvOS is the macOS
+      # build's pinned archive (restored above) with the Menu patch, built by
       # tvos_build.py for each SDK; its prefixes are cached by what they are
       # built from. Nothing runs in a simulator (TV-005). Both carry the
       # RetroAchievements client (RA-TV, FORK-136), so that Apple clang
@@ -962,7 +970,7 @@ jobs:
           path: |
             build/tvos/deps/appletvsimulator
             build/tvos/deps/appletvos
-          key: tvos-sdl-${{ hashFiles('scripts/port/macos_build.py', 'scripts/port/tvos_build.py', 'scripts/port/tvos/sdl2-scene.patch', 'cmake/tvos.cmake') }}
+          key: tvos-sdl-${{ hashFiles('scripts/port/macos_build.py', 'scripts/port/tvos_build.py', 'scripts/port/tvos/sdl3-menu.patch', 'cmake/tvos.cmake') }}
       - name: Build the video game for the tvOS simulator and the Apple TV
         timeout-minutes: 20
         run: |
@@ -978,7 +986,7 @@ jobs:
           path: |
             build/tvos/deps/appletvsimulator
             build/tvos/deps/appletvos
-          key: tvos-sdl-${{ hashFiles('scripts/port/macos_build.py', 'scripts/port/tvos_build.py', 'scripts/port/tvos/sdl2-scene.patch', 'cmake/tvos.cmake') }}
+          key: tvos-sdl-${{ hashFiles('scripts/port/macos_build.py', 'scripts/port/tvos_build.py', 'scripts/port/tvos/sdl3-menu.patch', 'cmake/tvos.cmake') }}
       # TV-005 Task 3 (its decisions 1 and 2): the simulator app from the video
       # tree, scanned for a ROM, and the game's stop without a ROM in a booted
       # tvOS simulator, headless and as the app. Nothing is uploaded: the app

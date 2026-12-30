@@ -1,18 +1,17 @@
-"""Build what the tvOS app needs: SDL2 for tvOS with the scene patch, the app, and a run of it.
+"""Build what the tvOS app needs: SDL3 for tvOS with the Menu patch, the app, and a run of it.
 
 The builder's guide is scripts/port/tvos.md (TV-005); this docstring is the commands' reference.
 
-TV-002 (scripts/port/apple_tv_tv_002.md, Task 1). SDL2 is macos_build.py's pin (2.32.10, the same
-archive and SHA-256; decision 3), built static for arm64 at cmake/tvos.cmake's deployment target.
-The tvOS 27 SDK shows a window only in a window scene, which SDL2 2.32.10 gives none, so the build
-applies scripts/port/tvos/sdl2-scene.patch first, whole. The patch also lets the remote's Menu
-reach UIKit when the game allows the Home screen (TV-003 Task 6) and puts a message box's window
-in the scene (Task 7). Source paths are mapped to relative ones, naming no tree or home.
+TV-002 (scripts/port/apple_tv_tv_002.md, Task 1); SDL3 since FORK-148's UPS-004: macos_build.py's pin (the
+same archive and SHA-256), built static for arm64 at cmake/tvos.cmake's deployment target. SDL3's CMake
+leaves its OpenGL ES code out on tvOS, so GLES_DEFINES goes on the compiler's line (UPS-000's T6; look again
+with each SDL3 update). scripts/port/tvos/sdl3-menu.patch, applied whole or the build stops, lets the
+remote's Menu reach UIKit when the game allows the Home screen (TV-003 Task 6); tvos/sdl2-scene.patch is
+unused and leaves at the landing. Source paths are mapped to relative ones, naming no tree or home.
 
     python3 scripts/port/tvos_build.py sdl --sdk appletvsimulator [--work build/tvos/deps]
 
-The prefix, WORK/<sdk>, holds SDL2's headers and libraries and tvos-sdl.json, the inputs'
-record; a prefix whose record matches is reused.
+The prefix, WORK/<sdk>, holds SDL3's headers, library and tvos-sdl.json, the inputs' record; a matching one is reused.
 
 Task 7 makes the app from a video tree and runs it in the simulator:
     python3 scripts/port/tvos_build.py app --sdk appletvsimulator [--tree ...] [--bundle-id ID]
@@ -85,9 +84,11 @@ import tvos_sim  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 TOOLCHAIN = ROOT / "cmake/tvos.cmake"
-SCENE_PATCH = Path(__file__).resolve().parent / "tvos/sdl2-scene.patch"
+MENU_PATCH = Path(__file__).resolve().parent / "tvos/sdl3-menu.patch"
 SDKS = ("appletvsimulator", "appletvos")
-LIBRARIES = ("libSDL2.a", "libSDL2main.a")
+LIBRARIES = ("libSDL3.a",)   # SDL3/SDL_main.h supplies the entry point; there is no libSDL3main
+# SDL3's Xcode configuration defines these for tvOS and its CMake build does not: no GL context without them.
+GLES_DEFINES = "-DSDL_VIDEO_OPENGL_ES=1 -DSDL_VIDEO_OPENGL_ES2=1"
 RECORD = "tvos-sdl.json"
 # The macOS build's copy of the same archive, used when it is already here.
 MAC_ARCHIVE = ROOT / "build/mac/deps/downloads/sdl.tar.gz"
@@ -141,20 +142,20 @@ def deployment_target(toolchain: Path = TOOLCHAIN) -> str:
 
 
 def sdl_prefix(work: Path, sdk: str) -> Path:
-    """Where SDK's SDL2 is installed under WORK."""
+    """Where SDK's SDL3 is installed under WORK."""
     return work / sdk
 
 
 def sdl_configure_args(source: Path, build: Path, prefix: Path, sdk: str, target: str) -> list:
-    """The argument list that configures SDL2 as a static arm64 library for SDK at TARGET."""
+    """The argument list that configures SDL3, with OpenGL ES, as a static arm64 library for SDK at TARGET."""
     if sdk not in SDKS:
         raise ValueError(f"unknown tvOS SDK {sdk!r}: use one of {', '.join(SDKS)}")
-    flag = prefix_map(source) + " " + AVAILABILITY
+    flag = prefix_map(source) + " " + AVAILABILITY + " " + GLES_DEFINES
     return ["cmake", "-S", source, "-B", build, "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release",
             "-DCMAKE_SYSTEM_NAME=tvOS", "-DCMAKE_OSX_SYSROOT=" + sdk,
             "-DCMAKE_OSX_ARCHITECTURES=arm64", "-DCMAKE_OSX_DEPLOYMENT_TARGET=" + target,
             "-DCMAKE_C_FLAGS=" + flag, "-DCMAKE_OBJC_FLAGS=" + flag,
-            "-DSDL_STATIC=ON", "-DSDL_SHARED=OFF", "-DSDL_TESTS=OFF",
+            "-DSDL_STATIC=ON", "-DSDL_SHARED=OFF", "-DSDL_TESTS=OFF", "-DSDL_TEST_LIBRARY=OFF", "-DSDL_EXAMPLES=OFF",
             "-DCMAKE_INSTALL_PREFIX=" + str(prefix)]
 
 
@@ -168,7 +169,7 @@ def archive_candidates(work: Path) -> tuple:
 
 
 def archive(work: Path) -> Path:
-    """The pinned SDL2 archive, reused when present with its hash, else downloaded."""
+    """The pinned SDL3 archive, reused when present with its hash, else downloaded."""
     for path in archive_candidates(work):
         if path.exists() and sha256(path) == SDL_SHA256:
             return path
@@ -178,17 +179,17 @@ def archive(work: Path) -> Path:
 def unpack(source_archive: Path, destination: Path) -> None:
     """Unpack the pinned archive into DESTINATION, refusing any other archive before writing."""
     if sha256(source_archive) != SDL_SHA256:
-        raise ValueError(f"{source_archive} is not SDL2 {SDL_VERSION}'s pinned archive")
+        raise ValueError(f"{source_archive} is not SDL {SDL_VERSION}'s pinned archive")
     unpacked = destination.with_name(destination.name + "-unpack")
     shutil.rmtree(unpacked, ignore_errors=True)
     shutil.rmtree(destination, ignore_errors=True)
     with tarfile.open(source_archive) as stream:
         stream.extractall(unpacked, filter="data")
-    (unpacked / f"SDL2-{SDL_VERSION}").rename(destination)
+    (unpacked / f"SDL3-{SDL_VERSION}").rename(destination)
     unpacked.rmdir()
 
 
-def apply_patch(source: Path, patch: Path = SCENE_PATCH) -> None:
+def apply_patch(source: Path, patch: Path = MENU_PATCH) -> None:
     """Apply PATCH to SOURCE, or raise without changing anything when it does not apply whole."""
     for check in (("--dry-run",), ()):
         subprocess.run(["patch", "-p1", "--forward", "--batch", "--no-backup-if-mismatch",
@@ -198,8 +199,8 @@ def apply_patch(source: Path, patch: Path = SCENE_PATCH) -> None:
 
 def record(sdk: str, target: str) -> dict:
     """What a prefix was built from."""
-    return {"sdl": SDL_VERSION, "sdl_sha256": SDL_SHA256, "patch_sha256": sha256(SCENE_PATCH),
-            "sdk": sdk, "target": target}
+    return {"sdl": SDL_VERSION, "sdl_sha256": SDL_SHA256, "patch_sha256": sha256(MENU_PATCH),
+            "defines": GLES_DEFINES, "sdk": sdk, "target": target}
 
 
 def write_record(prefix: Path, wanted: dict) -> None:
@@ -207,7 +208,7 @@ def write_record(prefix: Path, wanted: dict) -> None:
 
 
 def is_current(prefix: Path, wanted: dict) -> bool:
-    """Whether PREFIX holds both libraries, built from WANTED's inputs."""
+    """Whether PREFIX holds the library, built from WANTED's inputs."""
     path = prefix / RECORD
     if not path.exists() or not all((prefix / "lib" / name).exists() for name in LIBRARIES):
         return False
@@ -215,11 +216,11 @@ def is_current(prefix: Path, wanted: dict) -> bool:
 
 
 def sdl(work: Path, sdk: str) -> Path:
-    """Build and install SDK's SDL2 under WORK unless it is current; return its prefix."""
+    """Build and install SDK's SDL3 under WORK unless it is current; return its prefix."""
     target = deployment_target()
     prefix, wanted = sdl_prefix(work, sdk), record(sdk, target)
     if is_current(prefix, wanted):
-        print(f"SDL2 for {sdk} is current: {prefix}")
+        print(f"SDL3 for {sdk} is current: {prefix}")
         return prefix
     source, build = work / f"{sdk}-source", work / f"{sdk}-build"
     unpack(archive(work), source)
@@ -542,7 +543,7 @@ def main(argv=None) -> int:
     signal.signal(signal.SIGTERM, on_term)
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
-    build = sub.add_parser("sdl", help="build SDL2 for a tvOS SDK with the scene patch")
+    build = sub.add_parser("sdl", help="build SDL3 for a tvOS SDK with the Menu patch")
     build.add_argument("--sdk", choices=SDKS, required=True)
     build.add_argument("--work", type=Path, default=ROOT / "build/tvos/deps")
     make = sub.add_parser("app", help="make IronSights.app from a video tree")
