@@ -92,9 +92,10 @@ the letters cost to make at a level's load.
 noted it and left it.
 
 - **Skip Intro does nothing on the branch.** With it on, `main`'s game is
-  at the file select at frame 300; the trial is still at the Nintendo
-  logo, with a picture identical to the one with it off. The code that
-  would act on upstream's copy comes with its Menus commit.
+  at the file select at frame 300; the trial, whose
+  `video.c` is the branch's, is still at the Nintendo logo, with a picture
+  identical to the one with it off. The code that would act on upstream's
+  copy comes with its Menus commit.
 - **HDR Paper White, by reading,** sets upstream's figure for the Vulkan
   renderer, and the fork's HDR Output draws from its own, which stays at
   200. Not run: the harness has no HDR display.

@@ -11,11 +11,10 @@ done (2026-12-27), UPS-001, upstream's Cleanup commit, done on the
 done on the 32-bit Windows build there (2026-12-28) with one fault from
 the owner's play open, UPS-003 done there on Windows x64 and Linux
 with the owner's play of the x64 game and the Linux packages built and
-checked (2026-12-29), UPS-004's plan accepted and its Tasks 1 to 10, the
-browser, the Mac, the Apple TV simulator and the aarch64 container on
-SDL3, done there (2026-12-29) with the owner's sittings left,
-and every other milestone at
-"Not started". `main` holds
+checked (2026-12-29), UPS-004, the browser, the Mac, Apple TV and the
+aarch64 container on SDL3, done there with the owner's sittings
+(2026-12-30), UPS-005's plan drafted and waiting for the owner, and every
+other milestone at "Not started". `main` holds
 none of upstream's 1.1.0 code. One of the plan's first nine questions had
 no recommendation and is still open (below); the owner's tenth decision
 came out of the probes.
@@ -684,9 +683,9 @@ the new save file in the browser's storage and the Apple TV store.
 - **UPS-004's close on the branch (2026-12-30):** the Mac game, the Apple TV
   app and the browser build are on SDL 3.4.18. The owner has played missions
   on the Mac, in the browser and, by their word, on the Apple TV in the run
-  before the icon fix, which they take as the evidence. Not settled: how the iPad's
-  speed compares with the published game, and the watch-raise fault of
-  UPS-002. The plan's Task 12 has the check of each verification item and
+  before the icon fix, which they take as the evidence. Not settled: how
+  the iPad's speed compares with the published game, and the watch-raise
+  fault of UPS-002. The plan's Task 12 has the check of each verification item and
   what is left for UPS-005.
 
 **UPS-005 (upstream's Rendering commit), plan drafted on 2026-12-30** and
