@@ -14,7 +14,10 @@ the acceptance. Tasks 1 to 10 are done on the branch at `8d700a56`
 ([What was done](#what-was-done)): the browser build, the Mac game and
 the Apple TV app in the simulator link SDL 3.4.18 and play, the Mac
 package is built and checked, and the aarch64 container has SDL3.
-Tasks 11 and 12, the owner's three sittings and the record, are left.
+Task 11's three sittings were held on 2026-12-29: the Mac passed, and
+three faults were found elsewhere and fixed on the branch at `17104f84`. The
+owner's second try of the iPad and the Apple TV is left, and Task 12's
+closing record after it.
 
 **What the measuring found** ([What was measured](#what-was-measured)):
 most of each build already compiles against SDL3's headers. The browser
@@ -798,4 +801,52 @@ now has its reviewed line and the test's pinned count of 348
 (`8d700a56`). The step's own run of `lp64_overlays.py check` had
 printed that site as unreviewed and it was missed.
 
-**Next:** Tasks 11 and 12, the owner's three sittings and the record.
+### Task 11, the first sittings (2026-12-29 and 2026-12-30)
+
+| Sitting | The owner's words | What followed |
+| --- | --- | --- |
+| Mac, on a copy of their saves | "Nothing, Mac was fine" | Passed. The log shows three starts, no crash, 120 frames a second and HDR Output on from the second start. The owner did not answer the list line by line |
+| Browser, Chrome on the laptop | the fence near the end of Dam "showed black boxes where it should be transparent" | Fixed |
+| Browser, Chrome on an iPad | "super laggy on iPad even in menus of like maybe 5-10 fps" | Cause measured on a Mac, changed; wants the iPad |
+| Apple TV, its own app | "The icon generation step was at 0 then skipped" | Cause found in the simulator, changed; wants the Apple TV |
+
+**1. Black boxes in fences, on every platform of the branch.** Upstream's
+solid-core pass draws a railing or a chain-link fence solid and leaves the
+holes to a discard in the shader. Its Core commit has the discard but not
+the line of `gfx_cc.cpp` that turns it on, which comes in its Vulkan, HDR
+and HD Font commit (`172bc0d3`, UPS-005). The branch has that line now,
+word for word. It was missed in UPS-002 and UPS-003, whose pictures showed
+no fence up close. Seen right after it on the 32-bit Windows game, the Mac
+game and in Chrome, against `main`'s picture (FORK-057).
+
+**2. The iPad.** The browser build took upstream's vertex ring, which this
+stage had turned off for the Mac and Apple TV alone. A browser on an Apple
+device draws through the same Metal: Dam in WebKit on the Mac took 39 ms a
+frame with the ring and 20 without, and Chrome on the Windows laptop the
+same with either. The ring is off in the browser build too (FORK-130).
+
+**3. The Apple TV's icons.** The stage draws each icon twice and gives up on
+all of them when a repeat differs by one value. Apple's OpenGL ES differs by
+a pixel now and then: 3 to 6 values of 9.4 million in the simulator, where
+the stage had never finished on `main` either (TV-003). A repeat may now
+differ by about one pixel's worth in all (FORK-019). With a longer time
+limit, for the check only, two simulators made all 38 icons, each in about
+127 seconds; the stage's own limit is 60, which a simulator does not meet
+and `main`'s app met on the Apple TV with 7.7. That this is what stopped it
+on the device is likely and not shown: its log was not read. The installer
+made for the second try starts the game and keeps its log.
+
+**Checks:** the 64-bit gate compiles 447, 566 and 519 files with 0 failed;
+the cast, overlay and marker checks and `test_icon_progress.sh` at both
+widths pass; the x64, Mac and Apple TV device trees build. The 32-bit
+Windows program is no longer identical to the one before Task 11: it had
+the first fault too, and shares the icon rule.
+
+*Cost.* Nothing moves beyond the runs' range on Windows (`bench.py --smoke
+--hidden`, before and after; the table is in FORK-057); the browser's Render
+ms in Chrome is 1.18, 0.77 and 1.05 for Cradle, Dam and Temple, no higher
+than Tasks 1 to 5 measured; Dam loads nothing new in play.
+
+**Next:** the owner's second try of the iPad, the Apple TV and the fence;
+then Task 12's closing record. For UPS-005: its merge brings the line of
+fault 1 again, the same text in the same place.
