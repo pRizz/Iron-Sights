@@ -8,8 +8,9 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import lp64_overlays as overlays  # noqa: E402
 
-# 'stored' is 295 on tvos/strict: bondview2.c's skip prompt (TV-003 Task 9)
-PINNED_COUNTS = {'index': 87, 'offset': 184, 'opaque': 52, 'record': 1068, 'run': 26, 'stored': 347}
+# 'stored' is 295 on tvos/strict: bondview2.c's skip prompt (TV-003 Task 9); 348 since UPS-004 Task 6 (FORK-148):
+# harness_level.c's Apple-only strchr of unsigned char
+PINNED_COUNTS = {'index': 87, 'offset': 184, 'opaque': 52, 'record': 1068, 'run': 26, 'stored': 348}
 
 HEADER = """
 typedef struct ChrRecord { struct { u8 padding[160]; } act_bytes; } ChrRecord;
