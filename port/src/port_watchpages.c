@@ -564,7 +564,11 @@ static const struct PortWatchRowDef sVideo[] = {
 #endif
     { PWROW_OPT,        "vsync",      NULL, 0, 0 },
     { PWROW_OPT,        "widescreen", NULL, 0, 0 },
+#ifndef GE_TVOS
+#ifndef __EMSCRIPTEN__   /* FORK-148: no player can put a font file there */
     { PWROW_OPT,        "hd_font",    NULL, 0, 0 },
+#endif
+#endif
     /* CLASSIC MODE SITS OVER WHAT IT FORCES: every row below it is one of
      * port_options.c's classic keys, locked while it is on (rowClassicLocked).
      * A row classic mode does not own goes ABOVE it - same rule as the folder. */

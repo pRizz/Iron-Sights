@@ -31,8 +31,13 @@ untouched.
   (names, kill feed, chat; the four copies when no font file is there).
 
 **Gotchas.** The game's `include/math.h` and `string.h` lack `floor`, `ceil`, `strrchr`..., and game files compile
-with `-w`: an undeclared one silently returns an int. stb_truetype does not check offsets inside a font file, so only
-use font files you trust; never load one from somebody you do not know.
+with `-w`: an undeclared one silently returns an int. stb_truetype does not check offsets inside a font file. This
+fork checks them first (`port_font_check.inl`, FORK-052): a damaged file, or a damaged letter of a good one, is
+refused and the cart's is drawn. `scripts/port/test_port_fonts.sh` damages fonts of its own under AddressSanitizer.
+
+**Beside the Fonts setting (this fork).** The files win: a letter they have is never touched by Enhanced or Iron
+Sights fonts, and a letter they lack is drawn as Fonts says (`port/fast3d/glyph_source.h`). Not on an Apple TV or in
+the browser, where a player cannot put a file: no row there and no file is looked for.
 
 **Limits.** Japanese glyphs and lettering inside pictures (OHMSS, stamps, logos) are not replaced.
 

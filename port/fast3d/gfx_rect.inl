@@ -961,7 +961,7 @@ static void gfx_dp_texture_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int3
     float msdf_v0 = 0.0f, msdf_v1 = 0.0f;
     if (s_GeTextGlyphs && gfx_sharp_fonts && !flip && dsdx > 0 && dtdy > 0
         && (rdp.other_mode_h & (3U << G_MDSFT_CYCLETYPE)) != G_CYC_COPY) {
-        const open_fonts::Glyph *glyph = open_fonts::find(rdp.loaded_texture[rdp.texture_tile[tile].tmem].addr);
+        const open_fonts::Glyph *glyph = ge_glyph_field(rdp.loaded_texture[rdp.texture_tile[tile].tmem].addr);
         if (glyph != nullptr && open_fonts::usable(*glyph)) {
             int rom_w = 0, rom_h = 0;
             open_fonts::rom_size(*glyph, rom_w, rom_h);

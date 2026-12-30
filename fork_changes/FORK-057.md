@@ -88,3 +88,15 @@ with `GE_XLU_CORE=0`). In Chrome, Render ms is 1.18, 0.77 and 1.05 for
 Cradle, Dam and Temple (one or two runs each, a day later) where Tasks 1
 to 5 measured 1.21 to 1.24, 0.82 and 1.04. Dam's late-load audit logs the
 same 1,545 events before and after.
+
+**On the `upstream-1.1.0` branch (FORK-148, UPS-005 Task 4, 2026-12-30):**
+upstream's Rendering commit draws cut-outs straight from the room cache and
+brackets a pane with its bullet holes so that they keep their order. The
+game from just before that merge and the merged one were pictured from ten
+places on a fixed clock: the chain-link gate of Dam's tunnel from four, and
+Archives' panes from six, three of them with a burst of KF7 hits on the
+pane. All ten are the same to the pixel. In a turning camera, 30 frames each
+of the gate and of two shot panes, one pixel of one frame differs. The
+mesh is clear between its wires, without black boxes. So on OpenGL here the
+two changes alter no picture found; the flicker upstream mends was not seen
+in either build.

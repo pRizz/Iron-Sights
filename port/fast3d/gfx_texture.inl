@@ -594,10 +594,19 @@ static void ge_decode_ci4(const uint8_t* addr, uint8_t* dest, uint32_t ntexels, 
 
 /* The 8x mask an I8 glyph draws as: an installed Enhanced mask when Fonts is
  * Enhanced (FORK-052), or a fork-drawn HD glyph when Fonts is Enhanced or Iron
- * Sights (FORK-100, hd_glyphs.h). */
+ * Sights (FORK-100, hd_glyphs.h). Neither when the player's own font file draws
+ * the letter (glyph_source.h). */
 static bool ge_glyph_mask(const uint8_t *addr, enhanced_fonts::Drawn &glyph) {
+    if (!glyph_source::fonts_setting(s_GeTextGlyphs, s_GeFontGlyph)) return false;
     if (gfx_enhanced_fonts && enhanced_fonts::find(addr, glyph)) return true;
     return (gfx_enhanced_fonts || gfx_sharp_fonts) && hd_glyphs::find(addr, glyph);
+}
+
+/* The open-font glyph a letter draws as when Fonts is Iron Sights (FORK-050),
+ * or nullptr; never beside the player's own font file. */
+static const open_fonts::Glyph *ge_glyph_field(const uint8_t *addr) {
+    if (!gfx_sharp_fonts || !glyph_source::fonts_setting(s_GeTextGlyphs, s_GeFontGlyph)) return nullptr;
+    return open_fonts::find(addr);
 }
 
 /* What the plain importers share. `siz` is the stored texel size: it gives the
@@ -612,11 +621,10 @@ static void import_texture_decode(int tile, const LoadedTexture& loaded_texture,
 
     if (decode == ge_decode_i8) { /* UPS-002: what the fork had in import_texture_i8, which this function replaced */
         const uint8_t* addr = loaded_texture.addr;
-        if (s_GeTextGlyphs && gfx_sharp_fonts) { /* FORK-050: an open-font glyph's field image */
-            const open_fonts::Glyph *glyph = open_fonts::find(addr);
+        if (const open_fonts::Glyph *glyph = ge_glyph_field(addr)) { /* FORK-050: an open-font glyph's field image */
             static std::vector<uint8_t> field;
             uint32_t fw = 0, fh = 0;
-            if (glyph != nullptr && open_fonts::image(*glyph, field, fw, fh)) {
+            if (open_fonts::image(*glyph, field, fw, fh)) {
                 gfx_rapi->upload_texture(field.data(), fw, fh);
                 return;
             }
@@ -1390,13 +1398,12 @@ static void import_texture(int i, int tile) {
     key.masks = rdp.texture_tile[tile].masks;
     key.maskt = rdp.texture_tile[tile].maskt;
     { /* FORK-050: an open-font glyph is a different image from its ROM bitmap */
-        const open_fonts::Glyph *glyph = (s_GeTextGlyphs && gfx_sharp_fonts && fmt == G_IM_FMT_I && siz == G_IM_SIZ_8b)
-                                             ? open_fonts::find(orig_addr) : nullptr;
+        const open_fonts::Glyph *glyph = (fmt == G_IM_FMT_I && siz == G_IM_SIZ_8b) ? ge_glyph_field(orig_addr) : nullptr;
         key.msdf_glyph = glyph != nullptr && open_fonts::usable(*glyph);
     }
     { /* FORK-052, FORK-100: an 8x glyph mask is a different image from its ROM bitmap */
         enhanced_fonts::Drawn glyph{};
-        key.enhanced_glyph = s_GeTextGlyphs && fmt == G_IM_FMT_I && siz == G_IM_SIZ_8b
+        key.enhanced_glyph = fmt == G_IM_FMT_I && siz == G_IM_SIZ_8b
                              && ge_glyph_mask(orig_addr, glyph);
     }
 #if !defined(__EMSCRIPTEN__) && !defined(GE_XBOX)

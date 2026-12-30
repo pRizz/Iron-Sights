@@ -1416,7 +1416,11 @@ static int stbtt_InitFont_internal(stbtt_fontinfo *info, unsigned char *data, in
       info->fdselect = stbtt__new_buf(NULL, 0);
 
       // @TODO this should use size from table (not 512MB)
+#ifdef STBTT_cff_size   /* FORK-148: port_fonts.c gives what is left of the file */
+      info->cff = stbtt__new_buf(data+cff, STBTT_cff_size(info, cff));
+#else
       info->cff = stbtt__new_buf(data+cff, 512*1024*1024);
+#endif
       b = info->cff;
 
       // read the header

@@ -101,7 +101,11 @@ static const struct PortOptHelp sHelp[] = {
     { "random_blood",       "Randomize the colour of blood splats when the Paintball Cheat is on" },
     { "setting_help",       "Shows this help box." },
     { "crash_reporting",    "Sends technical crash reports to Sentry. OFF stops uploads." },
+#if defined(GE_TVOS) || defined(__EMSCRIPTEN__)
     { "font_style",         "Original or Enhanced (community redraw). Our own font is hidden while we fix it." },
+#else   /* FORK-148: HD Font (Video) draws from the player's own files first */
+    { "font_style",         "Original or Enhanced (community redraw). Font files used by Video > HD Font come first." },
+#endif
     { "text_antialiasing",  "Smooths small Enhanced text so strokes keep even widths." },
     { "shiny_weapons",      "Richer reflections on the Golden Gun, Gold PP7, Silver PP7 and Magnum." },
     { "gun_glint",          "Moving highlights on the metal of ordinary guns, PP7 to sniper rifle." },
@@ -217,7 +221,14 @@ static const struct PortOptHelp sHelp[] = {
     { "fullscreen",         "Windowed, Borderless, or exclusive Fullscreen." },
 #endif
     { "@resolution",        "Window or Fullscreen size." },
-    { "vsync",              "Off, On, Adaptive, or VRR for G-Sync and FreeSync." },
+    /* FORK-148 (UPS-005 Task 4): what each choice does, by platform */
+#if defined(GE_TVOS) || defined(__EMSCRIPTEN__)
+    { "vsync",              "Off or On. Adaptive works as On here." },
+#elif defined(_WIN32)
+    { "vsync",              "Adaptive lets a late frame through (as On with HDR Output). VRR (G-Sync, FreeSync) needs Max FPS below the screen's rate." },
+#else
+    { "vsync",              "Adaptive lets a late frame through. VRR (G-Sync, FreeSync) needs Max FPS below the screen's rate." },
+#endif
     { "hd_font",            "Text from your own font files in Data/Textures/Base/Font, over the Fonts setting." },
     { "widescreen",         "Wide widens the view; Stretch stretches; 4:3 adds side bars." },
     { "n64_aa",             "N64 look and pacing." },

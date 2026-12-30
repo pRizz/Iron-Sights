@@ -43,12 +43,21 @@
 #define STBTT_cos(x)     __builtin_cos(x)
 #define STBTT_acos(x)    __builtin_acos(x)
 #define STBTT_fabs(x)    __builtin_fabs(x)
+/* FORK-148: a damaged file must not stop the game. The library's asserts all have a safe way on
+ * (a bounded buffer clamps, a lookup finds nothing); its outline arrays are read one point past
+ * their end when a letter ends in a lone control point, hence the room; port_font_check.inl. */
+#define STBTT_assert(x)    ((void) 0)
+#define STBTT_malloc(x, u) ((void) (u), calloc((size_t) (x) + 64, 1))
+#define STBTT_free(x, u)   ((void) (u), free(x))
+static uint32_t sFontSize;   /* of the file stbtt_InitFont is reading */
+#define STBTT_cff_size(info, cff) ((int) (sFontSize - (cff)))
 #define STB_TRUETYPE_IMPLEMENTATION
 #define STBTT_STATIC
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunused-function"
 #include "../external/stb/stb_truetype.h"
 #pragma GCC diagnostic pop
+#include "port_font_check.inl"
 
 extern void portConLogf(const char *fmt, ...);
 extern char *strrchr(const char *, int);   /* include/string.h has none: implicit int cuts the pointer on x64 */
@@ -64,7 +73,7 @@ struct fontset { int which; uint32_t hash; struct fontpic pic[FONT_GLYPHS]; };
 static struct fontset *sSets[FONT_SETS + 1];   /* [0] unused: set 0 = none */
 static int sSetCount;
 
-static struct fontfile { int state; stbtt_fontinfo info; } sFiles[PORT_FONT_COUNT];   /* 0 untried, 1 loaded, -1 none */
+static struct fontfile { int state; uint32_t size; stbtt_fontinfo info; } sFiles[PORT_FONT_COUNT];   /* 0 untried, 1 loaded, -1 none */
 static const struct { const char *key, *prefer[2], *name; } sWant[PORT_FONT_COUNT] = {
     { "bank",   { "medium", "md" }, "Bank Gothic" },
     { "zurich", { "bold",   "bd" }, "Zurich Bold" },
@@ -146,6 +155,9 @@ static int fontOpen(int which)
         return f->state > 0;
     }
     f->state = -1;
+#if defined(GE_TVOS) || defined(__EMSCRIPTEN__)   /* FORK-148: no player can put a file there, so no row and no folder */
+    return 0;
+#endif
     if (getenv("GE_NOFONTS") != NULL)   /* A/B: the cart's fonts */
     {
         return 0;
@@ -177,7 +189,7 @@ static int fontOpen(int which)
     fseek(fp, 0, SEEK_END);
     size = ftell(fp);
     rewind(fp);
-    data = (size >= 12 && size <= FONT_MAXFILE) ? malloc((size_t) size) : NULL;
+    data = (size >= 12 && size <= FONT_MAXFILE) ? calloc((size_t) size + FONT_SLACK, 1) : NULL;
     if (data == NULL || fread(data, 1, (size_t) size, fp) != (size_t) size)
     {
         free(data);
@@ -186,7 +198,8 @@ static int fontOpen(int which)
         return 0;
     }
     fclose(fp);
-    ofs = stbtt_GetFontOffsetForIndex(data, 0);
+    f->size = sFontSize = (uint32_t) size;
+    ofs = fontFileCheck(data, f->size);
     if (ofs < 0 || !stbtt_InitFont(&f->info, data, ofs))
     {
         free(data);
@@ -384,7 +397,7 @@ int portFontFit(int which, const struct fontchar *chars)
      * outlines' tops and bottoms (font units, y up) to the cart's ink (texels, y down) */
     for (i = 0; i < FONT_GLYPHS; i++)
     {
-        gid[i] = fontUsable(&chars[i]) ? stbtt_FindGlyphIndex(f, 0x21 + i) : 0;
+        gid[i] = fontUsable(&chars[i]) ? fontGlyphIndex(f, sFiles[which].size, 0x21 + i) : 0;
         if (gid[i] != 0 && (!stbtt_GetGlyphBox(f, gid[i], &gx0[i], &gy0[i], &gx1[i], &gy1[i])
                             || gx1[i] <= gx0[i] || gy1[i] <= gy0[i]))
         {

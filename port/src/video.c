@@ -1862,7 +1862,7 @@ static int videoSwapInterval(void)
     }
     if (s_CfgVsync == 3)
     {
-        const int hz = s_VideoInitDone ? gfx_display_refresh_hz() : 0;
+        const int hz = gfx_display_refresh_hz();   /* FORK-148: also at the start, before s_VideoInitDone; upstream's VRR stayed plain vsync until a setting changed */
         const int cap = (s_CfgMaxFps > 0) ? s_CfgMaxFps : (s_CfgMaxFps < 0) ? 60 : 0;   /* -1 = N64 pacing */
 
         return (cap > 0 && hz > 0 && cap < hz) ? 0 : 1;

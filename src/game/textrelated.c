@@ -144,17 +144,42 @@ static s32 portFontOwn(const struct font *font)
     return portVideoHdFont() ? port_font_set[(font == ptrFontZurichBold) ? PORT_FONT_ZURICH : PORT_FONT_GOTHIC] : 0;
 }
 
+/* FORK-148: the character this glyph of the font is, 0 = none of its table's 94 (the infinity
+ * sign, FORK-100, and the Japanese letters are glyphs of their own) */
+static s32 portFontChar(const struct font *font, const struct fontchar *curchar)
+{
+    const struct fontchar *chars = (font == ptrFontZurichBold) ? ptrFontZurichBoldChars : ptrFontBankGothicChars;
+    const uintptr_t at = (uintptr_t) curchar - (uintptr_t) chars;
+
+    return (at < 94 * sizeof(*chars)) ? 0x21 + (s32) (at / sizeof(*chars)) : 0;
+}
+
 static Gfx *portFontTag(Gfx *gdl, const struct font *font, const struct fontchar *curchar)
 {
-    const s32 zurich = (font == ptrFontZurichBold);
     const s32 set = portFontOwn(font);
-    const s32 ch = (0x21 + (s32) (curchar - (zurich ? ptrFontZurichBoldChars : ptrFontBankGothicChars))) | port_font_outline;
 
     if (set != 0)
     {
+        const s32 ch = portFontChar(font, curchar) | port_font_outline;
+
         gDPNoOpTag(gdl++, 0x47000001u | (portFontHas(set, ch) ? ((u32) set << 16) | ((u32) ch << 8) : 0u));
     }
     return gdl;
+}
+/* FORK-148: whether the player's file has every letter of the text, so that its outline pictures
+ * serve; else the copies do, which outline whatever is drawn */
+static s32 portFontHasText(s32 set, const char *text)
+{
+    for (; *text != '\0'; text++)
+    {
+        const u8 c = (u8) *text;
+
+        if (c > ' ' && (c >= 0x7F || !portFontHas(set, c)))
+        {
+            return FALSE;
+        }
+    }
+    return TRUE;
 }
 #define PORT_FONT_TAG(gdl, font, curchar) ((gdl) = portFontTag((gdl), (font), (curchar)))
 #else
@@ -722,7 +747,7 @@ Gfx *portTextOutline(Gfx *gdl, s32 x, s32 y, char *text, struct fontchar *chars,
     s32 k;
 
 #ifdef GE_VIDEO
-    if (portFontOwn(font))
+    if (portFontOwn(font) && portFontHasText(portFontOwn(font), text))
     {
         port_font_outline = PORT_FONT_OUTLINE;
         gdl = textRender(gdl, &tx, &ty, text, chars, font, (colour & 0xFFFFFF00) | portTextStackAlpha(M_COLOR_A(colour), 2),
@@ -777,7 +802,7 @@ Gfx *textRenderGlyphOutlined(Gfx *gdl, s32 *x, s32 *y, struct fontchar *curchar,
             if (portFontOwn(font))
             {   /* PORT: the player's font has a picture of the outline: once, not eight copies
                  * (FORK-100: in the pass that draws outlines, so it covers no letter) */
-                const s32 has = portFontHas(portFontOwn(font), curchar->index + 0x21);
+                const s32 has = portFontHas(portFontOwn(font), portFontChar(font, curchar));
 
                 outlined = has != 0;
                 if (has && port_outline_pass != PORT_OUTLINE_PASS_FILL)

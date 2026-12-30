@@ -81,4 +81,5 @@ upstream's HD Font draws the outline of a letter from the player's own font
 file as a picture of its own. `textRenderGlyphOutlined` draws that picture in
 the pass that draws outlines, so it covers no letter before it, and leaves
 the renderer's traced outline out for that letter. Every other letter's
-outline is traced as before. Not looked at yet: Task 3 pictures it.
+outline is traced as before. Seen in Task 3 (2026-12-30): the ammo counter,
+mission messages, control hints and player numbers, FORK-052.

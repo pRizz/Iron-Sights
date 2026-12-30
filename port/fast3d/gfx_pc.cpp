@@ -45,6 +45,7 @@
 #include "open_fonts.h" /* FORK-050: open-font MSDF glyphs */
 #include "enhanced_fonts.h" /* FORK-052: player-installed Enhanced font masks */
 #include "hd_glyphs.h"      /* FORK-100: fork-drawn HD glyph masks */
+#include "glyph_source.h"   /* FORK-148: the player's font file or the Fonts setting */
 #include "gfx_shiny.h" /* FORK-058: Richer Reflections, Gun Glint */
 #include "gfx_cc.h"
 #include "gfx_window_manager_api.h"

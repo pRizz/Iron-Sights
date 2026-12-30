@@ -153,8 +153,11 @@ padN_stickmode.
                       |            | the game. Do not edit; change maxfps
   vsync               | 1          | 0 = never wait for vblank (tearing);
                       |            | 1 = wait; 2 = Adaptive, a late frame
-                      |            | does not wait; 3 = VRR, no wait while
-                      |            | maxfps is under the screen's refresh
+                      |            | does not wait (as 1 in the browser, on
+                      |            | an Apple TV, with a driver that lacks
+                      |            | it, and while Windows' HDR Output is
+                      |            | on); 3 = VRR, no wait while maxfps is
+                      |            | under the screen's refresh
   render_thread       | -1         | Draw on its own thread. -1 = auto,
                       |            | 0 = off, 1 = on
   Graphics
