@@ -683,8 +683,8 @@ the new save file in the browser's storage and the Apple TV store.
   change is on the branch at `19d88bfc`, and the owner confirmed it.
 - **UPS-004's close on the branch (2026-12-30):** the Mac game, the Apple TV
   app and the browser build are on SDL 3.4.18. The owner has played missions
-  on the Mac and in the browser; on the Apple TV the logs show the icons and
-  the menus and no mission, which is left. Not settled: how the iPad's
+  on the Mac, in the browser and, by their word, on the Apple TV in the run
+  before the icon fix, which they take as the evidence. Not settled: how the iPad's
   speed compares with the published game, and the watch-raise fault of
   UPS-002. The plan's Task 12 has the check of each verification item and
   what is left for UPS-005.

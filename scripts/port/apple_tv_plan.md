@@ -508,8 +508,7 @@ not mark a milestone done without it.
 **On the `upstream-1.1.0` branch (FORK-148, UPS-004, 2026-12-30), not on
 `main`:** the app builds on a static SDL 3.4.18, with SDL3's own scene
 delegate, and was installed beside the owner's app under a bundle identifier
-of its own; its logs show the icons made and the menus used, and no mission
-played yet. It first skipped its weapon icons, since OpenGL ES
+of its own, where the owner played a mission. It first skipped its weapon icons, since OpenGL ES
 cannot read HDR Output's half-float picture back as bytes; HDR Output now
 waits for them there. `main` has the same code since TV-006, and a fresh
 install on a television with HDR should skip them too (not tried). The

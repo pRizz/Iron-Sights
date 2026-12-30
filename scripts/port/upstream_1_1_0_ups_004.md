@@ -20,8 +20,8 @@ second try on 2026-12-30 found the Apple TV's icons still skipped, the
 iPad's menu cursor dead and the iPad still slow; both causes are changed at
 `527cc01a`. At the third try, the same day, the Apple TV passed and the
 iPad's cursor was still dead, from a second cause changed at `19d88bfc`,
-which the owner then confirmed. **The stage is done but for a mission on the
-Apple TV,** which no log shows played; what else it leaves is under
+which the owner then confirmed. **The stage is done** (2026-12-30); what it
+leaves is under
 [Task 12](#task-12-the-stages-close-2026-12-30).
 
 **What the measuring found** ([What was measured](#what-was-measured)):
@@ -938,15 +938,18 @@ icons, bring HDR Output on, answer the remote's Menu through the file select
 and leave for the Home screen, 60 frames a second there; the last try's log
 has no mission after the icons. Its mission record has three attempts at
 Dam, no kills and no completion: one for each install's hidden icon stage,
-as far as can be told. A mission left by closing the app counts nothing, so
-one may have been played.
+as far as can be told. A mission left by closing the app counts nothing. The
+owner then wrote: "I had already played in a mission on the apple tv in the
+run before the icon fix; I am ok taking that as evidence." The stage is
+closed on that; the build they played differs from the last one by HDR
+Output's wait for the icons, and no log of that mission was read.
 
 | Asked for under Verification | At the close |
 | --- | --- |
 | Nothing else moved | The 32-bit Windows program differs from the stage's start by Task 11's fence line and icon rule alone, both meant; the two later tries changed nothing in it. The 64-bit gate compiles 447, 566 and 519 files with 0 failed |
 | Browser | Held (Tasks 1 to 5); the touch audit, which those tasks had not run, passes and now reads the cursor. The browser workflow was started by hand on the branch at `e05c3d01`: it passed, and its deploy was skipped |
 | Mac | Held (Tasks 6 to 8); played, no fault reported. Dam loads about 21 ms longer than on `main`, not traced |
-| Apple TV | Held in the simulator but for one picture of Frigate in the video smoke; on the device it makes its 38 icons and reaches the menus; no mission seen |
+| Apple TV | Held in the simulator but for one picture of Frigate in the video smoke; on the device it makes its 38 icons and reaches the menus; the owner played a mission in the run before |
 | Saves | Held (Tasks 1 to 10); the Mac was played on a copy of the owner's saves |
 | aarch64 | Held (Task 10) |
 
