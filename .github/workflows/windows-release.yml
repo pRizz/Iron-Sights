@@ -870,6 +870,22 @@ jobs:
         run: |
           cmake -S . -B build/mac/headless -G Ninja -DCMAKE_BUILD_TYPE=Debug -DGE_POINTER_BITS=64 -DGE_HEADLESS=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
           cmake --build build/mac/headless
+      # UPS-004 (FORK-148): every macOS tree links the SDL 3.4.18 that
+      # macos_build.py builds from its pinned source archive into
+      # build/mac/deps/sdl, where CMakeLists.txt looks (SDL3_MACOS_ROOT) and
+      # the harnesses too. It is built before the tvOS step, whose configure
+      # tests make two macOS video trees (test_tvos_cmake.py). The archive is
+      # cached with the Sentry SDK's checkout, which the release tree further
+      # down uses.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            build/mac/deps/downloads
+            build/mac/deps/sentry/source
+          key: macos-deps-${{ hashFiles('scripts/port/macos_build.py', 'scripts/port/sentry_config.json') }}
+      - name: Build the pinned SDL3
+        timeout-minutes: 10
+        run: python3 scripts/port/macos_build.py --sdl-only --work build/mac/deps
       - name: Build the headless game for the tvOS simulator and the Apple TV
         # TV-001 Task 7 (its decision 3): both tvOS trees from cmake/tvos.cmake,
         # each with its link check, so a change that breaks tvOS fails here; the
@@ -882,20 +898,6 @@ jobs:
           cmake --build build/tvos/headless
           cmake -S . -B build/tvos/device -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/tvos.cmake -DGE_TVOS_SDK=appletvos -DCMAKE_BUILD_TYPE=Debug -DGE_POINTER_BITS=64 -DGE_HEADLESS=ON
           cmake --build build/tvos/device
-      # UPS-004 (FORK-148): every macOS tree links the SDL 3.4.18 that
-      # macos_build.py builds from its pinned source archive into
-      # build/mac/deps/sdl, where CMakeLists.txt looks (SDL3_MACOS_ROOT) and
-      # the harnesses too. The archive is cached with the Sentry SDK's
-      # checkout, which the release tree further down uses.
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            build/mac/deps/downloads
-            build/mac/deps/sentry/source
-          key: macos-deps-${{ hashFiles('scripts/port/macos_build.py', 'scripts/port/sentry_config.json') }}
-      - name: Build the pinned SDL3
-        timeout-minutes: 10
-        run: python3 scripts/port/macos_build.py --sdl-only --work build/mac/deps
       - name: Build the video game and check its link
         # SDL3 from build/mac/deps/sdl; the link names that one library, and
         # the link check fails on a strong undefined symbol.
