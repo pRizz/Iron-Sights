@@ -666,8 +666,15 @@ the new save file in the browser's storage and the Apple TV store.
   drew solid black on every platform (a line upstream added only in a later
   commit), upstream's vertex ring slowed the browser build on Apple
   devices, and one stray pixel made the weapon icons' stage give up. The
-  first is checked in pictures on Windows, the Mac and Chrome; the other
-  two wait for the owner's second try on the iPad and the Apple TV.
+  first is checked in pictures on Windows, the Mac and Chrome.
+- **UPS-004 Task 11, the second try (2026-12-30):** the Apple TV still
+  skipped its icons, and the iPad was faster but slow, its menu cursor dead.
+  The stray pixel was the wrong cause: HDR Output's half-float picture cannot
+  be read back as bytes on OpenGL ES, so HDR Output now waits for the icons.
+  On the iPad, upstream's high-density window made SDL3 draw four times the
+  pixels with the pointer on another scale; the browser build no longer asks
+  for it. Both are on the branch at `527cc01a`; the touch audit passes at an
+  iPad's and a phone's size. The owner's third try on the devices is left.
 
 **Sources:** `scripts/port/upstream_1_1_0_ups_004.md`,
 `scripts/port/upstream_1_1_0_ups_003.md`,

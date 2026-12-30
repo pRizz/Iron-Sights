@@ -15,9 +15,11 @@ the acceptance. Tasks 1 to 10 are done on the branch at `8d700a56`
 the Apple TV app in the simulator link SDL 3.4.18 and play, the Mac
 package is built and checked, and the aarch64 container has SDL3.
 Task 11's three sittings were held on 2026-12-29: the Mac passed, and
-three faults were found elsewhere and fixed on the branch at `17104f84`. The
-owner's second try of the iPad and the Apple TV is left, and Task 12's
-closing record after it.
+three faults were found elsewhere and changed on the branch at `17104f84`. A
+second try on 2026-12-30 found the Apple TV's icons still skipped, the
+iPad's menu cursor dead and the iPad still slow; both causes are changed at
+`527cc01a`. The owner's third try of the two is left, and Task 12's closing
+record after it.
 
 **What the measuring found** ([What was measured](#what-was-measured)):
 most of each build already compiles against SDL3's headers. The browser
@@ -833,8 +835,7 @@ differ by about one pixel's worth in all (FORK-019). With a longer time
 limit, for the check only, two simulators made all 38 icons, each in about
 127 seconds; the stage's own limit is 60, which a simulator does not meet
 and `main`'s app met on the Apple TV with 7.7. That this is what stopped it
-on the device is likely and not shown: its log was not read. The installer
-made for the second try starts the game and keeps its log.
+on the device was a guess, and wrong: see the second try below.
 
 **Checks:** the 64-bit gate compiles 447, 566 and 519 files with 0 failed;
 the cast, overlay and marker checks and `test_icon_progress.sh` at both
@@ -847,6 +848,48 @@ the first fault too, and shares the icon rule.
 ms in Chrome is 1.18, 0.77 and 1.05 for Cradle, Dam and Temple, no higher
 than Tasks 1 to 5 measured; Dam loads nothing new in play.
 
-**Next:** the owner's second try of the iPad, the Apple TV and the fence;
-then Task 12's closing record. For UPS-005: its merge brings the line of
-fault 1 again, the same text in the same place.
+For UPS-005: its merge brings the line of fault 1 again, the same text in
+the same place.
+
+### Task 11, the second try (2026-12-30)
+
+The owner's words: "Preparing weapon icons still skipped on apple tv. And
+the chrome on iPad now seems like I cannot move the cursor in menus; the
+framerate is improved but still seems slower that it used to be."
+
+**1. The Apple TV's icons: fault 3 above had the wrong cause.** The game's
+log, kept this time, says "empty/clipped icon 1" and OpenGL error 0x0500.
+HDR Output gives every target a half-float picture, and OpenGL ES refuses
+to read one back as bytes, so each capture was blank. The simulator has no
+HDR Output; with its targets made half-float by a temporary switch it
+failed with the same line and error. HDR Output now waits until the icons
+are made (`gl_hdr_sync`, tvOS only, FORK-019). Not shown on a device yet.
+`main` has the same code since TV-006, so a fresh install of its app on a
+television with HDR should fail the same way; that was not tried. The
+stray-pixel rule stays, for the simulator, and does not cure it there:
+later runs were still refused at icon 1.
+
+**2. The iPad's cursor and speed, one cause.** Upstream turns `allow_hidpi`
+on for every platform. The page already sizes the framebuffer in the
+screen's real pixels, and SDL3 multiplied that by the density again: an
+iPad drew 4096x3072 for 2048x1536, with the pointer on another scale. The
+line is compiled out in the browser build (FORK-130).
+`touch-game-audit.mjs` at an iPad's size failed on the framebuffer before
+and passes whole after, in Chrome on the laptop and in WebKit on the Mac;
+it passes at a phone's size too, and `menu-pointer-audit.mjs` passes. This
+stage had not run the touch audit; the benchmark's page and the laptop both
+have a density of 1, which hides the fault.
+
+**Speed beside the published game**, WebKit on the Mac, Dam walk, mean frame
+interval: at 1024x768 19.2 and 19.0 ms published, 17.6 the branch (one
+run). At 2048x1536 the branch takes 18.9 and 18.6; the published game's run
+at that size gave no result in three tries, so an iPad's full size is not
+compared.
+
+**Checks:** the 32-bit Windows program is identical in loaded code and data
+to the one before; the 64-bit gate compiles 447, 566 and 519 files with 0
+failed; the Mac, Apple TV device and simulator trees build. CI passed whole
+at `17104f84`; its run at `527cc01a` was still going when this was written.
+
+**Next:** the owner's third try, of the iPad and the Apple TV; then Task
+12's closing record.
