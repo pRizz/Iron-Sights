@@ -13,8 +13,8 @@ the owner's play open, UPS-003 done there on Windows x64 and Linux
 with the owner's play of the x64 game and the Linux packages built and
 checked (2026-12-29), UPS-004, the browser, the Mac, Apple TV and the
 aarch64 container on SDL3, done there with the owner's sittings
-(2026-12-30), UPS-005 begun there (Tasks 1 and 2 of 8, 2026-12-30), and every
-other milestone at "Not started". `main` holds
+(2026-12-30), UPS-005 done there but for the owner's play (Tasks 1 to 7 of 8,
+2026-12-30), and every other milestone at "Not started". `main` holds
 none of upstream's 1.1.0 code. One of the plan's first nine questions had
 no recommendation and is still open (below); the owner's tenth decision
 came out of the probes.
@@ -696,7 +696,7 @@ trial merge of
 Found on the way: `skip_intro` and `hdr_paper_white` are answered by
 upstream's code on the branch, so Skip Intro (FORK-121) does nothing there,
 which a run beside `main`'s game showed, and HDR Paper White (FORK-082)
-does not keep its value over a restart. Tasks 1 and 2 are done on the branch:
+does not keep its value over a restart. Tasks 1 to 7 are done on the branch:
 
 - Both settings answer to the fork's code, and a new check,
   `option_owners.py`, fails when upstream's code would answer a fork key
@@ -706,9 +706,19 @@ does not keep its value over a restart. Tasks 1 and 2 are done on the branch:
   after it, pixel for pixel.
 - The watch's Tweaks and Fixes pages had opened empty on the branch since
   UPS-002, a fault of upstream's. It is mended, with a check.
-- Not done: HD Font beside Fonts, pictures of fences and shot glass, the
-  64-bit overlay and pointer-type lines, the cost, the other platforms and
-  the owner's play. The branch's CI was not started.
+- HD Font and Fonts work side by side: a letter the player's file has is
+  drawn from it, any other as Fonts says. A damaged font file, which could
+  overrun the stack in upstream's font library, is refused at loading, with
+  a harness in CI (`test_port_fonts.sh`).
+- VSync's VRR choice was plain On until a setting was changed, a fault of
+  upstream's, now fixed.
+- Pictures of fences and of shot glass are the same before and after. The
+  hidden smoke benchmark is inside its own range, and without font files no
+  stage loads anything new late. With them a stage sends 16 to 49 more
+  letters when first drawn, 1 to 2 ms in all on the three stages timed.
+- The 64-bit checks pass, every platform builds, and the branch's CI passes;
+  the plan's Task 7 has each platform's checks.
+- Not done: the owner's play on Windows and the closing record.
 
 **Sources:** `scripts/port/upstream_1_1_0_ups_005.md`,
 `scripts/port/upstream_1_1_0_ups_004.md`,
