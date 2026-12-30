@@ -13,7 +13,7 @@ the owner's play open, UPS-003 done there on Windows x64 and Linux
 with the owner's play of the x64 game and the Linux packages built and
 checked (2026-12-29), UPS-004, the browser, the Mac, Apple TV and the
 aarch64 container on SDL3, done there with the owner's sittings
-(2026-12-30), UPS-005's plan drafted and waiting for the owner, and every
+(2026-12-30), UPS-005 begun there (Tasks 1 and 2 of 8, 2026-12-30), and every
 other milestone at "Not started". `main` holds
 none of upstream's 1.1.0 code. One of the plan's first nine questions had
 no recommendation and is still open (below); the owner's tenth decision
@@ -688,17 +688,30 @@ the new save file in the browser's storage and the Apple TV store.
   fault of UPS-002. The plan's Task 12 has the check of each verification item and
   what is left for UPS-005.
 
-**UPS-005 (upstream's Rendering commit), plan drafted on 2026-12-30** and
-waiting for the owner
-([its plan](../scripts/port/upstream_1_1_0_ups_005.md)). A trial merge of
+**UPS-005 (upstream's Rendering commit), accepted on 2026-12-30** with its
+recommendations ([its plan](../scripts/port/upstream_1_1_0_ups_005.md)). A
+trial merge of
 `172bc0d3`, made in a throwaway worktree, has six conflicted files; the
 32-bit Windows game built and ran hidden and the Linux x86_64 tree compiled.
 Found on the way: `skip_intro` and `hdr_paper_white` are answered by
 upstream's code on the branch, so Skip Intro (FORK-121) does nothing there,
 which a run beside `main`'s game showed, and HDR Paper White (FORK-082)
-should not either, by reading. The plan's first task mends both.
+does not keep its value over a restart. Tasks 1 and 2 are done on the branch:
 
-**Sources:** `scripts/port/upstream_1_1_0_ups_004.md`,
+- Both settings answer to the fork's code, and a new check,
+  `option_owners.py`, fails when upstream's code would answer a fork key
+  first.
+- The commit is merged with the Vulkan renderer built nowhere. 52 frames of
+  four hidden benchmark routes, without font files, are the same before and
+  after it, pixel for pixel.
+- The watch's Tweaks and Fixes pages had opened empty on the branch since
+  UPS-002, a fault of upstream's. It is mended, with a check.
+- Not done: HD Font beside Fonts, pictures of fences and shot glass, the
+  64-bit overlay and pointer-type lines, the cost, the other platforms and
+  the owner's play. The branch's CI was not started.
+
+**Sources:** `scripts/port/upstream_1_1_0_ups_005.md`,
+`scripts/port/upstream_1_1_0_ups_004.md`,
 `scripts/port/upstream_1_1_0_ups_003.md`,
 `scripts/port/upstream_1_1_0_ups_002.md`,
 `scripts/port/upstream_1_1_0_ups_001.md`,

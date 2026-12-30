@@ -6,9 +6,10 @@ upstream's commit `172bc0d3`, "Rendering: Vulkan, HDR, HD Font", on the
 `upstream-1.1.0` branch. It follows [UPS-004](upstream_1_1_0_ups_004.md),
 which left every platform the fork ships building and played on SDL3.
 
-**Status:** drafted on 2026-12-30, waiting for the owner. Nothing of it is
-on the branch: what follows was measured in a throwaway worktree, since
-removed.
+**Status:** accepted by the owner on 2026-12-30 with its recommendations.
+Tasks 1 and 2 are done on the branch the same day
+([what they found](#tasks-1-and-2-done)); Tasks 3 to 8 are not started. The
+plan below was measured in a throwaway worktree, since removed.
 
 **What the measuring found** ([What was measured](#what-was-measured)): this
 is a small merge. Six files conflict, and a trial of it built at 32 and at
@@ -17,7 +18,7 @@ which the fork builds off, a font library and documents. What needs
 settling is where both sides built the same thing: two font systems, two
 owners of two settings, and a table of 123 new settings most of whose
 features come in later commits. Two of the fork's settings, Skip Intro and
-HDR Paper White, already do nothing on the branch because of this.
+HDR Paper White, already misbehave on the branch because of this.
 
 ## What the stage does
 
@@ -96,9 +97,11 @@ noted it and left it.
   `video.c` is the branch's, is still at the Nintendo logo, with a picture
   identical to the one with it off. The code that would act on upstream's
   copy comes with its Menus commit.
-- **HDR Paper White, by reading,** sets upstream's figure for the Vulkan
-  renderer, and the fork's HDR Output draws from its own, which stays at
-  200. Not run: the harness has no HDR display.
+- **HDR Paper White does not keep its value.** (Corrected in Task 1, by a
+  run; the draft said, by reading, that the setting does nothing.) The menu
+  still reaches the fork's HDR Output, but the saved value goes to
+  upstream's figure at the next start: with 300 in `midas.ini` the game
+  answers 200.
 
 The merge adds a second row for each key to the options table.
 
@@ -206,6 +209,55 @@ the owner can change one.
 8. **The owner's play and the record.** The Windows x64 play folder is
    made anew. The stage's record, the inventory on the branch, the status
    row, FORK-148, and what is left for UPS-006.
+
+### Tasks 1 and 2, done
+
+Done on 2026-12-30: `151bfa80` (Task 1) and `0f70f0af` (the merge).
+
+**Task 1.** The gate, narrowing, prototype, cast and overlay checks passed
+over the three trees before any change; the three prototype lines of the
+trial came from running one tree alone. `skip_intro` and `hdr_paper_white`
+answer to the fork's code again. A hidden run with Skip Intro on is at the
+file select at frame 300 where it had been at the Nintendo logo, and the
+console answers 300 for a saved Paper White of 300. The new
+`scripts/port/option_owners.py`, in the pre-commit hook and CI, fails when
+upstream's code would answer one of the fork's keys first; it named exactly
+these two before the change. How Paper White looks was not seen: there is
+no HDR display in a hidden run.
+
+**Task 2.** The 32-bit Windows game builds with `GE_GPU` off, which is now
+the default everywhere, and starts hidden.
+
+- **Pictures.** 52 frames of four benchmark routes (Dam, Depot, Cradle,
+  four-player Temple), without font files, are the same before and after,
+  pixel for pixel, as are two runs of one build. These routes do not look
+  at Dam's fence closely or shoot glass: that is Task 4.
+- **Speed.** In the same hidden runs, two of each, average frame rates
+  moved between -3% and +6%, and the draw counts are the same. Task 6
+  measures it properly.
+- **A fault of upstream's, on the branch since UPS-002.** The watch's
+  Tweaks and Fixes pages opened empty, without a Back row, because
+  upstream's page table left them out until its `01e739bd`. Those four lines
+  are taken early, and `settings_placement.py` fails when a page that a row
+  opens has no table.
+- **Decision 8, done differently on the watch.** LTK Difficulties and Player
+  Floor Snap, whose code comes later, are greyed there as N/A and cannot be
+  changed. Leaving them off the page means editing upstream's tables, and
+  such an edit could outlive the reason for it. A third, Overhead Names, is
+  on no page yet.
+- **Both menus** show HD Font on the Video page, and VSync's four choices.
+  HD Font is not yet hidden on Apple TV and in the browser (Task 3).
+- **Checks.** The placement, reset, fair-play and pool-stress checks pass.
+  Of the shell harnesses, all but the one that needs the browser's compiler
+  pass (72 of 73). Of the 113 Python tests, 107 pass, four need
+  a package or a built driver as an argument, `test_lp64_overlays.py` waits for Task 5, and
+  `test_tvos_menu_rows.py` fails as it did before the merge: upstream's
+  watch has its tweaks on a page of their own, the folder not until UPS-007.
+- **Left for Task 5.** All three 64-bit trees compile, and the narrowing,
+  prototype and cast checks pass. The overlay check stops at a repeated key
+  in `bg.c` and `textrelated.c`, and the pointer-type check names two new
+  types, `fontpic` and `fontset`. CI on the branch would fail on these, so
+  it was not started.
 
 ## Verification
 
