@@ -10,11 +10,11 @@ the browser do not build on the branch.
 
 **Status:** accepted on 2026-12-29 with its recommendations: the owner
 asked for Tasks 1 to 5 "once its plan is accepted", which was taken as
-the acceptance. Tasks 1 to 5 are done on the branch at `4a87a7a8`
-([What was done](#what-was-done)): the browser build links SDL 3.4.18,
-plays with sound and keeps the new save. Tasks 6 to 12, the Mac, Apple
-TV, the aarch64 container and the owner's three sittings, are not
-started.
+the acceptance. Tasks 1 to 10 are done on the branch at `c9e597c2`
+([What was done](#what-was-done)): the browser build, the Mac game and
+the Apple TV app in the simulator link SDL 3.4.18 and play, the Mac
+package is built and checked, and the aarch64 container has SDL3.
+Tasks 11 and 12, the owner's three sittings and the record, are left.
 
 **What the measuring found** ([What was measured](#what-was-measured)):
 most of each build already compiles against SDL3's headers. The browser
@@ -581,3 +581,206 @@ about 2 (3 with `--callback-types`). A benchmark pass of nine runs takes 7
 minutes, the 32-bit comparison 4 and the gate with its checks 5.
 
 **Next:** Tasks 6 to 8, the Mac.
+
+### Tasks 6 to 8: the Mac on SDL3 (2026-12-29)
+
+On the branch at `c9e597c2`, after a merge of `main` (`7dc4e1a5`, no
+conflict). The Mac game builds against SDL 3.4.18, plays, and is packaged
+and checked. All of it was done from the Windows laptop over SSH
+(decision 1), on a copy of the sources in a folder of its own on the Mac
+(M4 Max, macOS 27.2.1, Xcode 27.3); every run was hidden and out of the
+Dock, with folders of its own. The owner's clone and its `build` folder
+were read (the ROM, SDL's archive, the Sentry SDK's checkout) and not
+written. Nothing is published or installed.
+
+**Task 6, the Mac compiles and links.** Every Mac tree links the SDL
+3.4.18 that `macos_build.py` builds from the pinned archive
+(`--sdl-only` for a development tree); `CMakeLists.txt` looks in
+`build/mac/deps/sdl` and nothing comes from Homebrew (decision 2). The
+causes the plan counted were guarded for Apple and left as written
+elsewhere (decision 9): `port_game.h`'s `sprintf`, `harness_level.c`'s
+`strchr`, `crash_handlers.c`'s `<ucontext.h>`. Three more showed once the
+files compiled that far: `watch_internal.h` names a structure before the
+two prototypes that take it (for every build; no program changes), and
+under `__APPLE__` `front.c`'s file-select function returns a value and
+`propobj.c`'s monitor audit turns `-Wformat` off around one `fprintf`.
+`stan.c` needed nothing: the debug block its Apple guard sat in on `main`
+is gone with upstream's file. `build/mac/headless` and `build/mac/video`
+build with the two warnings `main` has, and `macos_link_check.py` passes
+(706 and 702 weak references, 0 strong).
+
+**Task 7, the window.** The `NSWindow` for the system's fullscreen comes
+from SDL3's window property (`video_thread.c`); the rest of the Mac's
+window code had come across in UPS-002's `gfx_sdl3.cpp`. What a hidden
+run can show passed: the platform cases with the ROM (`OK (16 checks)`,
+the Dock watched, HDR Output's case among them), the window exercise
+under the Main Thread Checker, and 40 of 40 quit runs joining the render
+thread. The panels, a dropped file, the fullscreen seen, HDR Output on
+the screen, the updater's dialogs and the trigger effect are a person's
+checks and wait for the sitting.
+
+**Three faults the checks found, each fixed under `__APPLE__`:**
+
+1. *Pixels a point.* Upstream 1.1.0 sets `allow_hidpi` on every platform,
+   which overrode the fork's rule that a run with `GE_WINDOW` set draws
+   one pixel a point: the hand gallery refused its captures, which came
+   out 3840 x 2160. The block is compiled out on Apple (`video.c`).
+2. *The draw was seven times slower.* Upstream 1.1.0 streams vertices
+   into a ring with `glBufferSubData`. Apple's OpenGL is drawn through
+   Metal, and that call into a buffer a queued draw still reads waits for
+   the GPU at every draw: Cradle took 10.3 ms a frame to draw against
+   1.4. A Mac and an Apple TV keep the per-draw `glBufferData` they had
+   (`gfx_opengl.cpp`); `GE_GLSTREAM=1` is the ring. `GE_GLSTREAM=2`
+   measured about a fifth quicker than the per-draw upload and is left
+   for a change of its own.
+3. *A pipeline made in play.* Upstream's solid-core pass draws a blending
+   program with blending off, which on a Mac is a second Metal pipeline
+   the warm-up did not make: 52.6 ms in play on Bunker 1. The warm-up
+   draws it too (`gfx_mac_pipelines.inl`).
+
+A fourth was in a tool: the hand gallery's frame cap, which counts the
+pump's retraces, was reached at 84 of 108 views, since the merged game
+pumps about twice as many while it loads. The cap is a hundred times
+higher.
+
+**Task 8, checks and package.** Gate: 450 and 503 files, 0 failed;
+`narrowing --check` passes with 31 narrowings in 18 files (two fewer).
+`lp64_boot.py` ran 600 frames; `macos_no_rom.sh` passes;
+`macos_harnesses.sh` 71 passed, 2 skipped by name, 0 failed. Mission
+smoke: 20 `PASS` headless and with video. Play sets: 117 of 117 headless
+and 119 of 119 with video, both sound captures with signal. The budget
+check fails only on four FORK-146 tables with no budget line, as on
+`main`. Rumble Lab builds and its hidden self-test passes.
+
+*Pictures:* the hand gallery of the branch's game beside `main`'s, both
+rendered on the Mac: `Changed cells: 0 of 146`.
+
+*Frame cost* (`bench.py run --smoke --hidden`, three repeats, `main`
+built against SDL2 then the branch, one session; hidden figures):
+
+| Scenario | Render ms, `main` | branch | Load ms, `main` | branch |
+|---|---:|---:|---:|---:|
+| Cradle, default preset | 1.40, 1.46, 1.43 | 1.33, 1.36, 1.38 | | |
+| Dam, default | 1.29 | 1.27 | 48 | 69 |
+| Temple, four players, default | 1.93 | 1.87 | 26 | 27 |
+| Cradle, matched preset | 0.73 | 0.66 | | |
+| Dam, matched | 0.44 | 0.43 | 30 | 51 |
+| Temple, matched | 0.57 | 0.52 | | |
+
+Frames a second differ by less than the runs' own range (3 to 11%).
+**Dam loads about 21 ms longer,** the rise the Windows game and the
+browser build show since the merge. It is the one figure worse than
+`main`'s. The plan's stop names a worse load, so it is put to the owner
+here; it is before play, and it was not traced.
+
+*Late loads* (`late_load_audit.py --no-pack`, 26 stages, cold, beside
+`main`'s game): 16 stages log the same late events, 10 log fewer (the
+six arenas 4 fewer uploads each), none logs more, and the branch logs no
+late pipeline where `main` logs five.
+
+*The package:* `macos_build.py` built the release tree and
+`package_macos.py` the image, 4,523,154 bytes, and the update archive,
+4,476,197 (the published release's are 3,849,149 and 3,792,948).
+`package_macos.py check` `OK (6 checks)` with the ROM and `OK (5 checks)`
+without; `rom_leak.py scan` `OK: no ROM in 67 files`. Not published.
+On this Mac the tool's `xcrun --show-sdk-version` fails while the
+selected SDK is the Command Line Tools', so the first run stopped after
+the link; with `SDKROOT` naming Xcode's SDK it runs whole. `main`'s tool
+makes the same call and would stop the same way; the tool is unchanged.
+
+*CI:* the Mac job of `windows-release.yml` runs on the branch again,
+builds the pinned SDL3 before the video tree and installs no SDL from
+Homebrew (decision 13). It has not run with these changes.
+
+**Downloads** (asked first, decision 6): the Sentry SDK's pinned commit,
+fetched by the release build tool, twice since the tool ran twice; the
+commit was already there.
+
+### Tasks 9 and 10: Apple TV and the aarch64 container (2026-12-29)
+
+**Task 9, Apple TV, in the simulator.** `tvos_build.py sdl` builds a
+static SDL 3.4.18 for the device and the simulator, with OpenGL ES put
+back on the compiler's line (SDL's CMake turns it off for tvOS) and
+`scripts/port/tvos/sdl3-menu.patch`, one hunk written again for SDL3
+that passes the remote's Menu on to UIKit while the game asks (decision
+10). The app's scene delegate is SDL3's own and the fork's is gone.
+SDL3 sends each life-cycle event twice, so the handler takes a repeat as
+nothing. The remote's code has SDL3's names.
+
+*A fault found and fixed:* the tools run the bare video executable in
+the simulator, and SDL3 starts the game only when a scene connects,
+which a process the system did not launch as an app never gets. Every
+video mission sat until its 953 s limit with an empty log. A category in
+the fork's `port_tvos.m` on SDL's scene delegate gives no delegate name
+when the bundle's path does not end in `.app`, and SDL then takes its
+delegate without scenes, as SDL2 did. No file of SDL's is changed for it,
+so it is not the plan's stop.
+
+*Checked:* the four trees build with the two linker warnings `main` has;
+the app builds; no ROM in it; it stops without a ROM; `lp64_boot.py` ran
+600 frames; the headless mission smoke 20 `PASS`. The app starts on a
+3840 x 2160 drawable with OpenGL ES 3.0, keeps the store (`OK: restored
+3 files`, 2,446 bytes against the 400 KB limit), and comes back from the
+Home screen drawing, with one flush of the store on the way out and one
+in the background. The eleven `test_tvos_*` scripts pass on the Mac. At
+90 s the app is still at "Preparing weapon icons", whose stage the
+simulator's renderer fails, as `main`'s record has it.
+
+*One mission short in the simulator's video smoke:* at 10,000 frames,
+where `main`'s record has 20 `PASS`, the branch has 19, twice: Frigate
+draws 29 of the 30 pictures asked, at about 7 s a picture in Apple's
+software renderer. Frigate alone on `main`'s build and the branch's,
+started together, drew 18 pictures against 17, twice, so the branch is
+about one picture behind there. Not traced; the longer load is one
+candidate. Single runs were no guide (`main`'s build drew 33, then 19,
+with the Mac in other use). CI does not make this run.
+
+**Task 10, the aarch64 container.** `lp64-arm64.Dockerfile` builds SDL
+3.4.18 into the image, which on the branch is `midas-lp64-arm64-ups`. It
+was built on the Mac on top of the existing image: apt's lists, 37.6 MB
+(the guess was 35 to 60), and four packages, 368 kB; SDL's archive came
+from the laptop. The recipe's build from Ubuntu's base image was not
+run. In it: the gate compiles 447 and 566 files, 0 failed; the narrowing
+and prototype checks pass.
+
+*The comparison runs* (38 cases twice, every run agreeing with itself):
+`x64:a64` is identical in `sim`, `gfx` and `snd` under both profiles
+and in the headless `sim`. `i686:x64` and `i686:a64` differ in
+`stage-jungle` alone, as recorded. In `lp64_equiv_expected.txt` the six
+`i686:a64` lines took the `i686:x64` lines' pins, and the libm pairs'
+lines follow the branch's streams (three removed, five added), each with
+a removing run: the two widths of a build with libm's `atanf` and `cosf`
+and the in-tree rest match in all but Jungle.
+
+*A fault of `main`'s, found and left:* the Mac's comparison build
+matches the aarch64 one in `sim`, `snd` and default `gfx`, but under
+`--profile all` every case's `gfx` differs in one call, the colour
+grade's settings: with HDR Output on, a Mac's peak is 1 and Linux's is
+the profile's 5. `main`'s two builds, made for this, differ in the same
+call with the same digests. The guide says that pair must be identical;
+no line was written for it.
+
+**The other builds:** the 32-bit Windows program is identical in loaded
+code and data with and without the two steps' changes
+(`compare_win32.py`); the 64-bit gate over the three laptop trees
+compiles 447, 566 and 519 files with 0 failed.
+
+**Not verified:** anything a person must see or hear on the Mac (the
+panels, the fullscreen, HDR Output, the updater's dialogs, the trigger
+effect, sound, the watch-raise speed after a fullscreen switch);
+anything on the Apple TV itself (the remote, HDR Output, sound, the
+store, the weapon icons, the frame cost); the simulator's video play
+sets and an `a64:tvos` comparison; `test_sentry_macos.py`, which
+downloads `sentry-cli`; CI's Mac and tvOS steps on the branch.
+
+**Found and left for a later stage:** a multiplayer stage's log line
+"cheats from the Cheats page:" prints uninitialised bytes, since the
+function that fills the names is an empty stand-in on the branch
+(`port_pending.c`); fixing it changes the 32-bit Windows program.
+
+**Estimates.** The first Mac job was guessed at 65 minutes and took
+about 50. A pass of the Mac's measurements was guessed at 45 and then 25
+minutes and takes about 9. The simulator's video smoke takes about 14
+minutes, as `main`'s record says, once it runs at all.
+
+**Next:** Tasks 11 and 12, the owner's three sittings and the record.
