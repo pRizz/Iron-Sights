@@ -505,6 +505,17 @@ after the probe on the Apple TV:
 Update this table before handing off. Record evidence in the notes; do
 not mark a milestone done without it.
 
+**On the `upstream-1.1.0` branch (FORK-148, UPS-004, 2026-12-30), not on
+`main`:** the app builds on a static SDL 3.4.18, with SDL3's own scene
+delegate, and was installed beside the owner's app under a bundle identifier
+of its own; its logs show the icons made and the menus used, and no mission
+played yet. It first skipped its weapon icons, since OpenGL ES
+cannot read HDR Output's half-float picture back as bytes; HDR Output now
+waits for them there. `main` has the same code since TV-006, and a fresh
+install on a television with HDR should skip them too (not tried). The
+milestones below describe `main`.
+[UPS-004's plan](upstream_1_1_0_ups_004.md) has the record.
+
 | Milestone | Status | Notes |
 |---|---|---|
 | Plan | Accepted (2026-12-07) | All seven decisions as recommended. The owner's device: Apple TV 4K A2843, tvOS 27.2.1, with PS5 DualSense controllers. Measured at `main` e81d798 on the Mac, with the tvOS 27.2 SDK and simulator and no Apple TV: SDL2 2.32.10 builds for tvOS; the game's sources compile for tvOS but for seven files with three causes; SDL2 stops at launch on tvOS 27 for want of the scene life cycle, and with a small shim draws an OpenGL ES 3.0 context in the simulator (FORK-123). |
