@@ -19,8 +19,10 @@ three faults were found elsewhere and changed on the branch at `17104f84`. A
 second try on 2026-12-30 found the Apple TV's icons still skipped, the
 iPad's menu cursor dead and the iPad still slow; both causes are changed at
 `527cc01a`. At the third try, the same day, the Apple TV passed and the
-iPad's cursor was still dead, from a second cause changed at `19d88bfc`. The
-owner's try of the iPad is left, and Task 12's closing record after it.
+iPad's cursor was still dead, from a second cause changed at `19d88bfc`,
+which the owner then confirmed. **The stage is done but for a mission on the
+Apple TV,** which no log shows played; what else it leaves is under
+[Task 12](#task-12-the-stages-close-2026-12-30).
 
 **What the measuring found** ([What was measured](#what-was-measured)):
 most of each build already compiles against SDL3's headers. The browser
@@ -924,5 +926,68 @@ its Player Options step fails on the published game too (its seats no longer
 wait), and its bind and device steps were not run. CI passed whole at
 `527cc01a`.
 
-**Next:** the owner's fourth try, of the iPad alone: the cursor, and the
-speed, of which the third try said nothing; then Task 12's closing record.
+**The fourth try, of the iPad alone (2026-12-30).** The owner's words: "The
+cursor works on iPad now". They said nothing of the speed.
+
+### Task 12, the stage's close (2026-12-30)
+
+The merge plan calls the stage done when its verification 9 and 10 hold and
+each of the three has been played. The owner has played missions in the Mac
+game and in the browser. On the Apple TV the app is seen to start, make its
+icons, bring HDR Output on, answer the remote's Menu through the file select
+and leave for the Home screen, 60 frames a second there; the last try's log
+has no mission after the icons. Its mission record has three attempts at
+Dam, no kills and no completion: one for each install's hidden icon stage,
+as far as can be told. A mission left by closing the app counts nothing, so
+one may have been played.
+
+| Asked for under Verification | At the close |
+| --- | --- |
+| Nothing else moved | The 32-bit Windows program differs from the stage's start by Task 11's fence line and icon rule alone, both meant; the two later tries changed nothing in it. The 64-bit gate compiles 447, 566 and 519 files with 0 failed |
+| Browser | Held (Tasks 1 to 5); the touch audit, which those tasks had not run, passes and now reads the cursor. The browser workflow was started by hand on the branch at `e05c3d01`: it passed, and its deploy was skipped |
+| Mac | Held (Tasks 6 to 8); played, no fault reported. Dam loads about 21 ms longer than on `main`, not traced |
+| Apple TV | Held in the simulator but for one picture of Frigate in the video smoke; on the device it makes its 38 icons and reaches the menus; no mission seen |
+| Saves | Held (Tasks 1 to 10); the Mac was played on a copy of the owner's saves |
+| aarch64 | Held (Task 10) |
+
+**What the sittings taught.** Every fault they found lay where this stage's
+checks had not looked: no picture showed a fence, the browser was not timed
+on an Apple device, the benchmark's page has a density of 1, the simulator
+has no HDR Output, and the touch audit pressed rows without looking at the
+cursor. A later stage that touches one of these runs `touch-game-audit.mjs`
+with `MIDAS_TABLET=1`, pictures Dam's fence and asks for the Apple TV's log.
+
+The web plan's note of the stage is in `web_target_progress.md` (WEB-006) on
+the branch; the Mac's and Apple TV's are on `main`, beside their tables.
+
+**Not verified:** how the iPad's speed compares with the published game,
+which the owner last called "improved but still seems slower", before the
+picture's size was put right; the published game's own run at that size gave
+no result in WebKit. A controller and the sound by ear in the browser. The
+owner did not answer the Mac's and the Apple TV's lists line by line, so the
+watch-raise speed after a fullscreen switch (UPS-002) is still unchecked on
+the Mac. `test_sentry_macos.py` was not run.
+
+**Left for UPS-005**, which merges `172bc0d3` with `GE_GPU` off:
+
+- Its `gfx_cc.cpp` line for the cut-outs is on the branch already, word for
+  word (FORK-057).
+- Keep `GL_STREAM_DEFAULT` 0 on Apple's platforms and in the browser
+  (FORK-093, FORK-130), and `allow_hidpi` compiled out there.
+- Its HDR meets the fork's, where the Apple TV must hold HDR Output off
+  until the icons are made: OpenGL ES cannot read a half-float picture back
+  as bytes (FORK-019, FORK-123).
+- Anything new on the page's side of SDL3 speaks pointer events (FORK-028).
+
+**Left for a later stage or the landing:** the watch-raise fault; the
+uninitialised cheat names in a multiplayer log line; the hidden icon stage
+is counted as an attempt at Dam in the first folder's mission record, on
+`main` as well by its source; Dam's longer load; the
+simulator's refused icon captures; the list under
+[For the landing](#for-the-landing). `main` has the Apple TV's icon fault
+too, since TV-006: a fix there was proposed to the owner as a task of its
+own and is not part of this merge.
+
+**Kept on the Mac:** `~/ups004-work/src`, whose trees UPS-005 can use, and
+`~/ups004-play`, which holds a copy of the owner's saves and the Apple TV's
+installer. The test app on the Apple TV is the owner's to delete.
