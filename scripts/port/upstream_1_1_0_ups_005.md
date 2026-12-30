@@ -7,9 +7,11 @@ upstream's commit `172bc0d3`, "Rendering: Vulkan, HDR, HD Font", on the
 which left every platform the fork ships building and played on SDL3.
 
 **Status:** accepted by the owner on 2026-12-30 with its recommendations.
-Tasks 1 and 2 are done on the branch the same day
-([what they found](#tasks-1-and-2-done)); Tasks 3 to 8 are not started. The
-plan below was measured in a throwaway worktree, since removed.
+Tasks 1 to 7 are done on the branch the same day
+([Tasks 1 and 2](#tasks-1-and-2-done), [Tasks 3 and 4](#tasks-3-and-4-done),
+[Tasks 5 to 7](#tasks-5-to-7-done)); Task 8, the owner's play on Windows and
+the closing record, is not started. The plan below was measured in a
+throwaway worktree, since removed.
 
 **What the measuring found** ([What was measured](#what-was-measured)): this
 is a small merge. Six files conflict, and a trial of it built at 32 and at
@@ -258,6 +260,135 @@ the default everywhere, and starts hidden.
   in `bg.c` and `textrelated.c`, and the pointer-type check names two new
   types, `fontpic` and `fontset`. CI on the branch would fail on these, so
   it was not started.
+
+### Tasks 3 and 4, done
+
+Done on 2026-12-30 at `4e79b642`. The font files of these tests were Windows'
+own Arial Bold and Verdana, used on the laptop only.
+
+**HD Font and Fonts.**
+
+- One place decides which system draws a letter
+  (`port/fast3d/glyph_source.h`): a letter the player's file has is drawn
+  from it, and any other is drawn as Fonts says.
+- Six scenes were pictured: two pages of the folder, the watch, Dam's HUD
+  twice (once with the infinity sign) and four-player Temple. Without font
+  files each is the picture of before the merge, under Original and under
+  Enhanced. Two are not equal to the pixel: the Video page has its new row,
+  and the watch's opening differs by up to 577 pixels, by at most 9 of 255,
+  which two runs of one build do too.
+- With files, the picture is the same under both Fonts choices. With files
+  and HD Font off it is the picture without files. A font made without a
+  lowercase q draws the q of Fonts, and so does the infinity sign.
+- The outline is upstream's picture, drawn once, and only when the file has
+  all 94 letters; other fonts keep the traced one (decision 10).
+- The row is hidden on Apple TV and in the browser, where the code also
+  opens no file (decision 2). Both help texts name the other setting.
+
+**A damaged font file.** Upstream's font library trusts the file it is
+given, and a damaged one could overrun the stack. A file is now checked when
+it is loaded (`port/src/port_font_check.inl`), and the new
+`test_port_fonts.sh`, in CI, feeds it 2,000 damaged copies of a TrueType and
+an OpenType font at 32 and 64 bits under AddressSanitizer. With the check
+taken out the harness fails. Arial Bold, Verdana and an OpenType font of
+Windows' each survived 600 damaged copies as well. This was one of the
+plan's stops; a check at loading does catch it.
+
+**Fences and glass.** Ten still views are the same before and after to the
+pixel: Dam's tunnel gate from four places, and Archives' panes from six,
+three of them with bullet holes. In 90 frames with the camera moving, one
+pixel differs. There are no black boxes. So upstream's two drawing changes
+do not show in these views, and no gain from them was seen either.
+
+**VSync,** measured on the laptop's 300 Hz screen in hidden, uncapped runs:
+
+| Choice | Frames a second | With HDR Output presenting |
+|---|---:|---:|
+| Off | 375 | 392 |
+| On | 296 | 296 |
+| Adaptive | 294 | 296 |
+| VRR | 297 | not run |
+
+- While HDR Output presents, Adaptive is On; the help text says so.
+- VRR was plain On from the start of the game until a setting was changed,
+  a fault of upstream's, now fixed. With Max FPS at 60 it does not wait.
+- By SDL's source: the Mac has an Adaptive of its own, the browser falls
+  back to On, and X11 needs a driver extension. None of these was timed.
+
+### Tasks 5 to 7, done
+
+Done on 2026-12-30 at `736d3bf7`.
+
+**64 bits (Task 5).** The gate compiles 448, 567 and 520 files over the
+headless, video and Windows x64 trees with none failed; 0 narrowings, 1
+unprototyped call and 56 casts, all allowed as before. The overlay check
+got five reviewed lines and the pointer-type list two types, all in
+`port_fonts.c`. The repeated key of Task 2 came from the merge being
+unfinished: Git lists a file in conflict more than once. Of the 74 shell
+harnesses 73 pass in the container and the browser's own passes in its
+toolchain image.
+
+**Cost (Task 6).** Hidden runs on the laptop, the game from just before the
+merge against `4e79b642`, two presets, three repeats:
+
+| Route | Preset | Average fps | Render ms | Draws |
+|---|---|---:|---:|---:|
+| Dam | default | 708 to 714 | 0.51 to 0.51 | 125 to 125 |
+| Dam | matched | 1199 to 1190 | 0.44 to 0.44 | 125 to 125 |
+| Cradle | default | 602 to 628 | 0.79 to 0.76 | 238 to 238 |
+| Cradle | matched | 801 to 794 | 0.79 to 0.78 | 238 to 238 |
+| Temple, four players | default | 468 to 465 | 0.69 to 0.71 | 155 to 155 |
+| Temple, four players | matched | 1026 to 1035 | 0.59 to 0.58 | 155 to 155 |
+
+All of it is inside the runs' own range. In one profile each of Dam and
+Depot, no function of the game moved by more than 0.03 ms a frame. The
+browser was not timed: no file of its GL backend, no shader and no render
+pass changed.
+
+**Late loads.** The audit toured all 26 stages three times: before, after,
+and after with font files.
+
+- Without files the 20 missions load the same things late, by kind and
+  name. The six arenas log one more small letter, in the build number that
+  the first screen prints: the two builds' numbers differ by one letter.
+- With files a stage sends 16 to 49 more letters to the graphics card when
+  they are first drawn. On Dam, Depot and Stack, timed again with no build
+  running, that is 1 to 2 ms in all over the tour.
+  This is left on first use, as the cartridge's own letters are.
+- One run showed a 105 ms frame on Stack. The three audits had run side by
+  side with a browser build and the laptop had 630 MB of memory free. Twice
+  again with no build running, no frame of Stack, Dam or Depot went over
+  the 4 ms budget with files.
+
+**The other platforms (Task 7).** The Vulkan renderer is off in every tree.
+
+- **Mac:** builds; 72 harnesses pass and 2 are skipped by name; the 20
+  missions run with video.
+- **Apple TV:** the simulator and device trees build, its Python checks
+  pass, and the app holds no ROM, starts in the simulator and reaches the
+  Home screen check. All 20 missions run there with video for
+  10,000 frames; the check passes 19 and fails Frigate, which draws 29
+  pictures where it wants 30, one short as in UPS-004. At 6,000 frames, the
+  first try, Depot and Jungle fell short too.
+- **aarch64 container:** the gate and its two checks pass, both comparison
+  builds build, the boot check runs 600 frames, 15 of 15 demo and menu cases
+  run with video, and the font harness passes.
+- **Browser:** the core and video builds pass their checks, the pause check
+  among them; 320 unit tests pass; the touch audit passes at tablet size in
+  Chrome with `MIDAS_TABLET=1`, dragging the menu cursor included.
+- **Linux:** plain builds at both widths in the branch's images. The
+  64-bit game passes the boot check and 61 of 61 stage, multiplayer and menu
+  cases with video; the 32-bit one passes the same 61. The 32-bit tree needs
+  `-DCMAKE_CXX_FLAGS=-D_scheduler_h_` in that image, as the 64-bit rules
+  say. The release packages were not built again: their tool fetches from
+  GitHub, and their last check is UPS-003's.
+- **CI on the branch,** started by hand at `736d3bf7`: the native workflow's
+  three test jobs and its macOS job pass, and so does the browser workflow.
+  The jobs that package, sign or publish run only on `main` and were
+  skipped, so no release package was built from this commit.
+
+**Not checked:** HD Font on a Mac or a Linux desktop with real font files, a
+VRR display, and HDR Paper White on an HDR display.
 
 ## Verification
 
