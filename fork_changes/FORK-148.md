@@ -651,7 +651,11 @@ the new save file in the browser's storage and the Apple TV store.
   the Command Line Tools' SDK is selected; a multiplayer log line
   prints uninitialised cheat names on the branch.
 - Not verified: anything a person must see or hear on the Mac,
-  anything on the Apple TV itself, and CI's Mac job on the branch.
+  anything on the Apple TV itself. CI's `Native builds and
+  provenance`, started by hand on the branch, passes whole at
+  `8d700a56` after two fixes there: the Mac job built SDL3 after a
+  test that needs it, and the Apple-only `strchr` cast lacked its
+  line in `lp64_overlays_reviewed.txt`.
   Downloads, asked first: the Sentry SDK's pinned commit on the Mac,
   and for the aarch64 image apt's lists (37.6 MB) and four packages
   (368 kB). Nothing is published or installed.
