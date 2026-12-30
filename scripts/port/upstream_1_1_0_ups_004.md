@@ -18,8 +18,9 @@ Task 11's three sittings were held on 2026-12-29: the Mac passed, and
 three faults were found elsewhere and changed on the branch at `17104f84`. A
 second try on 2026-12-30 found the Apple TV's icons still skipped, the
 iPad's menu cursor dead and the iPad still slow; both causes are changed at
-`527cc01a`. The owner's third try of the two is left, and Task 12's closing
-record after it.
+`527cc01a`. At the third try, the same day, the Apple TV passed and the
+iPad's cursor was still dead, from a second cause changed at `19d88bfc`. The
+owner's try of the iPad is left, and Task 12's closing record after it.
 
 **What the measuring found** ([What was measured](#what-was-measured)):
 most of each build already compiles against SDL3's headers. The browser
@@ -863,13 +864,15 @@ HDR Output gives every target a half-float picture, and OpenGL ES refuses
 to read one back as bytes, so each capture was blank. The simulator has no
 HDR Output; with its targets made half-float by a temporary switch it
 failed with the same line and error. HDR Output now waits until the icons
-are made (`gl_hdr_sync`, tvOS only, FORK-019). Not shown on a device yet.
+are made (`gl_hdr_sync`, tvOS only, FORK-019). Confirmed on the owner's
+Apple TV at the third try, below.
 `main` has the same code since TV-006, so a fresh install of its app on a
 television with HDR should fail the same way; that was not tried. The
 stray-pixel rule stays, for the simulator, and does not cure it there:
 later runs were still refused at icon 1.
 
-**2. The iPad's cursor and speed, one cause.** Upstream turns `allow_hidpi`
+**2. The iPad's speed, and part of its cursor's fault** (the rest is under
+the third try). Upstream turns `allow_hidpi`
 on for every platform. The page already sizes the framebuffer in the
 screen's real pixels, and SDL3 multiplied that by the density again: an
 iPad drew 4096x3072 for 2048x1536, with the pointer on another scale. The
@@ -891,5 +894,35 @@ to the one before; the 64-bit gate compiles 447, 566 and 519 files with 0
 failed; the Mac, Apple TV device and simulator trees build. CI passed whole
 at `17104f84`; its run at `527cc01a` was still going when this was written.
 
-**Next:** the owner's third try, of the iPad and the Apple TV; then Task
-12's closing record.
+### Task 11, the third try (2026-12-30)
+
+The owner's words: "I still cannot drag the cursor around on iPad. Icon
+generation on the apple tv is now fixed."
+
+**1. The Apple TV passes.** Its log says "prepared 38/38", ready after 8.7
+seconds, and HDR Output on after the stage.
+
+**2. The iPad's cursor had a second cause.** The page's touch overlay gave
+SDL the finger's place as a `mousemove` event. SDL2 listened to that; SDL3
+listens to the canvas's pointer events alone, so no finger had moved the
+menu cursor since Task 2. The overlay sends a `pointermove` of a mouse now
+(FORK-028). The change is in the page; the game's program is the same file.
+
+*Why the touch audit had passed.* It reached Dam by taps, and a tap also
+presses A, on a row the menus highlight by themselves. That it showed the
+menus "worked by the touch cursor", as the branch's inventory said after the
+second try, was wrong. It now drags a finger and reads the game's own
+cursor: before the change the cursor stayed at (155, 128) through four
+points, after it is within half a unit of each. The page fixture listened to
+`mousemove` as well and now listens as SDL3 does.
+
+**Checks:** `touch-game-audit.mjs` passes whole in Chrome at an iPad's and a
+phone's size and in WebKit on the Mac at an iPad's; `menu-pointer-audit.mjs`,
+`touch-slider-audit.mjs`, 320 unit tests and the page fixture pass. So do the
+007 slider, list, weapon-list and naming steps of `touch-options-audit.mjs`;
+its Player Options step fails on the published game too (its seats no longer
+wait), and its bind and device steps were not run. CI passed whole at
+`527cc01a`.
+
+**Next:** the owner's fourth try, of the iPad alone: the cursor, and the
+speed, of which the third try said nothing; then Task 12's closing record.
