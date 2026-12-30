@@ -70,6 +70,11 @@ class PlacementTest(unittest.TestCase):
         self.assertIn('weapon_hud_icons: upstream setting on an Iron Sights page (src/game/front.c)',
                       errors(upstream=UPSTREAM | {'weapon_hud_icons'}))
 
+    def test_rejects_a_watch_page_without_a_table(self):
+        row = '{ PWROW_SUBSCREEN, NULL, "Fixes\\n", PORTWATCH_FIXES, 0 },\n'
+        self.assertEqual(1, len(placement.page_table_errors(row)))
+        self.assertEqual([], placement.page_table_errors(row + '[PORTWATCH_FIXES] = PWPAGE(sFixes),'))
+
     def test_repository_menus_follow_the_rule(self):
         self.assertEqual(placement.check(), [])
 

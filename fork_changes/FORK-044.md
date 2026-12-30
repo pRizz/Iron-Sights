@@ -129,3 +129,19 @@ it: its folder draws the same list from the same code.
 and of Achievements' move installed as the main game exe, said the new
 Options screen looks good and asked for both to be pushed. Which rows
 the owner pressed, and whether on the watch, was not said.
+
+**On the `upstream-1.1.0` branch (FORK-148, UPS-005 Task 2, 2026-12-30):**
+upstream's Rendering commit brings the option rows of all of 1.1.0. The 125
+keys that adds to the baseline are listed in
+[a second list](../scripts/port/settings_upstream_keys_1_1_0.txt), which
+`settings_placement.py` reads as upstream's, and through it the fair-play and
+pool-stress checks do too. `skip_intro` and `hdr_paper_white` are in 1.1.0's
+table as well and stay the fork's (`FORK_OWNED`). At the landing the baseline
+moves and the two lists become one. `settings_placement.py` also fails when
+a watch page that a row opens has no table: upstream's Tweaks and Fixes had
+none, so both opened empty, until its next commit but one (`01e739bd`); its
+four lines were taken from there early. The checks read the source as a build
+without `GE_GPU` compiles it. `sOptNoCodeYet` in `port/src/port_options.c`
+greys three of upstream's settings, as N/A, whose code comes with later
+commits (`difficulty_presets`, `fix_body_height`, `mp_overhead_names`); the
+seven `mp_*` cheat rows that upstream drops here are kept until UPS-010.

@@ -1277,6 +1277,48 @@ if(GE_VIDEO)
             ${CMAKE_SOURCE_DIR}/port/src/port_simtrace.c)
     endif()
 
+    # GE_GPU: the SDL_GPU renderer beside GL ([display] renderer=gpu,
+    # docs/port/sdl-gpu-renderer.md). Shaders are compiled at runtime with
+    # shaderc (GLSL -> SPIR-V) and converted with spirv-cross (SPIR-V -> MSL),
+    # both linked statically. The libraries: Linux from the distro's packages, MinGW from
+    # scripts/port/build_gpu_mingw.sh (third_party/gpu-mingw/<triple>, or
+    # GE_GPU_MINGW_ROOT). The i386 builds have no such libraries.
+    if(WIN32)
+        if(GE_32BIT)
+            set(GE_GPU_MINGW_TRIPLE i686-w64-mingw32)
+        else()
+            set(GE_GPU_MINGW_TRIPLE x86_64-w64-mingw32)
+        endif()
+        set(GE_GPU_MINGW_ROOT "${CMAKE_SOURCE_DIR}/third_party/gpu-mingw/${GE_GPU_MINGW_TRIPLE}"
+            CACHE PATH "shaderc + spirv-cross built for MinGW (scripts/port/build_gpu_mingw.sh)")
+        # only that folder: the toolchain file confines finds to the MinGW
+        # sysroot, and lifting that alone lets the host's /usr/include win
+        set(GE_GPU_FIND_INC PATHS ${GE_GPU_MINGW_ROOT}/include NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)
+        set(GE_GPU_FIND_LIB PATHS ${GE_GPU_MINGW_ROOT}/lib NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)
+    else()
+        set(GE_GPU_FIND_INC)
+        set(GE_GPU_FIND_LIB)
+    endif()
+    find_path(GE_SHADERC_INCLUDE shaderc/shaderc.h ${GE_GPU_FIND_INC})
+    find_library(GE_SHADERC_LIB NAMES libshaderc_combined.a shaderc_combined ${GE_GPU_FIND_LIB})
+    find_path(GE_SPVC_INCLUDE spirv_cross/spirv_cross_c.h ${GE_GPU_FIND_INC})
+    find_library(GE_SPVC_LIB NAMES libspirv-cross-c.a spirv-cross-c ${GE_GPU_FIND_LIB})
+    # FORK-148, UPS-005: off unless asked for. Upstream turns it on wherever both
+    # libraries are found, so what a machine has installed would change a build.
+    option(GE_GPU "Build the SDL_GPU renderer (needs shaderc and spirv-cross)" OFF)
+    if(GE_GPU)
+        if(NOT (GE_SHADERC_INCLUDE AND GE_SHADERC_LIB AND GE_SPVC_INCLUDE AND GE_SPVC_LIB))
+            message(FATAL_ERROR "GE_GPU=ON needs shaderc (libshaderc-dev) and spirv-cross (libspirv-cross-c-shared-dev; "
+                                "for MinGW, scripts/port/build_gpu_mingw.sh); "
+                                "found shaderc '${GE_SHADERC_LIB}', spirv-cross '${GE_SPVC_LIB}'")
+        endif()
+        list(APPEND FAST3D_SRC port/fast3d/gfx_sdlgpu.cpp port/fast3d/gfx_gpu_shaders.cpp)
+        add_compile_definitions(GE_GPU=1 GE_GPU_MSL=1)
+        message(STATUS "GE_GPU: SDL_GPU renderer on (shaderc ${GE_SHADERC_LIB}, spirv-cross ${GE_SPVC_LIB})")
+    else()
+        message(STATUS "GE_GPU: SDL_GPU renderer off (renderer=gpu falls back to GL); shaderc / spirv-cross "
+                       "are not looked at; -DGE_GPU=ON builds it")
+    endif()
 else()
     set(FAST3D_SRC)
     list(REMOVE_ITEM PORT_SRC ${RA_SRC})   # FORK-136: RetroAchievements needs a video build
@@ -1547,6 +1589,26 @@ if(GE_VIDEO AND NOT EMSCRIPTEN)
         else()
             target_link_libraries(ge SDL3 GL dl pthread)
         endif()
+    endif()
+    if(GE_GPU)
+        # Debian/Ubuntu's libshaderc_combined.a leaves glslang and SPIRV-Tools
+        # out: add their static libraries when they sit beside it
+        get_filename_component(GE_SHADERC_DIR ${GE_SHADERC_LIB} DIRECTORY)
+        get_filename_component(GE_SPVC_DIR ${GE_SPVC_LIB} DIRECTORY)
+        set(GE_GPU_LIBS ${GE_SHADERC_LIB})
+        foreach(l glslang MachineIndependent GenericCodeGen OSDependent SPIRV SPIRV-Tools-opt SPIRV-Tools)
+            if(EXISTS ${GE_SHADERC_DIR}/lib${l}.a)
+                list(APPEND GE_GPU_LIBS ${GE_SHADERC_DIR}/lib${l}.a)
+            endif()
+        endforeach()
+        list(APPEND GE_GPU_LIBS ${GE_SPVC_LIB})
+        foreach(l msl glsl hlsl cpp reflect util core)
+            if(EXISTS ${GE_SPVC_DIR}/libspirv-cross-${l}.a)
+                list(APPEND GE_GPU_LIBS ${GE_SPVC_DIR}/libspirv-cross-${l}.a)
+            endif()
+        endforeach()
+        target_include_directories(ge PRIVATE ${GE_SHADERC_INCLUDE} ${GE_SPVC_INCLUDE})
+        target_link_libraries(ge ${GE_GPU_LIBS})
     endif()
     # the files a release ships beside the game, so a fresh build runs the
     # same: controller mappings and layouts (without them a new install has

@@ -217,7 +217,8 @@ static const struct PortOptHelp sHelp[] = {
     { "fullscreen",         "Windowed, Borderless, or exclusive Fullscreen." },
 #endif
     { "@resolution",        "Window or Fullscreen size." },
-    { "vsync",              "Waits for the screen's refresh." },
+    { "vsync",              "Off, On, Adaptive, or VRR for G-Sync and FreeSync." },
+    { "hd_font",            "Text from your own font files in Data/Textures/Base/Font, over the Fonts setting." },
     { "widescreen",         "Wide widens the view; Stretch stretches; 4:3 adds side bars." },
     { "n64_aa",             "N64 look and pacing." },
     { "hfov_wide",          "Horizontal view angle." },

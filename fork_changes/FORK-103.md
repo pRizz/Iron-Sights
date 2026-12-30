@@ -139,3 +139,7 @@ under `build_win/reset-audit` (removed afterwards), with a 960x540 window:
   Reset All to completion, a Controller page reset with a pad attached.
   No benchmark: the change adds one menu row a page and no render pass,
   shader, texture or per-frame build; no late load: it loads nothing.
+
+**On the `upstream-1.1.0` branch (FORK-148, UPS-005 Task 2, 2026-12-30):**
+Video's reset section has upstream's HD Font (`hd_font`), whose row is on the
+Video page of both menus.

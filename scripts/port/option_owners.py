@@ -16,6 +16,8 @@ import re
 import sys
 from pathlib import Path
 
+from settings_placement import without_gpu
+
 ROOT = Path(__file__).resolve().parents[2]
 COMPARED = re.compile(r'str(?:case)?cmp\(\s*key,\s*"([a-z0-9_]+)"')
 TABLE_KEY = re.compile(r'^    \{ "([a-z0-9_]+)",\s+&s_Cfg', re.M)
@@ -24,27 +26,6 @@ HANDLER = re.compile(r'\b(port\w+Option(?:Set|Get))\(key')
 VIDEO = ('videoSetDisplayOption', 'portVideoOptionGet', 'portVideoOptionSet')
 INPUT = ('portInputSetOption', 'portInputOptionGet', 'portInputOptionSet')
 FORK = ('portJoyPortSetOption', 'portJoyPortOptionGet', 'portJoyPortOptionSet')
-
-
-def without_gpu(source):
-    """The source as a build without GE_GPU compiles it, as far as keys go."""
-    inside = 0
-    kept = []
-    for line in source.splitlines():
-        if inside:
-            if re.match(r'\s*#\s*if', line):
-                inside += 1
-            elif re.match(r'\s*#\s*endif', line):
-                inside -= 1
-            elif inside == 1 and re.match(r'\s*#\s*else', line):
-                inside = 0
-                kept.append('#if 1')
-            continue
-        if re.match(r'\s*#\s*ifdef\s+GE_GPU\b', line):
-            inside = 1
-            continue
-        kept.append(line)
-    return '\n'.join(kept)
 
 
 def body(source, name):

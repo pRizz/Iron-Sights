@@ -102,7 +102,7 @@ static const char *const sResetIsAchievements[] = {
 /* mipmaps is on no page (it is one of Classic Mode's parts), so Video owns it */
 static const char *const sResetVideo[] = {
     "fullscreen", "vsync", "widescreen", "n64_aa", "hfov_wide", "weapon_fov", "low_res", "filtering",
-    "anisotropy", "msaa", "filter_2d", "maxfps", "mipmaps",
+    "anisotropy", "msaa", "filter_2d", "hd_font", "maxfps", "mipmaps",
 };
 static const char *const sResetClassic[] = {
     "classic_res", "classic_filter", "classic_aniso", "classic_pacing", "classic_msaa", "classic_mipmaps",

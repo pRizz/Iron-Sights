@@ -151,7 +151,10 @@ padN_stickmode.
                       |            | the tick rate
   tickhz              | (derived)  | Worked out from maxfps and rewritten by
                       |            | the game. Do not edit; change maxfps
-  vsync               | 1          | 0 = never wait for vblank (tearing)
+  vsync               | 1          | 0 = never wait for vblank (tearing);
+                      |            | 1 = wait; 2 = Adaptive, a late frame
+                      |            | does not wait; 3 = VRR, no wait while
+                      |            | maxfps is under the screen's refresh
   render_thread       | -1         | Draw on its own thread. -1 = auto,
                       |            | 0 = off, 1 = on
   Graphics
@@ -455,6 +458,12 @@ padN_stickmode.
                       |            | pages says what the highlighted
                       |            | setting does. Not on the watch
   Diagnostics (Windows, [diagnostics])
+  hd_font             | 1          | [display] HD Font. 1 = text is drawn from
+                      |            | your own .ttf or .otf files in
+                      |            | Data/Textures/Base/Font, over font_style:
+                      |            | one with "zurich" in its name and one
+                      |            | with "bank". No file, no change. 0 = off.
+                      |            | Only use font files you trust
   font_style          | 0          | [display] Fonts. 0 = Original (the ROM
                       |            | fonts); 1 = Enhanced (Carnivorous's CC0
                       |            | GEPD redraw, installed by the player in

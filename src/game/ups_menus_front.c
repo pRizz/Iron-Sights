@@ -2254,6 +2254,7 @@ static const struct PortSheetRow port_sheet_rows_video[] = {
 #endif
     { SHROW_OPT, "vsync" },
     { SHROW_OPT, "widescreen" },
+    { SHROW_OPT, "hd_font" },   /* upstream 1.1.0: the player's own font files */
     /* CLASSIC MODE SITS OVER WHAT IT FORCES: every row below
      * it is one of port_options.c's classic keys, greyed while it is on
      * (portSheetRowDisabled). A row that classic mode does not own goes ABOVE. */

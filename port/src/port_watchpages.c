@@ -564,6 +564,7 @@ static const struct PortWatchRowDef sVideo[] = {
 #endif
     { PWROW_OPT,        "vsync",      NULL, 0, 0 },
     { PWROW_OPT,        "widescreen", NULL, 0, 0 },
+    { PWROW_OPT,        "hd_font",    NULL, 0, 0 },
     /* CLASSIC MODE SITS OVER WHAT IT FORCES: every row below it is one of
      * port_options.c's classic keys, locked while it is on (rowClassicLocked).
      * A row classic mode does not own goes ABOVE it - same rule as the folder. */
@@ -576,6 +577,11 @@ static const struct PortWatchRowDef sVideo[] = {
     { PWROW_OPT,        "msaa",       NULL, 0, 0 },
     { PWROW_OPT,        "filter_2d",  NULL, 0, 0 },
     { PWROW_OPT,        "maxfps",     NULL, 0, 0 },
+#ifdef GE_GPU
+    { PWROW_OPT,        "renderer",   NULL, 0, 0, 1 },   /* next start; deferred like fullscreen */
+    { PWROW_OPT,        "hdr",        NULL, 0, 0, 1 },
+    { PWROW_OPT,        "hdr_paper_white", NULL, 0, 0 },
+#endif
     PWROW_RESET(PORT_RESET_VIDEO),   /* FORK-103 */
     { PWROW_BACK,       NULL, "Back\n", 0, 0 },
 };
@@ -1169,6 +1175,8 @@ static const struct PortWatchPageDef {
     [PORTWATCH_VIDEO]       = PWPAGE(sVideo),
     [PORTWATCH_AUDIO]       = PWPAGE(sAudio),
     [PORTWATCH_GRAPHICS]    = PWPAGE(sGraphics),
+    [PORTWATCH_TWEAKS]      = PWPAGE(sTweaks),
+    [PORTWATCH_FIXES]       = PWPAGE(sFixes),
     [PORTWATCH_IRONSIGHTS]  = PWPAGE(sIronSights),
     [PORTWATCH_IS_AIM]      = PWPAGE(sIsAim),
     [PORTWATCH_IS_FEEDBACK] = PWPAGE(sIsFeedback),
@@ -1715,6 +1723,9 @@ s32 portWatchParentPage(s32 page)
         case PORTWATCH_IRONSIGHTS:
         case PORTWATCH_IS_ACHIEVEMENTS:   /* FORK-136: Gameplay's last page */
             return PORTWATCH_GAMEPLAY;
+        case PORTWATCH_TWEAKS:
+        case PORTWATCH_FIXES:
+            return PORTWATCH_PORTOPTS;
         case PORTWATCH_IS_AIM:
         case PORTWATCH_IS_FEEDBACK:
         case PORTWATCH_IS_HUD:

@@ -12,6 +12,8 @@ file-lengths	port/fast3d/gfx_sdl3.cpp	Upstream 1.1.0's window layer, which repla
 file-lengths	port/fast3d/glad/	Vendored generated GL loader and declarations; preserve upstream layout.
 file-lengths	port/fast3d/third_party/picojson/	Unmodified pinned picojson header with BSD license; preserve upstream layout and update from its source.
 file-lengths	port/fast3d/third_party/puff/	Unmodified puff 2.3 (zlib license) from zlib v1.3.1, decoding the open font atlas; preserve upstream layout and update from its source.
+file-lengths	port/external/stb/	Unmodified stb_truetype 1.26 (MIT or public domain), taken with upstream 1.1.0 (FORK-148); preserve its layout and update from its source.
+file-lengths	port/fast3d/gfx_sdlgpu.cpp	Upstream 1.1.0's SDL_GPU renderer (FORK-148), which no fork build compiles; kept as upstream has it.
 file-lengths	port/third_party/rcheevos/	Unmodified rcheevos 12.5.0 (MIT), the RetroAchievements client library (FORK-136); preserve upstream layout and update from its source.
 file-lengths	port/generated/	Generated port declarations; maintain generator output rather than manually splitting it.
 file-lengths	port/include/icon_rgba.h	Pre-adoption cdd6b5f baseline: 1035 lines. Existing generated icon data; change through its generator.

@@ -64,7 +64,7 @@ def key_lists(source):
 def page_keys(source, table, key, xhair):
     """{table name: keys the page shows}, a crosshair colour row as its key."""
     pages = {}
-    for name, body in table.findall(source):
+    for name, body in table.findall(placement.without_gpu(source)):
         keys = set(key.findall(body))
         if xhair.search(body):
             keys.add(XHAIR)
@@ -122,15 +122,15 @@ def reset_errors(options, lists, folder, watch, help_source, reset_source):
 MERGE_HELD = {
     'sFixes shows fix_body_height, fix_cradle_trevelyan, fix_shootthrough, fix_xenia_time, true_enemy_rockets '
     'but no reset section covers it':
-        "upstream 1.1.0's new watch page. Its keys have no option rows until upstream's Menus commit (d3a70df8, "
-        "UPS-007), and a reset section cannot name a key that is no option: Task 8 of UPS-002 tried it. The "
-        "section and the Reset This Page row come with that commit",
+        "upstream 1.1.0's new watch page. Its option rows came with the Rendering commit (UPS-005); the folder's "
+        "page of the same name, which its reset section and its Reset This Page row have to cover too, comes "
+        "with upstream's Menus commit (d3a70df8, UPS-007)",
     'sTweaks shows cheat_hints, difficulty_presets, distance_fading, fast_pause, high_lod, more_bullet_holes, '
     'more_guard_heads, mouse_auto_aim, mp_char_hires, outro_hold, pickup_any_pitch, random_blood, skip_intro, '
     'unlimited_explosions, watch_static but no reset section covers it':
-        "upstream 1.1.0's new watch page. Its keys have no option rows until upstream's Menus commit (d3a70df8, "
-        "UPS-007), and a reset section cannot name a key that is no option: Task 8 of UPS-002 tried it. The "
-        "section and the Reset This Page row come with that commit",
+        "upstream 1.1.0's new watch page. Its option rows came with the Rendering commit (UPS-005); the folder's "
+        "page of the same name, which its reset section and its Reset This Page row have to cover too, comes "
+        "with upstream's Menus commit (d3a70df8, UPS-007)",
 }
 
 

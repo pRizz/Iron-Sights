@@ -7,6 +7,10 @@ an Iron Sights setting: it belongs on the folder's Iron Sights subsections
 (front.c port_sheet_rows_ironsights / _is_*) and the watch's (port_watchpages.c
 sIronSights / sIs*), and on no upstream page. Upstream keys stay off those pages.
 
+While upstream 1.1.0 is merged on its branch (FORK-148), the keys its table
+adds are upstream's too: settings_upstream_keys_1_1_0.txt. The two lists become
+one when the merge lands and the baseline moves.
+
     python scripts/port/settings_placement.py            check the tree
     python scripts/port/settings_placement.py --refresh REF
                                                         rewrite the key list
@@ -25,6 +29,10 @@ FOLDER = 'src/game/front.c'
 FOLDER_CARRIED = 'src/game/ups_menus_front.c'
 WATCH = 'port/src/port_watchpages.c'
 UPSTREAM_KEYS = Path(__file__).with_name('settings_upstream_keys.txt')
+UPSTREAM_KEYS_NEXT = Path(__file__).with_name('settings_upstream_keys_1_1_0.txt')
+# Keys 1.1.0 adds that the fork had first and owns (UPS-005 decision 6): Skip Intro (FORK-121) and
+# HDR Paper White (FORK-082). option_owners.py checks that the fork's code is the one that answers.
+FORK_OWNED = {'skip_intro', 'hdr_paper_white'}
 
 # Iron Sights keys deliberately absent from a menu, each with its reason.
 INI_ONLY = {}
@@ -49,12 +57,33 @@ FOLDER_KEY = re.compile(r'\{\s*SHROW_OPT,\s*"([a-z0-9_]+)"')
 WATCH_KEY = re.compile(r'\{\s*PWROW_OPT,\s*"([a-z0-9_]+)"')
 
 
+def without_gpu(source):
+    """The source without what only a GE_GPU build compiles: the fork builds without that renderer."""
+    depth = 0
+    kept = []
+    for line in source.splitlines():
+        if depth:
+            if re.match(r'\s*#\s*if', line):
+                depth += 1
+            elif re.match(r'\s*#\s*endif', line):
+                depth -= 1
+            elif depth == 1 and re.match(r'\s*#\s*else', line):
+                depth = 0
+                kept.append('#if 1')
+            continue
+        if re.match(r'\s*#\s*ifdef\s+GE_GPU\b', line):
+            depth = 1
+            continue
+        kept.append(line)
+    return '\n'.join(kept)
+
+
 def option_keys(source):
-    return set(OPTION_ROW.findall(source))
+    return set(OPTION_ROW.findall(without_gpu(source)))
 
 
 def menu_tables(source, table, key):
-    return {name: set(key.findall(body)) for name, body in table.findall(source)}
+    return {name: set(key.findall(body)) for name, body in table.findall(without_gpu(source))}
 
 
 def is_folder_page(name):
@@ -99,9 +128,15 @@ def placement_errors(options, upstream, folder, watch):
     return errors
 
 
-def read_upstream(path=UPSTREAM_KEYS):
+def read_keys(path):
     lines = path.read_text(encoding='utf-8').splitlines()
     return {line.strip() for line in lines if line.strip() and not line.startswith('#')}
+
+
+def read_upstream():
+    """Upstream's keys: the baseline's, and 1.1.0's while its list exists."""
+    later = read_keys(UPSTREAM_KEYS_NEXT) if UPSTREAM_KEYS_NEXT.is_file() else set()
+    return read_keys(UPSTREAM_KEYS) | (later - FORK_OWNED)
 
 
 def refresh(ref):
@@ -119,6 +154,18 @@ def folder_source(root=ROOT):
     return (root/FOLDER).read_text(encoding='utf-8') + (carried.read_text(encoding='utf-8') if carried.is_file() else '')
 
 
+# The Control tab's pages, whose rows dynBuild lists as they are opened.
+DYNAMIC_PAGES = {'PORTWATCH_CONTROLLER', 'PORTWATCH_CONTROLLER_MORE', 'PORTWATCH_CTLGENERAL', 'PORTWATCH_BINDS'}
+
+
+def page_table_errors(watch):
+    """Watch pages a row opens that have no table, and so open empty with no way back but the button."""
+    opened = set(re.findall(r'PWROW_SUBSCREEN,[^}]*?(PORTWATCH_\w+)', watch))
+    tabled = set(re.findall(r'\[(PORTWATCH_\w+)\]\s*=\s*PWPAGE\(', watch))
+    return [f'{page}: a watch row opens this page, but sPages has no table for it ({WATCH})'
+            for page in sorted(opened - tabled - DYNAMIC_PAGES)]
+
+
 def without_held(errors, held):
     """ERRORS less the findings HELD names, plus one error for each held finding that no longer occurs."""
     stale = [f'{finding}: no longer found; take it out of MERGE_HELD' for finding in held if finding not in errors]
@@ -133,7 +180,7 @@ def found(root=ROOT):
     read = lambda name: (root/name).read_text(encoding='utf-8')
     return placement_errors(option_keys(read(OPTIONS)), read_upstream(),
                             menu_tables(folder_source(root), FOLDER_TABLE, FOLDER_KEY),
-                            menu_tables(read(WATCH), WATCH_TABLE, WATCH_KEY))
+                            menu_tables(read(WATCH), WATCH_TABLE, WATCH_KEY)) + page_table_errors(read(WATCH))
 
 
 def main(argv):

@@ -8359,6 +8359,7 @@ void sub_GAME_7F04AC20(PropRecord *prop, ModelRenderData *mrData, s32 arg2)
         Gfx *g2;
         bool destroyed;
         union ModelRwData **rwdataSlot;
+        s32 glued; /* PORT: see the no-split bracket below */
 
         obj = prop->obj;
         model = obj->model;
@@ -8517,6 +8518,22 @@ void sub_GAME_7F04AC20(PropRecord *prop, ModelRenderData *mrData, s32 arg2)
             g3 = gdl++; gSPMatrix(g3, get_BONDdata_field_10E0(), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_PROJECTION);
         }
 
+        /* PORT: bullet holes drawn in the alpha pass (glass) are plain XLU
+         * quads lying ON the pane - the console needs no decal mode there,
+         * nothing of the pair writes depth, so their layering is this
+         * submission order alone. The renderer's solid-core XLU would hand the
+         * cracks' and the pane's opaque texels to the depth buffer on one
+         * plane, and the pair then ties per pixel (holes flickering with the
+         * camera). Modes 8 / 9 bracket the model and its holes: drawn unsplit,
+         * as authored (gfx_dxlu.inl, dxlu_nosplit). Read before the draw - the
+         * impact render clears the state bit once no hole is left. */
+        glued = arg2 && (obj->state & (1 << arg2));
+
+        if (glued)
+        {
+            PORT_DXLU_GROUP(gdl, 8);
+        }
+
         mrData->gdl = gdl;
         subdraw(mrData, model);
         gdl = mrData->gdl;
@@ -8529,6 +8546,11 @@ void sub_GAME_7F04AC20(PropRecord *prop, ModelRenderData *mrData, s32 arg2)
         if (obj->state & (1 << arg2))
         {
             gdl = explosionRenderBulletImpactOnProp(gdl, prop, arg2);
+        }
+
+        if (glued)
+        {
+            PORT_DXLU_GROUP(gdl, 9);
         }
 
         if (destroyed)
