@@ -10,7 +10,7 @@ the browser do not build on the branch.
 
 **Status:** accepted on 2026-12-29 with its recommendations: the owner
 asked for Tasks 1 to 5 "once its plan is accepted", which was taken as
-the acceptance. Tasks 1 to 10 are done on the branch at `c9e597c2`
+the acceptance. Tasks 1 to 10 are done on the branch at `8d700a56`
 ([What was done](#what-was-done)): the browser build, the Mac game and
 the Apple TV app in the simulator link SDL 3.4.18 and play, the Mac
 package is built and checked, and the aarch64 container has SDL3.
@@ -771,7 +771,7 @@ effect, sound, the watch-raise speed after a fullscreen switch);
 anything on the Apple TV itself (the remote, HDR Output, sound, the
 store, the weapon icons, the frame cost); the simulator's video play
 sets and an `a64:tvos` comparison; `test_sentry_macos.py`, which
-downloads `sentry-cli`; CI's Mac and tvOS steps on the branch.
+downloads `sentry-cli`.
 
 **Found and left for a later stage:** a multiplayer stage's log line
 "cheats from the Cheats page:" prints uninitialised bytes, since the
@@ -782,5 +782,20 @@ function that fills the names is an empty stand-in on the branch
 about 50. A pass of the Mac's measurements was guessed at 45 and then 25
 minutes and takes about 9. The simulator's video smoke takes about 14
 minutes, as `main`'s record says, once it runs at all.
+
+**CI on the branch.** `Native builds and provenance` was started by
+hand on the branch (it publishes nothing off `main`) and passes whole
+at `8d700a56`: the Mac job, with its release tree, package, crash
+cases and the tvOS simulator app, and the three Linux test legs. It
+took three runs and two fixes, both on the branch. At `a88a2ad7` the
+Mac job failed in two cases of `test_tvos_cmake.py` that configure a
+macOS video tree: the workflow built the pinned SDL3 after that step,
+so the step was moved ahead of it (`dacc7c74`). At `dacc7c74` the Mac
+job passed and the Linux harness leg failed in
+`test_lp64_overlays.py`: the cast Task 6 put around
+`harness_level.c`'s `strchr` for Apple is a new stored site, which
+now has its reviewed line and the test's pinned count of 348
+(`8d700a56`). The step's own run of `lp64_overlays.py check` had
+printed that site as unreviewed and it was missed.
 
 **Next:** Tasks 11 and 12, the owner's three sittings and the record.
