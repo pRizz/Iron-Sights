@@ -532,7 +532,7 @@ step or two of 255 and once by 36, which is Apple's OpenGL ES drawing a
 pixel or two differently from one frame to the next. `portIconSamePicture`
 (`port/include/port_icon_compare.h`) adds the differences up and takes a
 total of up to 1,024 steps, about one pixel turned from black to white, as
-the same picture; the log line of a refusal gives the values and the total.
+the same picture; the log line of a refusal gives how many values and by how much.
 The rule holds on every platform, for the in-process stage and the worker.
 `test_icon_progress.sh` covers it at both widths.
 With it, and with the stage's 60-second limit raised for the check alone,
