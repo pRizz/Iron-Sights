@@ -11,8 +11,9 @@ done (2026-12-27), UPS-001, upstream's Cleanup commit, done on the
 done on the 32-bit Windows build there (2026-12-28) with one fault from
 the owner's play open, UPS-003 done there on Windows x64 and Linux
 with the owner's play of the x64 game and the Linux packages built and
-checked (2026-12-29), UPS-004's plan accepted and its Tasks 1 to 5, the
-browser build on SDL3, done there (2026-12-29),
+checked (2026-12-29), UPS-004's plan accepted and its Tasks 1 to 10, the
+browser, the Mac, the Apple TV simulator and the aarch64 container on
+SDL3, done there (2026-12-29) with the owner's sittings left,
 and every other milestone at
 "Not started". `main` holds
 none of upstream's 1.1.0 code. One of the plan's first nine questions had
@@ -560,7 +561,7 @@ with those builds moved to SDL3. For it two 64-bit trees of the branch
   Linux desktop or a Steam Deck.
 
 **UPS-004 (SDL3 on the Mac, Apple TV and the browser), plan accepted on
-2026-12-29 with its recommendations; Tasks 1 to 5 done:**
+2026-12-29 with its recommendations; Tasks 1 to 10 done:**
 [its plan](../scripts/port/upstream_1_1_0_ups_004.md) covers the three
 builds upstream does not have, the aarch64 development container, and
 the new save file in the browser's storage and the Apple TV store.
@@ -605,8 +606,55 @@ the new save file in the browser's storage and the Apple TV store.
   identical in loaded code and data and the 64-bit gate passes.
 - Not verified: a tablet, a phone, a real touch screen or a
   controller, and the sound by ear. Nothing was downloaded and
-  nothing is deployed. The Mac, Apple TV and the aarch64 container
-  (Tasks 6 to 10) are not started.
+  nothing is deployed.
+- **Tasks 6 to 8, the Mac on SDL3 (2026-12-29),** on the branch at
+  `c9e597c2`, made from the laptop over SSH with every run hidden. Every
+  Mac tree links the SDL 3.4.18 that `macos_build.py` builds from the
+  pinned archive; nothing comes from Homebrew. Upstream's lines that
+  Apple clang refuses are guarded for Apple (FORK-093, FORK-027).
+  Three faults were found and fixed under `__APPLE__`: upstream's
+  HiDPI line overrode the fork's one pixel a point in a tool's run;
+  upstream's vertex ring made the draw seven times slower on Apple's
+  OpenGL (Cradle 10.3 ms against 1.4), so Apple keeps the per-draw
+  upload; and upstream's solid-core pass asked for a Metal pipeline
+  in play (52.6 ms on Bunker 1), which the warm-up now makes
+  (FORK-134). The hand gallery's frame cap was raised (FORK-022).
+- Checked on the Mac, hidden: the gate (450 and 503 files), the
+  narrowing list, 71 harnesses, the platform cases, the mission
+  smoke 20 of 20 headless and with video, the play sets 117 and 119.
+  The hand gallery beside `main`'s Mac game: 0 of 146 cells changed.
+  Render ms is level with `main`'s game (Cradle 1.33 to 1.38 against
+  1.40 to 1.46 ms); Dam loads about 21 ms longer (69 against 48 ms),
+  as the other builds do since the merge, not traced. The late-load
+  audit logs fewer late events than `main`'s in 10 of 26 stages and
+  more in none. The release package was built and checked (`OK (6
+  checks)`, no ROM in its 67 files) and is not published.
+- **Tasks 9 and 10, Apple TV and the aarch64 container
+  (2026-12-29).** The Apple TV app links a static SDL 3.4.18 with
+  OpenGL ES put back and the Menu patch written again for SDL3
+  (`scripts/port/tvos/sdl3-menu.patch`), under SDL3's own scene
+  delegate, with a life-cycle handler that takes SDL3's repeated
+  events once (FORK-123). The tools' bare runs in the simulator
+  never started, SDL3 waiting for a scene; a category in the fork's
+  `port_tvos.m` gives such a run SDL's delegate without scenes. In
+  the simulator the app starts, keeps the store and returns from
+  the Home screen. Its video mission smoke passes 19 of 20:
+  Frigate draws 29 of the 30 pictures asked in Apple's software
+  renderer, about one picture behind `main`'s build run beside it.
+  The aarch64 image has SDL3 (`midas-lp64-arm64-ups`); its gate
+  passes and `x64:a64` is identical in every stream under both
+  profiles. `lp64_equiv_expected.txt`'s `i686:a64` and libm lines
+  follow the branch's streams (FORK-089).
+- Found and left: `main`'s Mac comparison build differs from Linux's
+  under `--profile all` in the colour grade's peak, on `main` as on
+  the branch; `macos_build.py`'s SDK query fails on this Mac while
+  the Command Line Tools' SDK is selected; a multiplayer log line
+  prints uninitialised cheat names on the branch.
+- Not verified: anything a person must see or hear on the Mac,
+  anything on the Apple TV itself, and CI's Mac job on the branch.
+  Downloads, asked first: the Sentry SDK's pinned commit on the Mac,
+  and for the aarch64 image apt's lists (37.6 MB) and four packages
+  (368 kB). Nothing is published or installed.
 
 **Sources:** `scripts/port/upstream_1_1_0_ups_004.md`,
 `scripts/port/upstream_1_1_0_ups_003.md`,
