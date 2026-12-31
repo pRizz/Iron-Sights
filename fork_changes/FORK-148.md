@@ -14,8 +14,9 @@ checked (2026-12-29), UPS-004, the browser, the Mac, Apple TV and the
 aarch64 container on SDL3, done there with the owner's sittings
 (2026-12-30), UPS-005, upstream's Rendering commit, done there with the
 owner's play on Windows x64 (2026-12-30), UPS-006, upstream's
-Input and sound commit, merged and checked there but for the owner's play
-(2026-12-30), and every other milestone at "Not started". `main` holds
+Input and sound commit, done there with the owner's play (2026-12-30),
+UPS-007's plan drafted (2026-12-31), and every other milestone at "Not
+started". `main` holds
 none of upstream's 1.1.0 code. One of the plan's first nine questions had
 no recommendation and is still open (below); the owner's tenth decision
 came out of the probes.
@@ -729,12 +730,13 @@ does not keep its value over a restart. Tasks 1 to 7 are done on the branch:
 
 **UPS-006 (upstream's Input and sound commit), accepted on 2026-12-30** with
 its recommendations
-([its plan](../scripts/port/upstream_1_1_0_ups_006.md)). Tasks 1 to 6 are
-done on the branch at `ced19cc0` and the owner's play is left. Both trigger
+([its plan](../scripts/port/upstream_1_1_0_ups_006.md)). Done on the
+branch at `ced19cc0`, with the owner's play on Windows x64 with a DualSense
+the same night, which found no fault. Both trigger
 systems are kept, one at a time, and the fork's row is shown as Trigger
 Break (FORK-127). Reload Feel follows the new Rumble Strength (FORK-128).
 The gyro's While Aiming counts Aim Down Sights (FORK-003). All of it was
-tried with a made-up controller (FORK-149), not a real one. The 64-bit
+tried with a made-up controller (FORK-149) before the owner's play. The 64-bit
 checks, the harnesses and the branch's CI pass, and every platform builds
 and passes its checks.
 
@@ -751,7 +753,25 @@ branch's, byte for byte. Found on the way:
   rates, and `main` has the same line. Upstream's repair is taken with the
   stage.
 
-**Sources:** `scripts/port/upstream_1_1_0_ups_006.md`,
+**UPS-007 (upstream's Menus and options commit), drafted on 2026-12-31**
+([its plan](../scripts/port/upstream_1_1_0_ups_007.md)) and waiting for the
+owner. A trial merge of `d3a70df8`, made in a throwaway worktree and removed,
+has four conflicted files, and its 24 changed files compile for 32-bit
+Windows; it was not linked or run. Found on the way:
+
+- The branch's carried menu code can go but for the multiplayer set-up, 66
+  functions that wait for UPS-010. 40 names of menu state are defined on
+  both sides, which compiles and would silently disagree, so the set-up has
+  to use upstream's.
+- Upstream's License to Kill and Dark LTK rows and the fork's times, badge
+  and foot line (FORK-081, FORK-083, FORK-098) meet on a mission's
+  difficulty page. The plan recommends keeping the fork's and making room.
+- The plan recommends Skip Intro (FORK-121) on upstream's Tweaks page, and
+  that License to Kill, Dark LTK, Cheat Hints and Skip Intro do not pause
+  achievements.
+
+**Sources:** `scripts/port/upstream_1_1_0_ups_007.md`,
+`scripts/port/upstream_1_1_0_ups_006.md`,
 `scripts/port/upstream_1_1_0_ups_005.md`,
 `scripts/port/upstream_1_1_0_ups_004.md`,
 `scripts/port/upstream_1_1_0_ups_003.md`,
