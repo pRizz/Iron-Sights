@@ -6,8 +6,8 @@ upstream's commit `d3a70df8`, "Menus and options: new option and watch
 pages", on the `upstream-1.1.0` branch. It follows
 [UPS-006](upstream_1_1_0_ups_006.md).
 
-**Status:** accepted on 2026-12-31 with its recommendations. Tasks 1 to 7 are
-done on the branch and the play folder is ready; the owner's play is next
+**Status:** accepted on 2026-12-31 with its recommendations, and done on the
+branch the same day, with the owner's play
 ([What was done](#what-was-done)). The plan was measured with a trial merge
 in a throwaway worktree, since removed.
 
@@ -284,7 +284,15 @@ checkout has build 1463 of `bf307e85`. Only the program's files were
 replaced; the owner's saves, settings and controller records there are
 untouched. A copy of the folder starts and runs Dam hidden.
 
-**Not checked:** how any of it feels in the hand; paste into the running
+**The owner's play (2026-12-31).** The owner played build 1463 on Windows x64
+and tried most of a list of six: both menus by pad and by mouse, the
+difficulty page with LTK Difficulties on, a rebind, a typed and a pasted
+name, Reset This Page, and a multiplayer set-up. All of what was tried
+worked; which items were left out was not said. The play's log shows no
+crash, failure or refusal. It covers the menus only: no mission was loaded in
+the last run.
+
+**Not checked:** how any of it feels on another platform; paste into the running
 game; the menus on a real Mac, Apple TV or iPad. The Linux packages were not
 rebuilt.
 
