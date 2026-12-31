@@ -101,7 +101,7 @@ static const char *const sResetIsAchievements[] = {
 };
 /* mipmaps is on no page (it is one of Classic Mode's parts), so Video owns it */
 static const char *const sResetVideo[] = {
-    "fullscreen", "vsync", "widescreen", "n64_aa", "hfov_wide", "weapon_fov", "low_res", "filtering",
+    "fullscreen", "vsync", "gpu_sync", "widescreen", "n64_aa", "hfov_wide", "weapon_fov", "low_res", "filtering",
     "anisotropy", "msaa", "filter_2d", "hd_font", "maxfps", "mipmaps",
 };
 static const char *const sResetClassic[] = {
@@ -109,18 +109,22 @@ static const char *const sResetClassic[] = {
     "classic_filter2d", "classic_pillars", "classic_hitches", "classic_n64aa", "classic_composite",
 };
 static const char *const sResetAudio[] = {
-    "music_volume", "sfx_volume", "stereo_pan", "mute_unfocused",
+    "music_volume", "sfx_volume", "stereo_pan", "mute_unfocused", "mp_death_music",
 };
 static const char *const sResetMouseKb[] = {
-    "mouse", "smart_mouse_lock", "mouse_sens_x", "mouse_sens_y", "mouse_sens_aim", "p1_hybrid", "look_updown",
+    "mouse", "smart_mouse_lock", "mouse_sens_x", "mouse_sens_y", "mouse_sens_aim", "mouse_accel", "p1_hybrid",
+    "look_updown",
 };
 /* pad1_ keys stand for the device's own padN_ key */
 static const char *const sResetPad[] = {
-    "deadzone", "deadzone_look", "trigger_threshold", "stick_scale", "rumble", "pad1_gadget_switch",
+    "deadzone", "deadzone_look", "deadzone_outer", "trigger_threshold", "stick_scale", "rumble", "pad1_gadget_switch",
     "pad1_lr_classic", "smart_mouse_lock",
+    "pad1_rumble_strength", "pad1_led", "pad1_led_color", "pad1_trigger_rumble", "pad1_adaptive_triggers",
+    "pad1_adaptive_strength", "pad1_touchpad", "pad1_touch_sens", "pad1_gyro", "pad1_gyro_sens_x",
+    "pad1_gyro_sens_y", "pad1_gyro_invert_y", "pad1_gyro_space", "pad1_gyro_deadzone",
 };
 static const char *const sResetCtlGeneral[] = {
-    "detonate_use_reload", "shoot_next_prev", "no_aim_crouch", "background_input",
+    "detonate_use_reload", "shoot_next_prev", "no_aim_crouch", "cutscene_actions", "background_input", "hidapi_steam",
 };
 
 struct PortResetDef {

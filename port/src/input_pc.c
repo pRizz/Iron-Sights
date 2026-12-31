@@ -177,7 +177,6 @@ const char *const sPadRawFallback[PM_UNBOUND_FIRST] =
  * those entries. */
 static u16 inputPortModeN64Drop(int idx)
 {
-    extern s32 portInputPadIsN64(s32 slot);     /* below */
 
     if (idx < 0 || idx >= INPUT_MAX_PADS || portInputPadIsN64(idx))
     {
@@ -246,14 +245,14 @@ static s32 inputAxisRest(int idx, int axis, s32 now)
         {
             now = 0;
         }
-        else if (trig == 1 && now > -24000 && now < 24000 && !inputAxisTriggerHalf(idx, axis))
+        else if (trig == 1 && now > -INPUT_TRIGGER_REST && now < INPUT_TRIGGER_REST && !inputAxisTriggerHalf(idx, axis))
         {   /* a half-axis or shared trigger ("+a2" / "-a2") rests at the
              * centre: forcing -32768 read it as half pulled at rest */
             now = -32768;
         }
         s_PadAxisRest[idx][axis] = (s16) now;
         s_PadAxisRestSeen[idx] |= 1u << axis;
-        if (now <= -24000 || now >= 24000)
+        if (now <= -INPUT_TRIGGER_REST || now >= INPUT_TRIGGER_REST)
         {
             /* say so in the run log: which axes the trigger point governs
                is the one thing that cannot be read off the config */
@@ -922,6 +921,7 @@ static void inputPadBlankNeutral(s32 idx)
 {
     s_PadRightX[idx] = 0;
     s_PadRightY[idx] = 0;
+    s_GyroHoldDown[idx] = 0;   /* a blanked pad holds no gyro button either */
 }
 int s_MouseLocked = 0;
 int s_MouseFreed = 0;  /* smart lock: Escape handed the pointer back - hold off until a click */
@@ -1175,6 +1175,11 @@ void inputCloseController(int cidx)
         SDL_CloseJoystick(s_Joys[cidx]);
         s_Joys[cidx] = NULL;
         s_PadHasRumble[cidx] = 0;
+        /* as inputPadFxClose: the battery line and low warning are per connection */
+        s_PadBattState[cidx] = -2;
+        s_PadBattPct[cidx] = 0;
+        s_PadBattWarned[cidx] = 0;
+        SDL_SetAtomicInt(&s_PadBattDirty[cidx], 0);
     }
     s_PadRaphnet[cidx] = 0;
     s_PadStickMode[cidx] = STICKMODE_SCALED; /* the next occupant derives its own */
@@ -1426,6 +1431,7 @@ void portInputInit(void)
             SDL_SetAtomicInt(&s_WindowFocused, (SDL_GetWindowFlags(w) & SDL_WINDOW_INPUT_FOCUS) != 0);
         }
     }
+    inputKbmInit();   /* the keyboard and mouse lists, slots 2-4's saved devices */
     SDL_AddEventWatch(inputEventWatch, NULL);
     atexit(inputPadFxAtExit);   /* DualSense triggers go back to free on the way out */
 }
@@ -1468,21 +1474,22 @@ static void inputCircleToOctagon(s32 *x, s32 *y)
     {
         return;
     }
-    edge = 130.0 * r / (ax + ay);                            /* the octagon's diagonal faces */
-    f = 85.0 * r / ((ax > ay) ? ax : ay);                    /* ...and its cardinal faces */
+    edge = (double) N64_STICK_DIAG_SUM * r / (ax + ay);          /* the octagon's diagonal faces */
+    f = (double) N64_STICK_REACH * r / ((ax > ay) ? ax : ay);    /* ...and its cardinal faces */
     if (f < edge)
     {
         edge = f;
     }
-    f = edge / 85.0;                                         /* 1.0 on a cardinal, ~1.08 at 45 deg */
+    f = edge / (double) N64_STICK_REACH;                         /* 1.0 on a cardinal, ~1.08 at 45 deg */
     *x = (s32) ((double) *x * f + ((*x < 0) ? -0.5 : 0.5));
     *y = (s32) ((double) *y * f + ((*y < 0) ? -0.5 : 0.5));
 }
 
-/** PD inputAxisScale: deadzone-rescale one raw axis, keep sign, scale, clamp. */
-static s32 inputAxisScaleDz(s32 x, s32 dz, float scale)
+/** PD inputAxisScale: deadzone-rescale one raw axis, keep sign, scale, clamp.
+ *  `outer`: the last stretch of travel that already counts as full. */
+static s32 inputAxisScaleDz(s32 x, s32 dz, s32 outer, float scale)
 {
-    if (abs(x) < dz || dz >= 32768)   /* never divide by zero */
+    if (abs(x) < dz || dz + outer >= 32768)   /* never divide by zero */
     {
         return 0;
     }
@@ -1494,7 +1501,7 @@ static s32 inputAxisScaleDz(s32 x, s32 dz, float scale)
     {
         x -= dz;
     }
-    x = x * 32768 / (32768 - dz);
+    x = x * 32768 / (32768 - dz - outer);
     x = (s32)(x * scale);
     return (x > 32767) ? 32767 : ((x < -32768) ? -32768 : x);
 }
@@ -1502,7 +1509,7 @@ static s32 inputAxisScaleDz(s32 x, s32 dz, float scale)
 /* the Move stick's deadzone ([input] deadzone), and the Look stick's (deadzone_look) */
 static s32 inputAxisScale(s32 x)
 {
-    return inputAxisScaleDz(x, s_OptDeadzone,
+    return inputAxisScaleDz(x, s_OptDeadzone, s_OptDeadzoneOuter,
                             portStickScaleFor(s_OptStickScale, s_OptStickScaleLook, s_OptStickScaleAds, 0, 0));
 }
 
@@ -1510,7 +1517,7 @@ static s32 inputAxisScale(s32 x)
  * that slot's player aims (FORK-126) */
 static s32 inputAxisScaleLook(s32 idx, s32 x)
 {
-    return inputAxisScaleDz(x, s_OptDeadzoneLook,
+    return inputAxisScaleDz(x, s_OptDeadzoneLook, 0,
                             portStickScaleFor(s_OptStickScale, s_OptStickScaleLook, s_OptStickScaleAds, 1,
                                               inputLatchArmed(s_PadAiming[idx])));
 }
@@ -1547,7 +1554,7 @@ static f32 inputEntryLevel(SDL_Joystick *joy, int idx, const PadMapEntry *e)
         rest = inputAxisRest(idx, ax, v);
         /* a trigger: the fraction of the pull PAST trigger_threshold, from 0,
          * not jumping straight to the Trigger Point's own fraction */
-        if (rest <= -24000 && e->dir > 0)
+        if (inputTriggerPull(v, rest, e->dir, &s))
         {
             if (s <= s_OptTrigThreshold)
             {
@@ -1634,6 +1641,16 @@ s32 portInputDigitalMove(s32 slot, s32 *dx, s32 *dy)
             portInputRecDigMove(&x, &y);
         }
     }
+    else if (portInputSlotHasKeyboard(slot))
+    {   /* MULTIPLE KEYBOARDS: the slot's own Move keys (video.c) */
+        extern void portVideoKbdDigitalMoveFor(s32 slot, s32 *dx, s32 *dy);
+        s32 kx = 0;
+        s32 ky = 0;
+
+        portVideoKbdDigitalMoveFor(slot, &kx, &ky);
+        x = (x != 0) ? x : kx;
+        y = (y != 0) ? y : ky;
+    }
     *dx = x;
     *dy = y;
     return x != 0 || y != 0;
@@ -1685,7 +1702,13 @@ static void inputRaphnetRecheck(void)
     }
     ev = held;
     {
-        ev = inputDeviceIsRaphnetClass(c);
+        SDL_JoystickID ids[INPUT_MAX_DEVICES];
+        const int njoys = inputJoyList(ids, INPUT_MAX_DEVICES);
+
+        for (c = 0; c < njoys && !ev; c++)
+        {
+            ev = inputDeviceIsRaphnetClass(ids[c]);
+        }
     }
     if (!ev || !open || (!held && s_RaphnetOpenTries <= 0))
     {
@@ -1723,13 +1746,29 @@ static void inputRaphnetRecheck(void)
  * run inside portInputPadMerge (see WHO IS PLAYER 1). Runs even with the
  * console open or GE_NOINPUT.
  */
+
 void portInputPollTick(void)
 {
 #ifdef GE_TVOS
     portTvosRemoteTick();           /* TV-003: before the pads are read */
 #endif
+    inputRumbleHushTick();   /* before anything that may start a motor */
+    if (SDL_GetAtomicInt(&s_FocusLostPending))
+    {   /* every SDL window is ours: focused unless none of them has it */
+        SDL_SetAtomicInt(&s_FocusLostPending, 0);
+        SDL_SetAtomicInt(&s_WindowFocused, SDL_GetKeyboardFocus() != NULL);
+    }
     inputRaphnetRecheck();          /* a raphnet pad with no player gets one */
     inputP1DeviceSettingsCheck();   /* a different device is player 1: its own settings */
+    inputGyroPollTick();            /* a finished gyro calibration, a recenter press */
+    inputScreenshotPollTick();      /* the screenshot bind */
+    inputPadFxPollTick();           /* PAD EXTRAS: lights, trigger effects, shot rumble, battery */
+    inputKbmRawKeyboardApply();     /* MULTIPLE KEYBOARDS: the Windows raw keyboard hint, never from the watch */
+    inputDeferDrain();              /* key events SDL's raw-input thread pushed */
+    {
+        extern void inputDevKindPollTick(void);   /* input_names.c: the icon beside player 1's name */
+        inputDevKindPollTick();
+    }
 }
 
 /* FORK-127: the fixed map's trigger test, at the break for a DualSense's
@@ -2641,22 +2680,22 @@ void portInputStickGate(OSContPad *pad, s32 slot)
     s32 ay = (y < 0) ? -y : y;
     s32 sum;
 
-    if (ax > 85)
+    if (ax > N64_STICK_REACH)
     {
-        x = (x < 0) ? -85 : 85;
-        ax = 85;
+        x = (x < 0) ? -N64_STICK_REACH : N64_STICK_REACH;
+        ax = N64_STICK_REACH;
     }
-    if (ay > 85)
+    if (ay > N64_STICK_REACH)
     {
-        y = (y < 0) ? -85 : 85;
-        ay = 85;
+        y = (y < 0) ? -N64_STICK_REACH : N64_STICK_REACH;
+        ay = N64_STICK_REACH;
     }
 
     sum = ax + ay;
-    if (sum > 130)
+    if (sum > N64_STICK_DIAG_SUM)
     {
-        x = x * 130 / sum;
-        y = y * 130 / sum;
+        x = x * N64_STICK_DIAG_SUM / sum;
+        y = y * N64_STICK_DIAG_SUM / sum;
     }
 
     pad->stick_x = (s8) x;
@@ -2759,6 +2798,10 @@ static void inputRumbleHushTick(void)
 
 void portInputRumble(s32 channel, s32 on)
 {
+    if (inputRumbleLog())
+    {
+        portConLogf("ge: rumble: player %d %s\n", channel + 1, on ? "start" : "stop");
+    }
     if (channel < 0 || channel >= INPUT_MAX_PADS || !s_OptRumble
         || !s_PadRumbleOn[channel])
     {
@@ -2768,6 +2811,18 @@ void portInputRumble(s32 channel, s32 on)
     {   /* player 1 picked mouse and keyboard: the pad left in slot 1 for
          * p1_hybrid is not what they hold, so it stays still */
         return;
+    }
+    {
+        extern int inputP1OnKbm(void);   /* input_names.c */
+
+        if (on && channel == 0 && inputP1OnKbm())
+        {   /* the shot (or the hit) came while player 1 was on the mouse and keyboard */
+            if (inputRumbleLog())
+            {
+                portConLogf("ge: rumble: player 1's last press was the mouse or a key - pad kept still\n");
+            }
+            return;
+        }
     }
     if (s_PadRaphnet[channel] != 0)
     {

@@ -41,7 +41,7 @@ SECTION_PAGES = {
     'sResetClassic': (['port_sheet_rows_classic'], []),
     'sResetAudio': (['port_sheet_rows_audio'], ['sAudio']),
     'sResetMouseKb': (['port_sheet_rows_mousekb'], ['sControllerMoreMouse']),
-    'sResetPad': (['port_sheet_rows_pad'], ['sControllerPad', 'sControllerMoreN64']),
+    'sResetPad': (['port_sheet_rows_pad'], ['sControllerPad', 'sControllerExtras', 'sControllerMoreN64']),
     'sResetCtlGeneral': (['port_sheet_rows_ctlgeneral'], ['sCtlGeneral']),
 }
 

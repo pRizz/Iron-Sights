@@ -116,6 +116,9 @@ file-lengths	port/src/game_chrtable.c	New in upstream 1.1.0 (FORK-148): 640 line
 file-lengths	port/src/harness_launch.c	New in upstream 1.1.0 (FORK-148): 846 lines at 9b25caee. Inherited; preserve upstream correspondence.
 file-lengths	port/src/harness_level.c	New in upstream 1.1.0 (FORK-148): 661 lines at 9b25caee. Inherited; preserve upstream correspondence.
 file-lengths	port/src/input_assign.c	New in upstream 1.1.0 (FORK-148): 1685 lines at 9b25caee. Inherited; preserve upstream correspondence.
+file-lengths	port/src/input_devrec.c	New in upstream 1.1.0 (FORK-148): 893 lines at 002c4b4a. Inherited; preserve upstream correspondence.
+file-lengths	port/src/input_gyro.c	New in upstream 1.1.0 (FORK-148): 657 lines at 002c4b4a. Inherited; preserve upstream correspondence.
+file-lengths	port/src/input_padfx.c	New in upstream 1.1.0 (FORK-148): 821 lines at 002c4b4a. Inherited; preserve upstream correspondence.
 file-lengths	port/src/input_kbm.c	New in upstream 1.1.0 (FORK-148): 1493 lines at 9b25caee. Inherited; preserve upstream correspondence.
 file-lengths	port/src/input_layouts.c	New in upstream 1.1.0 (FORK-148): 956 lines at 9b25caee. Inherited; preserve upstream correspondence.
 file-lengths	port/src/input_mouse.c	New in upstream 1.1.0 (FORK-148): 742 lines at 9b25caee. Inherited; preserve upstream correspondence.
