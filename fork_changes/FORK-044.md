@@ -145,3 +145,11 @@ without `GE_GPU` compiles it. `sOptNoCodeYet` in `port/src/port_options.c`
 greys three of upstream's settings, as N/A, whose code comes with later
 commits (`difficulty_presets`, `fix_body_height`, `mp_overhead_names`); the
 seven `mp_*` cheat rows that upstream drops here are kept until UPS-010.
+
+On the `upstream-1.1.0` branch (FORK-148, UPS-007, 2026-12-31) the
+Options folder's pages are in upstream's `port/src/menu_sheet.c`, which is
+the file `settings_placement.py` and `test_tvos_menu_rows.py` read. No
+finding is held back there any more. `skip_intro` is no longer an exception
+in `FORK_OWNED`: its row is on upstream's page (FORK-121). Cheat Hints is
+greyed with the other three rows of `sOptNoCodeYet` until UPS-010 brings its
+code. `test_tvos_menu_rows.py` runs in CI on the branch again.

@@ -6,7 +6,8 @@ with video gets in its folder. Only video builds read it.
 option key this fork adds (the keys of port/src/port_options.c that settings_upstream_keys.txt,
 the inherited baseline, lacks) to its value in ALL_ON, under the section port_options.c gives it.
 EXCLUDED names each fork key left out, with its reason; test_lp64_equiv.py fails when a fork key
-is in neither.
+is in neither. skip_intro is upstream's key since 1.1.0 and stays off, as the cases need: their frames
+and pinned ticks were measured through the whole intro.
 """
 import re
 
@@ -25,8 +26,6 @@ EXCLUDED = {
     'dead_bodies_kept': 'it grows the stage pools and keeps dead characters in them (FORK-114), so '
                         'the sim streams and the pool budgets would no longer be those of the game; '
                         'WINDOWED_INI holds it at Original in both profiles',
-    'skip_intro': 'it takes the launch from the legal screen to the file select (FORK-121), and the '
-                  'frames and pinned ticks of the cases were measured through the whole intro',
 }
 
 # Toggles on (1), sliders away from their defaults, enums at their strongest choice, except two:

@@ -4,7 +4,7 @@
 A setting is upstream's when its key is in settings_upstream_keys.txt, the
 option table at the inherited baseline. Every other key in port_options.c is
 an Iron Sights setting: it belongs on the folder's Iron Sights subsections
-(front.c port_sheet_rows_ironsights / _is_*) and the watch's (port_watchpages.c
+(menu_sheet.c port_sheet_rows_ironsights / _is_*) and the watch's (port_watchpages.c
 sIronSights / sIs*), and on no upstream page. Upstream keys stay off those pages.
 
 While upstream 1.1.0 is merged on its branch (FORK-148), the keys its table
@@ -22,17 +22,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 OPTIONS = 'port/src/port_options.c'
-FOLDER = 'src/game/front.c'
-# FORK-148, UPS-002 decision 1: while upstream 1.1.0's front.c has no Options folder, the fork's
-# menus are carried in this file, and the folder's tables are read from both. It goes when the
-# menus are put back into front.c.
-FOLDER_CARRIED = 'src/game/ups_menus_front.c'
+FOLDER = 'port/src/menu_sheet.c'
 WATCH = 'port/src/port_watchpages.c'
 UPSTREAM_KEYS = Path(__file__).with_name('settings_upstream_keys.txt')
 UPSTREAM_KEYS_NEXT = Path(__file__).with_name('settings_upstream_keys_1_1_0.txt')
-# Keys 1.1.0 adds that the fork had first and owns (UPS-005 decision 6): Skip Intro (FORK-121) and
-# HDR Paper White (FORK-082). option_owners.py checks that the fork's code is the one that answers.
-FORK_OWNED = {'skip_intro', 'hdr_paper_white'}
+# Keys 1.1.0 adds that the fork had first and keeps on its own pages (UPS-005 decision 6): HDR Paper White
+# (FORK-082). Skip Intro (FORK-121) is the fork's code too, but its row is upstream's, on Tweaks (UPS-007
+# decision 1). option_owners.py checks that the fork's code is the one that answers for both.
+FORK_OWNED = {'hdr_paper_white'}
 
 # Iron Sights keys deliberately absent from a menu, each with its reason.
 INI_ONLY = {}
@@ -43,15 +40,10 @@ WATCH_ONLY = {}
 # upstream's new pages meet the fork's, with the task of scripts/port/upstream_1_1_0_ups_002.md that
 # settles it. Any other finding fails as before, and a held finding that no longer occurs fails
 # too, so the list cannot outlive its reason. It is empty before UPS-002 is done.
-MERGE_HELD = {
-    'skip_intro: Iron Sights setting on upstream page sTweaks (port/src/port_watchpages.c)':
-        "upstream 1.1.0 took Skip Intro (FORK-121) and shows it on its own Tweaks page; which page keeps the row "
-        "is the owner's to say (asked at UPS-002 Task 8), and is settled no later than upstream's Menus commit "
-        "(d3a70df8, UPS-007), which brings the folder's Tweaks page",
-}
+MERGE_HELD = {}
 
 OPTION_ROW = re.compile(r'^\s*(?:TOGGLET?|ENUM[RP]|INTR|TENTHS|HUNDREDTHS|PCT)\s*\(\s*"([a-z0-9_]+)"', re.M)
-FOLDER_TABLE = re.compile(r'static const struct PortSheetRow (port_sheet_rows_\w+)\[\] = \{(.*?)\n\};', re.S)
+FOLDER_TABLE = re.compile(r'(?:static )?const struct PortSheetRow (port_sheet_rows_\w+)\[\] = \{(.*?)\n\};', re.S)
 WATCH_TABLE = re.compile(r'static const struct PortWatchRowDef (s\w+)\[\] = \{(.*?)\n\};', re.S)
 FOLDER_KEY = re.compile(r'\{\s*SHROW_OPT,\s*"([a-z0-9_]+)"')
 WATCH_KEY = re.compile(r'\{\s*PWROW_OPT,\s*"([a-z0-9_]+)"')
@@ -149,9 +141,8 @@ def refresh(ref):
 
 
 def folder_source(root=ROOT):
-    """The Options folder's source: front.c, and the carried menus while they exist."""
-    carried = root/FOLDER_CARRIED
-    return (root/FOLDER).read_text(encoding='utf-8') + (carried.read_text(encoding='utf-8') if carried.is_file() else '')
+    """The Options folder's source."""
+    return (root/FOLDER).read_text(encoding='utf-8')
 
 
 # The Control tab's pages, whose rows dynBuild lists as they are opened.

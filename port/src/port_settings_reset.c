@@ -48,8 +48,15 @@ static const char *const sResetHud[] = {
     "hud_wide", "health_wide", "hud_scale", "show_fps", "armor_hud",
 };
 static const char *const sResetPortOpts[] = {
-    "unlock_all", "fix_shootthrough", "distance_fading", "true_enemy_rockets", "unlimited_explosions",
-    "watch_static", "fast_pause", "mouse_auto_aim", "high_lod", "random_blood", "setting_help",
+    "unlock_all", "setting_help",
+};
+static const char *const sResetTweaks[] = {
+    "unlimited_explosions", "more_bullet_holes", "pickup_any_pitch", "more_guard_heads", "cheat_hints",
+    "mp_char_hires", "skip_intro", "difficulty_presets", "outro_hold", "distance_fading", "high_lod",
+    "watch_static", "fast_pause", "mouse_auto_aim", "random_blood",
+};
+static const char *const sResetFixes[] = {
+    "fix_shootthrough", "true_enemy_rockets", "fix_xenia_time", "fix_cradle_trevelyan", "fix_body_height",
 };
 static const char *const sResetMpOpts[] = {
     "mp_sight_on_screen", "mp_no_auto_aim", "mp_aim_lock", "mp_show_names", "mp_always_crosshair",
@@ -86,7 +93,7 @@ static const char *const sResetIsHud[] = {
 };
 static const char *const sResetIsSystem[] = {
     "font_style", "text_antialiasing", "shiny_weapons", "gun_glint", "glass_reflections", "fog",
-    "texture_pack", "close_hd_matches", "show_debug_pos", "skip_intro",
+    "texture_pack", "close_hd_matches", "show_debug_pos",
 };
 static const char *const sResetIsGraphics[] = {
     "graphics_look", "tone_mapping", "tone_brightness", "tone_contrast", "tone_intensity", "vibrance",
@@ -101,12 +108,15 @@ static const char *const sResetIsAchievements[] = {
 };
 /* mipmaps is on no page (it is one of Classic Mode's parts), so Video owns it */
 static const char *const sResetVideo[] = {
-    "fullscreen", "vsync", "gpu_sync", "widescreen", "n64_aa", "hfov_wide", "weapon_fov", "low_res", "filtering",
-    "anisotropy", "msaa", "filter_2d", "hd_font", "maxfps", "mipmaps",
+    "fullscreen", "vsync", "n64_aa", "hfov_wide", "weapon_fov", "low_res", "filtering",
+    "anisotropy", "msaa", "filter_2d", "maxfps", "mipmaps",
 };
+static const char *const sResetHd[] = { "hd_font" };
+static const char *const sResetRenderer[] = { "widescreen", "gpu_sync" };
 static const char *const sResetClassic[] = {
     "classic_res", "classic_filter", "classic_aniso", "classic_pacing", "classic_msaa", "classic_mipmaps",
-    "classic_filter2d", "classic_pillars", "classic_hitches", "classic_n64aa", "classic_composite",
+    "classic_filter2d", "classic_pillars", "classic_hitches", "classic_mono", "classic_n64aa",
+    "classic_composite",
 };
 static const char *const sResetAudio[] = {
     "music_volume", "sfx_volume", "stereo_pan", "mute_unfocused", "mp_death_music",
@@ -117,14 +127,20 @@ static const char *const sResetMouseKb[] = {
 };
 /* pad1_ keys stand for the device's own padN_ key */
 static const char *const sResetPad[] = {
-    "deadzone", "deadzone_look", "deadzone_outer", "trigger_threshold", "stick_scale", "rumble", "pad1_gadget_switch",
+    "deadzone", "deadzone_look", "deadzone_outer", "trigger_threshold", "stick_scale", "pad1_gadget_switch",
     "pad1_lr_classic", "smart_mouse_lock",
-    "pad1_rumble_strength", "pad1_led", "pad1_led_color", "pad1_trigger_rumble", "pad1_adaptive_triggers",
-    "pad1_adaptive_strength", "pad1_touchpad", "pad1_touch_sens", "pad1_gyro", "pad1_gyro_sens_x",
-    "pad1_gyro_sens_y", "pad1_gyro_invert_y", "pad1_gyro_space", "pad1_gyro_deadzone",
+};
+static const char *const sResetHaptics[] = {
+    "rumble", "pad1_rumble_strength", "pad1_trigger_rumble", "pad1_adaptive_triggers", "pad1_adaptive_strength",
+    "pad1_led", "pad1_led_color", "pad1_touchpad", "pad1_touch_sens",
+};
+static const char *const sResetGyro[] = {
+    "pad1_gyro", "pad1_gyro_sens_x", "pad1_gyro_sens_y", "pad1_gyro_invert_y", "pad1_gyro_space",
+    "pad1_gyro_deadzone",
 };
 static const char *const sResetCtlGeneral[] = {
-    "detonate_use_reload", "shoot_next_prev", "no_aim_crouch", "cutscene_actions", "background_input", "hidapi_steam",
+    "detonate_use_reload", "mine_switch_on_trigger", "shoot_next_prev", "no_aim_crouch", "cutscene_actions",
+    "background_input", "hidapi_steam",
 };
 
 struct PortResetDef {
@@ -132,14 +148,18 @@ struct PortResetDef {
     const char *help;
     const char *const *keys;   /* NULL: ALL and IRONSIGHTS, which gather others */
     s32 count;
+    s32 pages[2];              /* the pages under this one, whose settings its reset puts back too; 0: none */
 };
 #define RESET_KEYS(t) t, (s32) (sizeof(t) / sizeof(t[0]))
+#define RESET_PAGES(a, b) { a, b }
 
 static const struct PortResetDef sSections[PORT_RESET_COUNT] = {
     [PORT_RESET_ALL]         = { "All Settings\n",             "@reset_all",         NULL, 0 },
     [PORT_RESET_GENERAL]     = { "General Settings\n",         "@reset_general",     RESET_KEYS(sResetGeneral) },
     [PORT_RESET_HUD]         = { "HUD\n",                      "@reset_hud",         RESET_KEYS(sResetHud) },
-    [PORT_RESET_PORTOPTS]    = { "Port Options\n",             "@reset_portopts",    RESET_KEYS(sResetPortOpts) },
+    [PORT_RESET_PORTOPTS]    = { "Port Options\n",             "@reset_portopts",    RESET_KEYS(sResetPortOpts), RESET_PAGES(PORT_RESET_TWEAKS, PORT_RESET_FIXES) },
+    [PORT_RESET_TWEAKS]      = { "Tweaks\n",                   "@reset_tweaks",      RESET_KEYS(sResetTweaks) },
+    [PORT_RESET_FIXES]       = { "Fixes\n",                    "@reset_fixes",       RESET_KEYS(sResetFixes) },
     [PORT_RESET_MPOPTS]      = { "Multiplayer Options\n",      "@reset_mpopts",      RESET_KEYS(sResetMpOpts) },
     [PORT_RESET_IRONSIGHTS]  = { "Iron Sights\n",              "@reset_ironsights",  NULL, 0 },
     [PORT_RESET_IS_AIM]      = { "Aiming and Movement\n",      "@reset_is_aim",      RESET_KEYS(sResetIsAim) },
@@ -150,11 +170,15 @@ static const struct PortResetDef sSections[PORT_RESET_COUNT] = {
     [PORT_RESET_IS_SYSTEM]   = { "System\n",                   "@reset_is_system",   RESET_KEYS(sResetIsSystem) },
     [PORT_RESET_IS_GRAPHICS] = { "Graphics\n",                 "@reset_is_graphics", RESET_KEYS(sResetIsGraphics) },
     [PORT_RESET_IS_ACHIEVEMENTS] = { "Achievements\n",         "@reset_is_achievements", RESET_KEYS(sResetIsAchievements) },
-    [PORT_RESET_VIDEO]       = { "Video\n",                    "@reset_video",       RESET_KEYS(sResetVideo) },
+    [PORT_RESET_VIDEO]       = { "Video\n",                    "@reset_video",       RESET_KEYS(sResetVideo), RESET_PAGES(PORT_RESET_HD, PORT_RESET_RENDERER) },
+    [PORT_RESET_HD]          = { "HD\n",                       "@reset_hd",          RESET_KEYS(sResetHd) },
+    [PORT_RESET_RENDERER]    = { "Renderer\n",                 "@reset_renderer",    RESET_KEYS(sResetRenderer) },
     [PORT_RESET_CLASSIC]     = { "Classic\n",                  "@reset_classic",     RESET_KEYS(sResetClassic) },
     [PORT_RESET_AUDIO]       = { "Audio\n",                    "@reset_audio",       RESET_KEYS(sResetAudio) },
     [PORT_RESET_MOUSEKB]     = { "Mouse and Keyboard\n",       "@reset_mousekb",     RESET_KEYS(sResetMouseKb) },
-    [PORT_RESET_PAD]         = { "Controller\n",               "@reset_pad",         RESET_KEYS(sResetPad) },
+    [PORT_RESET_PAD]         = { "Controller\n",               "@reset_pad",         RESET_KEYS(sResetPad), RESET_PAGES(PORT_RESET_HAPTICS, PORT_RESET_GYRO) },
+    [PORT_RESET_HAPTICS]     = { "Haptics and Lights\n",       "@reset_haptics",     RESET_KEYS(sResetHaptics) },
+    [PORT_RESET_GYRO]        = { "Gyro Aiming\n",              "@reset_gyro",        RESET_KEYS(sResetGyro) },
     [PORT_RESET_CTLGENERAL]  = { "General Control Options\n",  "@reset_ctlgeneral",  RESET_KEYS(sResetCtlGeneral) },
 };
 
@@ -176,6 +200,23 @@ const char *portSettingsResetHelpKey(s32 section)
 s32 portSettingsResetConfirmations(s32 section)
 {
     return (section == PORT_RESET_ALL) ? 2 : 1;
+}
+
+s32 portSettingsResetHere(s32 section)
+{
+#ifndef GE_RETROACHIEVEMENTS
+    if (section == PORT_RESET_IS_ACHIEVEMENTS)
+    {   /* FORK-136 */
+        return 0;
+    }
+#endif
+#if defined(GE_TVOS) || defined(__EMSCRIPTEN__)
+    if (section == PORT_RESET_HD)
+    {   /* FORK-148 */
+        return 0;
+    }
+#endif
+    return sectionValid(section);
 }
 
 s32 portSettingsResetNever(const char *key)
@@ -261,6 +302,13 @@ static void listAddSection(struct ResetList *l, s32 section, s32 dev)
     for (i = 0; i < sSections[section].count; i++)
     {
         listAddKey(l, sSections[section].keys[i], dev);
+    }
+    for (i = 0; i < 2; i++)
+    {
+        if (sSections[section].pages[i] != PORT_RESET_ALL)
+        {
+            listAddSection(l, sSections[section].pages[i], dev);
+        }
     }
 }
 

@@ -134,5 +134,9 @@ file-lengths	port/src/video_kbm.c	New in upstream 1.1.0 (FORK-148): 2004 lines a
 file-lengths	port/src/video_thread.c	Upstream 1.1.0's render thread, cut from video.c, 393 lines at 9b25caee, with the fork's render thread code from video.c put back on it (FORK-148, UPS-002 Task 5): 648 lines. video.c was exempt; preserve upstream correspondence.
 file-lengths	scripts/port/gen_cdata_maps.py	New in upstream 1.1.0 (FORK-148): 671 lines at 9b25caee. Inherited; preserve upstream correspondence.
 file-lengths	src/game/objecthandler_2.c	Upstream 1.1.0 grew it (FORK-148): 638 lines at 9b25caee. Inherited; preserve upstream correspondence.
-file-lengths	src/game/ups_menus_front.c	The fork's menus cut from front.c and carried while upstream 1.1.0 has none (FORK-148, UPS-002 decision 1); removed when the menus are put back, before the stage is done.
-file-lengths	src/game/ups_menus_options.c	The fork's menus cut from options.c and carried while upstream 1.1.0 has none (FORK-148, UPS-002 decision 1); removed when the menus are put back, before the stage is done.
+file-lengths	port/src/menu_osk.c	New in upstream 1.1.0, 770 lines at d3a70df8, with the fork's changes to the menus put back on it (FORK-148, UPS-007): 993 lines. Inherited; preserve upstream correspondence.
+file-lengths	port/src/menu_ppo.c	New in upstream 1.1.0, 1637 lines at d3a70df8, with the fork's changes to the menus put back on it (FORK-148, UPS-007): 1649 lines. Inherited; preserve upstream correspondence.
+file-lengths	port/src/menu_sheet.c	New in upstream 1.1.0, 4936 lines at d3a70df8, with the fork's changes to the menus put back on it (FORK-148, UPS-007): 6117 lines. Inherited; preserve upstream correspondence.
+file-lengths	port/src/menu_watch.c	New in upstream 1.1.0, 1830 lines at d3a70df8, with the fork's changes to the menus put back on it (FORK-148, UPS-007): 1861 lines. Inherited; preserve upstream correspondence.
+file-lengths	port/src/menu_watchmouse.c	New in upstream 1.1.0, 1135 lines at d3a70df8, with the fork's changes to the menus put back on it (FORK-148, UPS-007): 1160 lines. Inherited; preserve upstream correspondence.
+file-lengths	src/game/ups_menus_mpsetup.c	The fork's multiplayer set-up, cut from front.c and carried while upstream 1.1.0's is not merged (FORK-148, UPS-007 decision 6); removed at UPS-010.

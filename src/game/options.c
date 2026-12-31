@@ -12,7 +12,7 @@
 #include <snd.h>
 #include <random.h>
 #include "options.h"
-#include "ups_menus.h"   /* FORK-148 (UPS-002 Task 8): PORT_OPTLABEL_CLIP_BELOW */
+#include "port_front_hooks.h"   /* the fork's names for its changes below */
 #include "watchlayout.h" /* row and column positions the watch pages and their mouse layer share */
 #include "bondview.h"
 #include "dyn.h"
@@ -955,6 +955,7 @@ s32 hudLayoutWide(void)
 s32 portHealthIsWide(void)
 {
     extern s32 portHealthWide(void) __attribute__((weak));   /* video.c; absent headless = 4:3 */
+    extern s32 portMpHudWide(void) __attribute__((weak));    /* video.c */
 
     return (portHealthWide != NULL) ? portHealthWide() : 0;
 }
@@ -2522,7 +2523,11 @@ Gfx *draw_abort_cancel_confirm(Gfx *gdl)
     {
         if (D_800409A4 == 0)
         {
-            if ((joyGetStickX(PLAYER_1) >= 0x2E) || (joyGetButtons(PLAYER_1, 0x111) != 0))
+            if ((joyGetStickX(PLAYER_1) >= 0x2E) || (joyGetButtons(PLAYER_1, 0x111) != 0)
+                /* the keyboard's watch_next arrives as an injected D-pad PRESS
+                 * (portWatchMouseTick), never as a held button */
+                || joyGetButtonsPressedThisFrame(PLAYER_1, R_JPAD)
+                )
             {
                 D_800409A4 = 1;
             }
@@ -2531,7 +2536,9 @@ Gfx *draw_abort_cancel_confirm(Gfx *gdl)
         {
             if (D_800409A4 != 0)
             {
-                if ((joyGetStickX(PLAYER_1) < -0x2D) || (joyGetButtons(PLAYER_1, 0x222) != 0))
+                if ((joyGetStickX(PLAYER_1) < -0x2D) || (joyGetButtons(PLAYER_1, 0x222) != 0)
+                    || joyGetButtonsPressedThisFrame(PLAYER_1, L_JPAD)   /* watch_prev, as above */
+                    )
                 {
                     D_800409A4 = 0;
                 }
@@ -2543,18 +2550,18 @@ Gfx *draw_abort_cancel_confirm(Gfx *gdl)
     {
         textMeasure(&sp60, &sp64, sp54, pFontChars, pFontFile, 0);
 
-        gdl = textRender(gdl, &sp7C, &sp70, sp54, pFontChars, pFontFile, 0xA0FFA0F0, sp64, sp60, 0, 0);
+        gdl = textRender(gdl, &sp7C, &sp70, sp54, pFontChars, pFontFile, WATCHCOL(0xA0FFA0F0), sp64, sp60, 0, 0);
 
         if (D_800409A4 != 0)
         {
             gdl = textRenderOutlined(gdl, &sp78, &sp6C, sp50, pFontChars, pFontFile, -1, 0x7000A0, viGetX(), viGetY(), 0, 0);
-            gdl = textRender(gdl, &sp74, &sp68, sp4C, pFontChars, pFontFile, 0xFF00B0, viGetX(), viGetY(), 0, 0);
+            gdl = textRender(gdl, &sp74, &sp68, sp4C, pFontChars, pFontFile, WATCHCOL(0xFF00B0), viGetX(), viGetY(), 0, 0);
         }
         else
         {
             if (D_800409A4 == 0)
             {
-                gdl = textRender(gdl, &sp78, &sp6C, sp50, pFontChars, pFontFile, 0xFF00B0, viGetX(), viGetY(), 0, 0);
+                gdl = textRender(gdl, &sp78, &sp6C, sp50, pFontChars, pFontFile, WATCHCOL(0xFF00B0), viGetX(), viGetY(), 0, 0);
                 gdl = textRenderOutlined(gdl, &sp74, &sp68, sp4C, pFontChars, pFontFile, -1, 0x7000A0, viGetX(), viGetY(), 0, 0);
             }
         }
@@ -2590,7 +2597,7 @@ Gfx *draw_text_mission_status(Gfx *gdl)
 
     if (objectiveIsAllComplete())
     {
-        sp4C = 0xFF00B0;
+        sp4C = WATCHCOL(0xFF00B0);
         txtptr_2 = langGet(getStringID(LOPTIONS, OPTION_STR_28_COMPLETE_LF)); //complete
     }
     else
@@ -2603,7 +2610,7 @@ Gfx *draw_text_mission_status(Gfx *gdl)
     textMeasure(&sp5C, &sp58, txtptr_1, pFontChars, pFontFile, 0);
     sp64 = 0x51;
     sp60 = YOFFSET_MISSIONSTATUS;
-    gdl = textRender(gdl, &sp64, &sp60, txtptr_1, pFontChars, pFontFile, 0xFF00B0, sp58, sp5C, 0, 0);
+    gdl = textRender(gdl, &sp64, &sp60, txtptr_1, pFontChars, pFontFile, WATCHCOL(0xFF00B0), sp58, sp5C, 0, 0);
 
     if (j_text_trigger)
     {
@@ -2658,7 +2665,7 @@ Gfx *draw_text_q_watch_v201_beta(Gfx *gdl)
     pFontChars = ptrFontBankGothicChars;
     gdl = microcode_constructor(gdl);
     textMeasure(&sp48, &sp44, txtptr, pFontChars, pFontFile, 0);
-    gdl = textRender(gdl, &sp50, &sp4C, txtptr, pFontChars, pFontFile, 0xFF00B0, sp44, sp48, 0, 0);
+    gdl = textRender(gdl, &sp50, &sp4C, txtptr, pFontChars, pFontFile, WATCHCOL(0xFF00B0), sp44, sp48, 0, 0);
     return gdl;
 }
 
@@ -2792,7 +2799,7 @@ Gfx* draw_current_hand_item_and_ammo(Gfx* gdl) {
     sp88 = 0xBC;
 #endif
     textMeasure(&sp84, &sp80, text, sp78, sp7C, 0);
-    gdl = textRender(gdl, &sp8C, &sp88, text, sp78, sp7C, 0xFF00B0, sp80, sp84, 0, 0);
+    gdl = textRender(gdl, &sp8C, &sp88, text, sp78, sp7C, WATCHCOL(0xFF00B0), sp80, sp84, 0, 0);
 
 #if defined(LEFTOVERDEBUG)
     sp88 = 0xAA;
@@ -2800,7 +2807,7 @@ Gfx* draw_current_hand_item_and_ammo(Gfx* gdl) {
     sp88 = 0xC6;
 #endif
     textMeasure(&sp84, &sp80, text2, sp78, sp7C, 0);
-    gdl = textRender(gdl, &sp8C, &sp88, text2, sp78, sp7C, 0xFF00B0, sp80, sp84, 0, 0);
+    gdl = textRender(gdl, &sp8C, &sp88, text2, sp78, sp7C, WATCHCOL(0xFF00B0), sp80, sp84, 0, 0);
 
     return gdl;
 }
@@ -3076,7 +3083,7 @@ Gfx *draw_watch_inventory_page(Gfx *gdl, Mtx *param_2)
 
                     if (D_800409C4 == 0)
                     {
-                        gdl = textRender(gdl, &x1, &y1, invItemName, pFontChars, pFontFile, 0xA0FFA0F0, x2, 0x64, 0, LINEHEIGHT());
+                        gdl = textRender(gdl, &x1, &y1, invItemName, pFontChars, pFontFile, WATCHCOL(0xA0FFA0F0), x2, 0x64, 0, LINEHEIGHT());
                     }
                     else
                     {
@@ -3145,7 +3152,7 @@ Gfx *unused_draw_watch_inventory_page(Gfx *gdl, Mtx *param_2) {
             sub_GAME_7F0A8378();
             if (D_800409C4 == 0)
             {
-                gdl = textRender(gdl, &sp70, &sp6C, long_name, pFontChars, pFontFile, 0xA0FFA0F0, sp54, 0x64, 0, 0);
+                gdl = textRender(gdl, &sp70, &sp6C, long_name, pFontChars, pFontFile, WATCHCOL(0xA0FFA0F0), sp54, 0x64, 0, 0);
             }
             else
             {
@@ -4302,7 +4309,6 @@ Gfx *draw_watch_control_options_page(Gfx *gdl, Mtx *param_2) {
     struct font *pFontFile;
     struct fontchar *pFontChars;
 
-#ifndef TARGET_N64
     /* This tab is the device picker plus the action list, except for a raphnet
      * adapter, which can't be remapped and keeps the vanilla N64 controller
      * picture and 1.x/2.x styles. The vanilla body below is that raphnet case,
@@ -4320,16 +4326,13 @@ Gfx *draw_watch_control_options_page(Gfx *gdl, Mtx *param_2) {
         }
         return gdl;
     }
-#endif
 
     gdl = draw_background_health_and_armor(gdl, param_2, 0);
 
     if (check_watch_page_transistion_running() != 1) {
 
         gdl = draw_watch_controller(gdl);
-#ifndef TARGET_N64
         gdl = portWatchDrawDeviceRow(gdl);
-#endif
         pFontFile = ptrFontBankGothic;
         pFontChars = ptrFontBankGothicChars;
 
@@ -4338,10 +4341,10 @@ Gfx *draw_watch_control_options_page(Gfx *gdl, Mtx *param_2) {
 
         sp5C = XOFFSET_1;
         sp58 = 0x1A;
-        phi_s1 = 0xFF00B0;
+        phi_s1 = WATCHCOL(0xFF00B0);
         if (controller_options_index == CONTROLLER_OPTIONS_INDEX_STYLE)
         {
-            phi_s1 = 0xA0FFA0F0;
+            phi_s1 = WATCHCOL(0xA0FFA0F0);
             if (watch_item_is_actively_selected != 0)
             {
                 phi_s1 = -1;
@@ -4361,29 +4364,23 @@ Gfx *draw_watch_control_options_page(Gfx *gdl, Mtx *param_2) {
         gdl = draw_controller_style_text(gdl);
         textptr = langGet(getStringID(LOPTIONS, OPTION_STR_33_CONTROLLER_LF)); //controller;
 
-        phi_s1 = 0xFF00B0;
+        phi_s1 = WATCHCOL(0xFF00B0);
 
         if (controllerCheckDualControllerTypesAllowed())
         {
             textptr = langGet(getStringID(LOPTIONS, OPTION_STR_34_CONTROLLERS_LF)); //controllers;
         }
-#ifndef TARGET_N64
         /* The raphnet page's third row is now a button that opens
          * PORTWATCH_CTLGENERAL (the two general raphnet options) via
          * draw_watch_current_page. The controller picture belongs to the page
          * and is unchanged. */
         textptr = (u8 *) "general control options\n";
-#endif
         sp5C = XOFFSET_1;
-#ifndef TARGET_N64
         sp58 = PORTWATCH_CTLROW_Y; /* one row down: the port's "input" row has 0x2B now */
-#else
-        sp58 = 0x2B;
-#endif
 
         if (controller_options_index == CONTROLLER_OPTIONS_INDEX_INPUTS)
         {
-            phi_s1 = 0xA0FFA0F0;
+            phi_s1 = WATCHCOL(0xA0FFA0F0);
             if (watch_item_is_actively_selected != 0)
             {
                 phi_s1 = -1;
@@ -4510,15 +4507,15 @@ state_unhighlighted:
     entry = &game_options_entries[option_index];
     if (entry->current_value == 0)
     {
-        colour1 = 0x00FF00B0;
+        colour1 = WATCHCOL(0x00FF00B0);
     }
     else if (entry->current_value == 1)
     {
-        colour2 = 0x00FF00B0;
+        colour2 = WATCHCOL(0x00FF00B0);
     }
     else if (entry->current_value == 2)
     {
-        colour3 = 0x00FF00B0;
+        colour3 = WATCHCOL(0x00FF00B0);
     }
     goto after_state;
 
@@ -4531,15 +4528,15 @@ state_highlighted:
     entry = &game_options_entries[option_index];
     if (entry->current_value == 0)
     {
-        colour1 = 0x00FF00B0;
+        colour1 = WATCHCOL(0x00FF00B0);
     }
     else if (entry->current_value == 1)
     {
-        colour2 = 0x00FF00B0;
+        colour2 = WATCHCOL(0x00FF00B0);
     }
     else if (entry->current_value == 2)
     {
-        colour3 = 0x00FF00B0;
+        colour3 = WATCHCOL(0x00FF00B0);
     }
     goto after_state;
 
@@ -4551,15 +4548,15 @@ state_selected:
     entry = &game_options_entries[option_index];
     if (entry->current_value == 0)
     {
-        colour1 = 0xA0FFA0F0;
+        colour1 = WATCHCOL(0xA0FFA0F0);
     }
     else if (entry->current_value == 1)
     {
-        colour2 = 0xA0FFA0F0;
+        colour2 = WATCHCOL(0xA0FFA0F0);
     }
     else if (entry->current_value == 2)
     {
-        colour3 = 0xA0FFA0F0;
+        colour3 = WATCHCOL(0xA0FFA0F0);
     }
 
 after_state:
@@ -4649,7 +4646,6 @@ Gfx *draw_watch_game_options_page(Gfx *gdl, Mtx *param_2) {
 
     if (check_watch_page_transistion_running() != 1)
     {
-#ifndef TARGET_N64
         /* Whose page is showing is derived from the TAB, not trusted from
          * whatever was left behind: the two tabs share one page variable, and
          * a path into this tab that forgot to reset it would otherwise draw
@@ -4664,7 +4660,6 @@ Gfx *draw_watch_game_options_page(Gfx *gdl, Mtx *param_2) {
         {
             return draw_toggle_options(gdl);
         }
-#endif
         gdl = draw_music_volume_slider(gdl);
         gdl = draw_fx_volume_slider(gdl);
         pFontFile = ptrFontBankGothic;
@@ -4676,11 +4671,11 @@ Gfx *draw_watch_game_options_page(Gfx *gdl, Mtx *param_2) {
         sp54 = XOFFSET_1;
         sp50 = YOFFSET_8;
 
-        sp5C = 0xFF00B0;
+        sp5C = WATCHCOL(0xFF00B0);
 
         if (game_options_index == 0)
         {
-            sp5C = 0xA0FFA0F0;
+            sp5C = WATCHCOL(0xA0FFA0F0);
             if (watch_item_is_actively_selected != 0)
             {
                 sp5C = -1;
@@ -4698,7 +4693,7 @@ Gfx *draw_watch_game_options_page(Gfx *gdl, Mtx *param_2) {
             gdl = textRender(gdl, &sp54, &sp50, textptr, pFontChars, pFontFile, sp5C, sp4C, sp48, 0, 0);
         }
 
-        sp5C = 0xFF00B0;
+        sp5C = WATCHCOL(0xFF00B0);
         textptr = langGet(getStringID(LOPTIONS, OPTION_STR_36_FX_LF)); //fx
 
         sp54 = XOFFSET_1;
@@ -4707,7 +4702,7 @@ Gfx *draw_watch_game_options_page(Gfx *gdl, Mtx *param_2) {
 
         if (game_options_index == 1)
         {
-            sp5C = 0xA0FFA0F0;
+            sp5C = WATCHCOL(0xA0FFA0F0);
             if (watch_item_is_actively_selected != 0)
             {
                 sp5C = -1;

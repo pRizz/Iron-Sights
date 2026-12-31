@@ -150,3 +150,16 @@ touchpad, light, rumble strength, trigger rumble and upstream's Adaptive
 Triggers rows, Mouse and Keyboard holds Mouse Acceleration, and General
 Control Options holds Cutscene Actions and Steam Controller. A pad's own
 rows reset for that pad only, as its other rows do.
+
+On the `upstream-1.1.0` branch (FORK-148, UPS-007, 2026-12-31)
+upstream's new option pages end with Reset This Page too: Tweaks and Fixes
+in both menus, HD, Renderer, Haptics and Gyro in the Options folder. Each has
+a section in `port/src/port_settings_reset.c` and a line on the Reset
+Settings page. A section can take in the pages it opens: Port Options resets
+Tweaks and Fixes with it, Video resets HD and Renderer, and Controller
+resets Haptics and Gyro, for its own pad. A build lists only the pages it
+has: no HD on Apple TV or in the browser, no Achievements without the
+client. The folder's lists are read from `port/src/menu_sheet.c` now;
+`settings_reset.py` holds one finding back, the multiplayer Cheats page,
+whose code comes at UPS-010. `test_settings_reset.py` has a case for a page
+under a section.

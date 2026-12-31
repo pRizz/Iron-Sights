@@ -3556,3 +3556,21 @@ The console's `ra` command also used a compare that upstream renamed
 (`portStrEqI`, `port/src/port_console.c`). With both, a 32-bit Windows tree
 with the client compiles and links with no warning. Its game was not
 started: the branch's ordinary tree and the play build have no client.
+
+On the `upstream-1.1.0` branch (FORK-148, UPS-007, 2026-12-31)
+upstream's settings LTK Difficulties, Cheat Hints and Skip Intro do not
+pause achievements (owner decision, with UPS-007's plan):
+`ra_fairplay_reviewed.txt` has their lines. The account page types through
+upstream's on-screen keyboard, which has this entry's additions: the long
+fields, lower case, the masked password and the fifth button.
+
+The same stage found that the Options folder had had no Achievements row on
+that branch since UPS-002, nor the login's keyboard. `CMakeLists.txt` gave
+`GE_RETROACHIEVEMENTS` to a list of files, and the parts of `front.c` and
+`input_pc.c` that upstream had split off were not on it, so the pages were
+compiled out without a word. The actions' tables in `port_joyport.h` also had
+one entry fewer in some files than in others. The whole game gets the switch
+now. Checked: every page of the folder pictured beside `main`'s build, with
+the same rows; Achievements and its list opened and left by a made-up
+DualSense, and the account page by the harness's word for it. No login was
+made.

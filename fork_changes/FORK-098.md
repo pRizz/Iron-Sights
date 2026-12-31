@@ -302,3 +302,11 @@ headshot records keep their own cap. `port_mission_times.c`,
 `test_mission_times.sh` has the new case (`testMidasSave`) and passes at
 both widths in the container; no mission was completed in a run of the
 game to see it. The text above describes `main`.
+
+On the `upstream-1.1.0` branch (FORK-148, UPS-007, 2026-12-31) the
+difficulty page's times follow its rows, four or six. A License to Kill or
+Dark LTK row shows the best time upstream's save keeps for it, `--:--` in the
+headshot column, and opens no record card, as 007 does not. Upstream's own
+times column is not drawn beside this one. `test_mission_times.c` checks both
+layouts: each row's place, which times open a card, and the settings line's
+place.

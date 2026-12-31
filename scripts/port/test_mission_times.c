@@ -129,6 +129,36 @@ static void testMidasSave(void)
     assert(portMissionStatsIsUntimed(1023) && portMissionStatsSaveSeconds(5000 * 60) == 1023);
 }
 
+/* The difficulty page's two layouts (FORK-148): four rows, or six while LTK Difficulties is on. */
+static void testDifficultyLayouts(void)
+{
+    const s32 mission = SP_LEVEL_DAM;
+    s32 row, slot, difficulty, record;
+    s32 order[6] = { DIFFICULTY_AGENT, DIFFICULTY_SECRET, DIFFICULTY_00, PORT_DIFFICULTY_LTK, PORT_DIFFICULTY_DARK_LTK, DIFFICULTY_007 };
+    /* Four rows: Rare's places, and the settings line where it was. */
+    g_portDifficultySixRows = 0;
+    for (row = DIFFICULTY_AGENT; row <= DIFFICULTY_007; row++) assert(portDifficultyRowY(row) == 180 + row * 30);
+    assert(portDifficultyOptionsLineY() == 295);
+    assert(!portMissionTimesColumnsHit((f32)TIMES_X, (f32)(portDifficultyRowY(DIFFICULTY_007) + 6), DIFFICULTY_007));
+    /* Six rows: in the page's order, evenly spaced, 007 last and the line below it. */
+    g_portDifficultySixRows = 1;
+    for (slot = 0; slot < 6; slot++) assert(portDifficultyRowY(order[slot]) == 176 + slot * 22);
+    assert(portDifficultyOptionsLineY() > portDifficultyRowY(DIFFICULTY_007) + 14);
+    for (slot = 0; slot < 6; slot++) {
+        const f32 y = (f32)(portDifficultyRowY(order[slot]) + 6);
+        const s32 opens = portMissionTimesCellHit((f32)TIMES_X, y, mission, FOLDER1, DIFFICULTY_007, &difficulty, &record);
+        /* a time opens its own row's card; the two LTK rows and 007 have none */
+        if (order[slot] <= DIFFICULTY_00 && opens) {
+            assert(difficulty == order[slot] && record == PORT_MISSION_RECORD_BEST);
+        } else {
+            assert(!opens && record == -1);
+        }
+        assert(opens || order[slot] != DIFFICULTY_AGENT);
+        assert(portMissionTimesColumnsHit((f32)TIMES_X, y, DIFFICULTY_007) == (order[slot] != DIFFICULTY_007));
+    }
+    g_portDifficultySixRows = 0;
+}
+
 int main(void)
 {
     s32 slot;
@@ -137,6 +167,7 @@ int main(void)
     saves[1].completion_bitflags = FOLDER2;
     saves[2].completion_bitflags = FOLDER3;
     testRecordedTimes();
+    testDifficultyLayouts();   /* while every row has a time */
     testUnavailableTimes();
     testBoundedOutput();
     testHeadshotsRecords();

@@ -1,12 +1,17 @@
 /* Temporary: stand-ins for features the next commits of this series add. They do nothing, so that
  * every commit links and runs. The commit that adds a feature takes its stand-ins out. */
-#include "port_soundtrack.h"
+#include <ultra64.h>
+#include "bondtypes.h"
+#include "bondconstants.h"
+#include "bg.h"
+#include "stan.h"
+#include "chrai.h"
+#include "port_game.h"
 #include <os_extension.h>
 #include "port_util.h"
 #include "cartconst.h"
 #include <assets/oddtextures.h>
 #include "assets/image_externs.h"
-#include <ultra64.h>
 #include <bondgame.h>
 #include <bondconstants.h>
 #include <boss.h>
@@ -47,46 +52,35 @@
 #include "assets/obseg/text/LtitleE.h"
 #include "romdata.h"
 #include "matrixmath.h"
-#include "bg.h"
-#include "chrai.h"
 #include "title.h"
 #include <assets/font_dl.h>
 #include "image.h"
 #include "ob.h"
 #include "gbi_extension.h"
 #include "model.h"
-#include "port_game.h"
 #include "port_mpstats.h"
 #include "menu_internal.h"
-#include "bondtypes.h"
-#include "bondconstants.h"
-#include "stan.h"
-#include "options.h"
-#include "watchlayout.h"
-#include "file.h"
-#include "glass.h"
-#include "frametiming.h"
-#include "assets/obseg/text/LoptionE.h"
-#include "port_watchpages.h"
-#include "bondinv.h"
-#include "mp_music.h"
-#include "othermodemicrocode.h"
-#include "bondwalk2.h"
-#include "watch_internal.h"
 #include <memp.h>
 #include "unk_092E50.h"
 #include "boss.h"
 #include <bondinv.h>
+#include "frametiming.h"
 #include "mpmenu.h"
+#include "mp_music.h"
+#include "file.h"
 #include "assets/obseg/text/LmpmenuE.h"
 #include "fr.h"
+#include "assets/obseg/text/LoptionE.h"
 #include "assets/obseg/text/LmiscE.h"
 #include <bondtypes.h>
 #include "snd.h"
 #include "music.h"
 #include "vi.h"
 #include "loadobjectmodel.h"
-#include "port_input.h"
+#include "bondinv.h"
+#include "othermodemicrocode.h"
+#include "bondwalk2.h"
+#include "port_soundtrack.h"
 
 /* port/src/game_modes.c */
 Gfx * portModeRender(Gfx *gdl) { return gdl; }
@@ -106,7 +100,10 @@ s32 portModeRadar(s32 k, coord3d *pos, u32 *rgb, s32 *skip) { return 0; }
  * inside another (the play harness's strafe-temple-2p could not move). -1 is what the finished
  * function gives outside Capture the Flag. Upstream's Multiplayer commit deletes this line. */
 s32 portModeSpawnPad(s32 seat) { return -1; }
-s32 portModeStageOk(s32 stage, s32 scen) { return 0; }
+/* UPS-007 (FORK-148): 1, not upstream's 0. front.c's check_if_mp_stage_unlocked asks it whether the
+ * scenario can be played in an arena, and 0 locked every arena of the grid. 1 is what the finished
+ * function gives for the scenarios there are now. */
+s32 portModeStageOk(s32 stage, s32 scen) { return 1; }
 u32 portModeModelShade(const Model *model, u32 fog, u32 *keep) { return 0; }
 void portModeCtfGunShade(rgba_u8 *shade) { }
 void portModeStageDraw(void) { }
@@ -166,44 +163,34 @@ void portCoopWatchArmStep(s32 pn) { }
 void portCoopWatchOpen(f32 *sx, f32 *sy) { }
 void portCoopWatchTick(s32 pn) { }
 
-/* port/src/menu_dialog.c */
-
 /* port/src/menu_mpcheats.c */
-const s32 port_cheat_ids[];
+Gfx * portMpCheatsDraw(Gfx *DL) { return DL; }
 s32 portCheatStageIndex(s32 cheat) { return 0; }
 s32 port_cheat_rows;
-s32 port_cheat_tab;
 s8 port_cheat_row_locked[CHEAT_INVALID];
 void portCheatLayoutFromCart(void) { }
+void portMpCheatsTick(s32 press, s32 wheel, s32 dpx, s32 dpy) { }
 
-/* port/src/menu_mpsetup.c */
-s32 port_mp_lim[PORT_LIM_COUNT];
-s32 port_mp_team[MAX_PLAYER_COUNT];
+/* port/src/menu_mpsetup.c: the lists, the limits and the teams are the fork's own until it arrives
+ * (src/game/ups_menus_mpsetup.c, FORK-148) */
 s32 port_mp_team_count;
 s32 port_mp_team_random[MAX_PLAYER_COUNT];
-s32 port_mp_teams_on;
-u32 portMpTeamRGB(s32 team, s32 kind) { return 0; }
+/* UPS-007 (FORK-148): the finished function's colours, not upstream's 0, which drew the radar's team
+ * marks black: red, blue, green, gold; kind 0 light, 1 strong, 2 pure. */
+u32 portMpTeamRGB(s32 team, s32 kind)
+{
+    static const u32 rgb[4][3] = {
+        { 0xFF7777, 0xFF0000, 0xFF0000 },
+        { 0x8888FF, 0x2828FF, 0x0000FF },
+        { 0x77FF77, 0x00D000, 0x00FF00 },
+        { 0xFFD860, 0xFFC000, 0xFFC000 },
+    };
+
+    return rgb[team & 3][(kind < 0 || kind > 2) ? 0 : kind];
+}
 void portMpSetHarness(void) { }
 void portMpTeamPicksFromSides(void) { }
 void portMpTeamsRoll(s32 present) { }
-
-/* port/src/menu_ppo.c */
-
-/* port/src/menu_sheet.c */
-s32 port_credits_roll;
-s32 port_sheet_kind;
-
-/* port/src/menu_watch.c */
-/* Iron Sights (FORK-148): the carried menus (src/game/ups_menus_options.c) define this one, with its
- * starting page, so the stand-in is a declaration: two definitions do not link under -fno-common. */
-extern s32 g_portWatchPage;
-
-/* port/src/menu_watchmouse.c */
-s32 g_portWatchHoverTab;
-s32 g_portWatchInvTextWidth;
-s32 g_portWatchMouseOpen;
-s32 sPortWatchAteClick;
-s32 sPortWatchDrag;
 
 /* port/src/port_mpcheats.c */
 s32 portFixBodyHeight(void) { return 0; }
@@ -214,5 +201,13 @@ s32 portMpCheatOptionSet(const char *key, s32 v) { return 0; }
 void portMpCheatLogLine(char *buf, s32 n) { }
 
 /* port/src/port_soundtrack.c */
+const char * portSoundtrackRowHelp(s32 bind) { return (void *) ""; }
+const char * portSoundtrackRowLabel(s32 bind) { return (void *) ""; }
+const char * portSoundtrackRowValue(s32 bind, s32 *on) { return (void *) ""; }
+s32 portSoundtrackOrderNth(s32 n) { return 0; }
+s32 portSoundtrackRowDisabled(s32 bind) { return 0; }
+s32 portSoundtrackTracks(void) { return 0; }
 void portSoundtrackHarness(const char *s) { }
 void portSoundtrackHover(s32 track) { }
+void portSoundtrackLogList(void) { }
+void portSoundtrackRowStep(s32 bind, s32 dir) { }

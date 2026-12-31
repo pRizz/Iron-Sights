@@ -19,7 +19,9 @@ enum PortResetSection {
     PORT_RESET_ALL = 0,       /* every setting the table holds, all four pads */
     PORT_RESET_GENERAL,
     PORT_RESET_HUD,
-    PORT_RESET_PORTOPTS,
+    PORT_RESET_PORTOPTS,      /* and its two pages below */
+    PORT_RESET_TWEAKS,
+    PORT_RESET_FIXES,
     PORT_RESET_MPOPTS,
     PORT_RESET_IRONSIGHTS,    /* the seven Iron Sights subsections together */
     PORT_RESET_IS_AIM,
@@ -30,11 +32,15 @@ enum PortResetSection {
     PORT_RESET_IS_SYSTEM,
     PORT_RESET_IS_GRAPHICS,
     PORT_RESET_IS_ACHIEVEMENTS, /* FORK-136: only a build with RetroAchievements has its settings and its row */
-    PORT_RESET_VIDEO,
+    PORT_RESET_VIDEO,         /* and its two pages below */
+    PORT_RESET_HD,            /* no row where HD Font has none (Apple TV, browser) */
+    PORT_RESET_RENDERER,
     PORT_RESET_CLASSIC,
     PORT_RESET_AUDIO,
     PORT_RESET_MOUSEKB,
-    PORT_RESET_PAD,
+    PORT_RESET_PAD,           /* and its two pages below */
+    PORT_RESET_HAPTICS,
+    PORT_RESET_GYRO,
     PORT_RESET_CTLGENERAL,
     PORT_RESET_COUNT
 };
@@ -48,6 +54,8 @@ const char *portSettingsResetName(s32 section);
 const char *portSettingsResetHelpKey(s32 section);
 /* How many Yes answers it takes: two for everything, one for a page. */
 s32 portSettingsResetConfirmations(s32 section);
+/* 1 = this build has the section's page: Achievements needs RetroAchievements, HD a player who can add fonts. */
+s32 portSettingsResetHere(s32 section);
 /* 1 = never reset (consent, hardware setup). */
 s32 portSettingsResetNever(const char *key);
 /* Puts the section back to its defaults, live, and saves once. `dev` is the

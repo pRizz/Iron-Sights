@@ -257,7 +257,7 @@ textures in one 350 ms frame because the pack was read on first draw
 ## Iron Sights settings
 
 Settings this fork adds live on the Iron Sights page, not on upstream's pages.
-In the Options folder (`src/game/front.c`) Iron Sights is the fourth row of
+In the Options folder (`port/src/menu_sheet.c`) Iron Sights is the fourth row of
 the folder's own list (owner decision, 2026-12-23; it had been Gameplay's
 fourth page), and on the watch (`port/src/port_watchpages.c`), whose face has
 no free slot, it is Gameplay > Iron Sights. In both it opens the subsections

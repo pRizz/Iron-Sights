@@ -6,6 +6,13 @@
  * Keyed by the row's midas.ini key. Rows with no key of their own use an "@"
  * name (front.c portSheetHelpKey). A pad's padN_ key reads as pad1_. A row with
  * no entry shows no box. Keep each line short: one fragment, plain verbs.
+ *
+ * PLAYER TEXT RULES (Murk 2026-11-19), for every label, value and help line:
+ *   - US spelling: armor, color, center, gray, behavior, -ize.
+ *   - "Player N" is written PN (P1, P2 to P4), as 3P Wide Top and P1 REBIND.
+ *   - Name the selector's own values ("Custom", not "your pick").
+ *   - Fit the sheet font: GE_HELPAUDIT=1 must report 0 lines needing the
+ *     small font; GE_LABELAUDIT=1 must report no label running into its value.
  */
 #include <string.h>
 #include <str.h>
@@ -15,6 +22,8 @@
 #endif
 
 struct PortOptHelp { const char *key; const char *text; };
+
+#define PORT_HOST_DECIDES
 
 static const struct PortOptHelp sHelp[] = {
     /* GENERAL SETTINGS */
@@ -89,16 +98,26 @@ static const struct PortOptHelp sHelp[] = {
     { "head_roll",          "Camera tilt and breathing sway." },
 
     /* PORT OPTIONS */
-    { "unlock_all",         "Unlocks all missions and cheats, still saves progress." },
-    { "fix_shootthrough",   "Fixes shots passing through some walls." },
-    { "distance_fading",    "Distant props and characters fade out." },
-    { "true_enemy_rockets", "Enemy Rockets cheat stops guards keeping their old guns." },
-    { "unlimited_explosions", "Up to 100 explosions at once." },
-    { "watch_static",       "Shows the watch screen's static." },
-    { "fast_pause",         "Watch opens and closes at full speed." },
-    { "mouse_auto_aim",     "Lets Auto-Aim work with the mouse." },
-    { "high_lod",           "Always draws the most detailed models." },
-    { "random_blood",       "Randomize the colour of blood splats when the Paintball Cheat is on" },
+    { "unlock_all",         "Opens every mission and cheat. Progress still saves." },
+    { "fix_shootthrough",   "Stops shots going through some walls." },
+    { "distance_fading",    "Far-away props and people fade out." },
+    { "true_enemy_rockets", "With Enemy Rockets on, guards really swap their guns for rockets." },
+    { "unlimited_explosions", "Up to 100 explosions at once instead of 6." },
+    { "more_bullet_holes",  "Keeps 1000 bullet holes instead of 100. Applies on the next level load." },
+    { "more_guard_heads",   "Guards use all 25 heads, not just 4." },
+    { "pickup_any_pitch",   "Pick things up while looking down. Solo only." },
+    { "cheat_hints",        "Shows locked cheats and how to unlock them." },
+    { "mp_char_hires",      "Character select pictures in high resolution, not the original look." },
+    { "difficulty_presets", "Adds License to Kill and Dark LTK below 00 Agent, with their own best times." },
+    { "outro_hold",         "A short pause after a mission ends, like the N64's loading." },
+    { "fix_xenia_time",     "Train: killing Xenia gives the longer bomb timer, like PAL and JP." },
+    { "fix_cradle_trevelyan", "Cradle: Trevelyan no longer floats at the end. Fix by Wreck." },
+    { "fix_body_height",    "Co-Op: On (the original) stands teammates' bodies on the floor below them. Off shows them falling and climbing ladders where they really are." },
+    { "watch_static",       "Static on the watch screen." },
+    { "fast_pause",         "The watch opens and closes faster." },
+    { "mouse_auto_aim",     "Auto-Aim works with the mouse too." PORT_HOST_DECIDES },
+    { "high_lod",           "Always uses the most detailed models." },
+    { "random_blood",       "Random blood colors when the Paintball cheat is on." },
     { "setting_help",       "Shows this help box." },
     { "crash_reporting",    "Sends technical crash reports to Sentry. OFF stops uploads." },
 #if defined(GE_TVOS) || defined(__EMSCRIPTEN__)
@@ -161,32 +180,38 @@ static const struct PortOptHelp sHelp[] = {
     { "hud_wide",           "Wide moves ammo and messages to the screen edges." },
     { "health_wide",        "Wide moves the health and armor arcs to the screen edges." },
     { "hud_scale",          "High draws the HUD at half size." },
-    { "show_fps",           "Shows frames per second." },
-    { "armor_hud",          "Shows health and armor when you pick up armor." },
+    { "show_fps",           "Shows the frame rate." },
+    { "armor_hud",          "Flashes your health and armor when you pick up armor." },
 
     /* MULTIPLAYER OPTIONS */
     { "mp_sight_on_screen", "Shows the aiming sight." },
-    { "mp_no_auto_aim",     "Turns Auto-Aim off for every player." },
-    { "mp_aim_lock",        "Crosshair stays centred." },
-    { "mp_show_names",      "Shows each player's name." },
-    { "mp_always_crosshair", "Small target at the gun's aim point." },
-    { "mp_fix_shootthrough", "Fixes shots passing through some walls." },
-    { "mp_spawn_weapon",    "Spawn holding the weapon set's first gun." },
-    { "mp_random_spawns",   "Players spawn at random points." },
+    { "mp_no_auto_aim",     "Auto-Aim off for everyone." },
+    { "mp_aim_lock",        "Keeps the crosshair in the center." },
+    { "mp_show_names",      "Your name in the corner of your screen." },
+    { "mp_overhead_names",  "Names above other players, grayed behind walls. 1st: only the leader's, at any distance. Team: only your team mates'." PORT_HOST_DECIDES },
+    { "mp_radar_height",    "Radar arrows show players above or below you." PORT_HOST_DECIDES },
+    { "mpcheat_highlight",  "Team games: every player glows in their team's color." PORT_HOST_DECIDES },
+    { "mpcheat_fix_body_height", "On (the original) stands other players' bodies on the floor below them. Off shows them falling and climbing ladders where they really are." PORT_HOST_DECIDES },
+    { "mp_3p_wide_top",     "With three players, P1 gets the whole top half." },
+    { "mp_always_crosshair", "A small dot where the gun is pointing." },
+    { "mp_fix_shootthrough", "Stops shots going through some walls." },
+    { "mp_spawn_weapon",    "Start with the weapon set's first gun." },
+    { "mp_random_spawns",   "Spawn at random points." },
     { "mp_head_roll",       "Camera tilt and breathing sway." },
-    { "mp_unlimited_explosions", "Up to 100 explosions at once." },
-    { "mp_ltk_health",      "One-hit kills in any mode." },
-    { "mp_no_armor",        "Removes body armor pickups." },
-    { "mp_hud_wide",        "Wide moves each view's HUD to its edges." },
-    { "mp_pillarbox",       "Plays the match in 4:3 with side bars." },
-    { "mp_friendly_fire",   "Team-mates can hurt each other." },
-    { "mp_invisibility",    "Every player is invisible." },
-    { "mp_dk_mode",         "Big heads and long arms for every player." },
-    { "mp_tiny_players",    "Every player is tiny." },
+    { "mp_unlimited_explosions", "Up to 100 explosions at once instead of 6." },
+    { "mp_ltk_health",      "One shot kills, in any mode." },
+    { "mp_no_armor",        "No body armor on the map." },
+    { "mp_hud_wide",        "Wide puts ammo and messages at the edges of each view." },
+    { "mp_pillarbox",       "Plays in 4:3 with black side bars." },
+    { "mp_player_windows",  "P2 to P4 each get their own window." },
+    { "mp_friendly_fire",   "Teammates can hurt each other." },
+    { "mp_invisibility",    "Everyone is invisible." },
+    { "mp_dk_mode",         "Big heads and long arms for everyone." },
+    { "mp_tiny_players",    "Everyone is tiny." },
     { "mp_paintball",       "Shots leave paint splats." },
     { "mp_no_radar",        "Hides the radar." },
     { "mp_turbo_mode",      "Everyone moves much faster." },
-    { "mp_unlimited_ammo",  "Guns never run out of ammo." },
+    { "mp_unlimited_ammo",  "Unlimited ammo for everyone." },
 
     /* MOUSE AND KEYBOARD */
     { "mouse",              "Look around with the mouse." },
@@ -259,6 +284,9 @@ static const struct PortOptHelp sHelp[] = {
     { "msaa",               "Smooths jagged edges. The intro logos always use at least 4x." },
     { "filter_2d",          "Smooths HUD and menu graphics." },
     { "maxfps",             "Frame rate cap." },
+    { "mine_switch_on_trigger", "After the last remote mine: Stock switches to the detonator, On Trigger waits for a Fire press." },
+    { "renderer",           "OpenGL, or Vulkan / Metal. Needs a restart." },
+    { "hdr",                "HDR on Vulkan / Metal. Needs a restart." },
     { "@apply",             "Applies the changes on this page." },
     { "@about",             "Build version, commit, timestamp and source links." },
     { "@enhanced_fonts_get", "Downloads the files named above from GitHub and uses them, or cancels, or switches fonts." },
@@ -279,17 +307,18 @@ static const struct PortOptHelp sHelp[] = {
     { "@ra_logout",         "Logs out and deletes the stored login. Asks first." },
 
     /* CLASSIC: what Classic Mode forces while it is on */
-    { "classic_res",        "Classic Mode renders 3D at the N64's 240 lines." },
+    { "classic_res",        "Classic Mode draws 3D at the N64's 240 lines." },
     { "classic_filter",     "Classic Mode uses N64-style 3-point texture filtering." },
     { "classic_aniso",      "Classic Mode sets anisotropy to 8x." },
-    { "classic_pacing",     "Classic Mode runs at the N64's own frame pacing." },
+    { "classic_pacing",     "Classic Mode uses the N64's own frame pacing." },
     { "classic_msaa",       "Classic Mode sets MSAA to 2x." },
     { "classic_mipmaps",    "Classic Mode turns mipmaps on." },
-    { "classic_filter2d",   "Classic Mode smooths HUD and menu graphics." },
-    { "classic_pillars",    "Classic Mode shows a 4:3 picture with side bars." },
+    { "classic_filter2d",   "Classic Mode smooths the HUD and menus." },
+    { "classic_pillars",    "Classic Mode shows 4:3 with side bars." },
     { "classic_hitches",    "Classic Mode adds the N64's loading pauses." },
-    { "classic_n64aa",      "Classic Mode blends edges like the N64's video chip." },
-    { "classic_composite",  "Classic Mode adds a composite TV cable look." },
+    { "classic_mono",       "Classic Mode plays effects in mono. Music stays stereo." },
+    { "classic_n64aa",      "Classic Mode blends edges like the N64." },
+    { "classic_composite",  "Classic Mode adds a composite cable look." },
 
     /* AUDIO */
     { "music_volume",       "How loud the music plays." },
@@ -299,17 +328,21 @@ static const struct PortOptHelp sHelp[] = {
     { "mute_unfocused",     "Mutes the game in the background." },
 
     /* CONTROL, the player pages and the rebind list */
-    { "@player",            "Set up this player's device, binds and controls." },
-    { "@input_device",      "Press, then press a button on the device this player uses." },
+    { "@player",            "This player's device, binds and controls." },
+    { "@input_device",      "Press, then press a button on this player's device." },
     { "@rebind",            "Change this device's buttons and keys." },
     { "@page_mousekb",      "Mouse look, sensitivity and keyboard options." },
-    { "@page_pad",          "Deadzones, trigger point, stick speed and rumble." },
-    { "@page_ctlgeneral",   "Detonate, weapon cycling, crouch and background input." },
-    { "@reset_binds",       "Puts every bind on this device back to default." },
-    { "@bind_mode",         "Port uses PC controls; N64 drives it as an N64 pad." },
+    { "@page_pad",          "Deadzones, trigger point and stick speed." },
+    { "@page_gyro",         "Aim by tilting the pad. Grayed out if the pad has no gyro." },
+    { "@page_haptics",      "Rumble, triggers, light and touchpad. Grayed out where the pad lacks them." },
+    { "@page_mpcheats",     "Solo cheats for this match. Not saved." },
+    { "@page_ctlgeneral",   "Mines, weapon cycling, crouch and background input." },
+    { "@reset_binds",       "Resets every bind on this device." },
+
+    { "@bind_mode",         "Port: PC controls with extra actions. N64: like the original controller." },
     { "@control_style",     "Rare's N64 control style for this pad." },
-    { "@bind_config",       "Loads a saved button layout for this pad." },
-    { "@manage_config",     "Saves the current layout, or deletes one you made." },
+    { "@bind_config",       "Load a saved button layout." },
+    { "@manage_config",     "Save this layout, or delete one you made." },
     { "@bind",              "Press, then a key or button to add. Del or hold to unbind." },
 
     /* the GAMEPLAY and AUDIO VISUAL pickers */
@@ -350,8 +383,10 @@ static const struct PortOptHelp sHelp[] = {
     { "@reset_page",        "Puts every setting on this page back to its default. Asks first." },
     { "@reset_all",         "Every setting on every page back to its default. Keeps binds, window, crash reports, updates." },
     { "@reset_general",     "General Settings back to their defaults, Rare's look and aim options too." },
-    { "@reset_hud",         "The HUD page back to its defaults, Crosshair Colour too." },
-    { "@reset_portopts",    "The Port Options page back to its defaults, Unlock All too." },
+    { "@reset_hud",         "The HUD page back to its defaults, Crosshair Color too." },
+    { "@reset_portopts",    "Port Options, Tweaks and Fixes back to their defaults, Unlock All too." },
+    { "@reset_tweaks",      "Tweaks back to its defaults, Skip Intro and LTK Difficulties too." },
+    { "@reset_fixes",       "Fixes back to its defaults." },
     { "@reset_mpopts",      "Multiplayer Options and its cheats back to their defaults." },
     { "@reset_ironsights",  "All seven Iron Sights pages back to their defaults." },
     { "@reset_is_aim",      "Aiming and Movement back to its defaults." },
@@ -362,13 +397,37 @@ static const struct PortOptHelp sHelp[] = {
     { "@reset_is_system",   "System back to its defaults: fonts, reflections, fog, texture pack. Crash reports stay." },
     { "@reset_is_graphics", "Graphics back to its defaults: the Vibrant Look and Tone Mapping." },
     { "@reset_is_achievements", "Achievements' pop-ups, marks and sound back to on. Your login stays." },
-    { "@reset_video",       "Video back to its defaults, Classic Mode off. The window size stays." },
+    { "@reset_video",       "Video and its pages back to their defaults, Classic Mode off. The window size stays." },
+    { "@reset_hd",          "HD Font back to its default." },
+    { "@reset_renderer",    "Widescreen and GPU Sync back to their defaults." },
     { "@reset_classic",     "Which parts Classic Mode applies, back to all of them." },
     { "@reset_audio",       "Volumes and sound options back to their defaults." },
     { "@reset_mousekb",     "Mouse look, sensitivity and P1 Hybrid Input back to their defaults." },
     { "@reset_pad",         "Deadzones, trigger, stick speed and rumble, and every pad's own rows. Binds stay." },
+    { "@reset_haptics",     "Rumble, triggers, light and touchpad back to their defaults." },
+    { "@reset_gyro",        "Gyro Aiming back to its defaults." },
     { "@reset_ctlgeneral",  "General Control Options back to their defaults." },
+    { "@page_tweaks",       "Changes from the original game." },
+    { "@page_fixes",        "Fixes for bugs in the original game." },
+    { "@page_hd",           "Text drawn from your own font files." },
+    { "@page_renderer",     "Widescreen, GPU Sync, renderer and HDR." },
 };
+
+/** GE_HELPAUDIT (front.c): every entry, to find lines too long for the sheet font. */
+s32 portOptHelpCount(void)
+{
+    return (s32) (sizeof(sHelp) / sizeof(sHelp[0]));
+}
+
+const char *portOptHelpAt(s32 i, const char **key)
+{
+    if (i < 0 || i >= portOptHelpCount())
+    {
+        return NULL;
+    }
+    *key = sHelp[i].key;
+    return sHelp[i].text;
+}
 
 /** The help line for a row's key, or NULL (no box). padN_ keys read as pad1_. */
 const char *portOptHelp(const char *key)

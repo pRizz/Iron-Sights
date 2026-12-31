@@ -143,6 +143,7 @@ static const struct PortWatchRowDef sPortOpts[] = {
     { PWROW_OPT,       "setting_help",       NULL, 0, 0 },   /* the folder's help box; never drawn on the watch */
     { PWROW_SUBSCREEN, NULL, "Tweaks\n", PORTWATCH_TWEAKS, 0 },
     { PWROW_SUBSCREEN, NULL, "Fixes\n",  PORTWATCH_FIXES,  0 },
+    PWROW_RESET(PORT_RESET_PORTOPTS),   /* FORK-103 */
     { PWROW_BACK,      NULL, "Back\n", 0, 0 },
 };
 /* PORT OPTIONS' two sub-pages, as front.c port_sheet_rows_tweaks / _fixes */
@@ -153,7 +154,7 @@ static const struct PortWatchRowDef sTweaks[] = {
     { PWROW_OPT,       "more_guard_heads",   NULL, 0, 0 },
     { PWROW_OPT,       "cheat_hints",        NULL, 0, 0 },
     { PWROW_OPT,       "mp_char_hires",      NULL, 0, 0 },   /* character pictures unfiltered */
-    { PWROW_OPT,       "skip_intro",         NULL, 0, 0 },   /* legal screen -> the folders */
+    { PWROW_OPT,       "skip_intro",         NULL, 0, 0 },   /* legal screen -> the folders (FORK-121) */
     { PWROW_OPT,       "difficulty_presets", NULL, 0, 0 },   /* License to Kill / Dark LTK rows */
     { PWROW_OPT,       "outro_hold",         NULL, 0, 0 },
     { PWROW_OPT,       "distance_fading",    NULL, 0, 0 },
@@ -164,6 +165,7 @@ static const struct PortWatchRowDef sTweaks[] = {
     { PWROW_OPT,       "mouse_auto_aim",     NULL, 0, 0 },   /* the folder's row too */
 #endif
     { PWROW_OPT,       "random_blood",       NULL, 0, 0 },   /* PR #114: random blood colours (with the Paintball cheat) */
+    PWROW_RESET(PORT_RESET_TWEAKS),   /* FORK-103 */
     { PWROW_BACK,      NULL, "Back\n", 0, 0 },
 };
 static const struct PortWatchRowDef sFixes[] = {
@@ -172,7 +174,7 @@ static const struct PortWatchRowDef sFixes[] = {
     { PWROW_OPT,       "fix_xenia_time",     NULL, 0, 0 },
     { PWROW_OPT,       "fix_cradle_trevelyan", NULL, 0, 0 },
     { PWROW_OPT,       "fix_body_height",    NULL, 0, 0 },
-    PWROW_RESET(PORT_RESET_PORTOPTS),   /* FORK-103 */
+    PWROW_RESET(PORT_RESET_FIXES),   /* FORK-103 */
     { PWROW_BACK,      NULL, "Back\n", 0, 0 },
 };
 /* IRON SIGHTS: the folder's Iron Sights page and subsections (front.c
@@ -347,7 +349,6 @@ static const struct PortWatchRowDef sIsSystem[] = {
     { PWROW_OPT,       "crash_reporting",  NULL, 0, 0 },
 #endif
     { PWROW_OPT,       "show_debug_pos",   NULL, 0, 0 }, /* FORK-084 */
-    { PWROW_OPT,       "skip_intro",       NULL, 0, 0 }, /* FORK-121 */
     { PWROW_SUBSCREEN, NULL, "What's New\n", PORTWATCH_IS_WHATSNEW, 0 },   /* FORK-117 */
     PWROW_RESET(PORT_RESET_IS_SYSTEM),   /* FORK-103 */
     { PWROW_BACK,      NULL, "Back\n", 0, 0 },
@@ -503,6 +504,8 @@ static const struct PortWatchRowDef sIsReset[] = {
     PWROW_RESET(PORT_RESET_GENERAL),
     PWROW_RESET(PORT_RESET_HUD),
     PWROW_RESET(PORT_RESET_PORTOPTS),
+    PWROW_RESET(PORT_RESET_TWEAKS),
+    PWROW_RESET(PORT_RESET_FIXES),
     PWROW_RESET(PORT_RESET_MPOPTS),
     PWROW_RESET(PORT_RESET_IRONSIGHTS),
     PWROW_RESET(PORT_RESET_IS_AIM),
@@ -516,10 +519,16 @@ static const struct PortWatchRowDef sIsReset[] = {
     PWROW_RESET(PORT_RESET_IS_ACHIEVEMENTS),   /* FORK-136 */
 #endif
     PWROW_RESET(PORT_RESET_VIDEO),
+#if !defined(GE_TVOS) && !defined(__EMSCRIPTEN__)   /* FORK-148: portSettingsResetHere */
+    PWROW_RESET(PORT_RESET_HD),
+#endif
+    PWROW_RESET(PORT_RESET_RENDERER),
     PWROW_RESET(PORT_RESET_CLASSIC),
     PWROW_RESET(PORT_RESET_AUDIO),
     PWROW_RESET(PORT_RESET_MOUSEKB),
     PWROW_RESET(PORT_RESET_PAD),
+    PWROW_RESET(PORT_RESET_HAPTICS),
+    PWROW_RESET(PORT_RESET_GYRO),
     PWROW_RESET(PORT_RESET_CTLGENERAL),
     { PWROW_BACK,   NULL, "Back\n", 0, 0 },
 };

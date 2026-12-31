@@ -109,8 +109,8 @@ export default async function(options) {
     );
     const overlay = page.locator('.touch-controls');
     // Harness screens start in a menu context: plain menus, 007's hold-to-set,
-    // or multiplayer Player Options' seating wait.
-    await expect(overlay).toHaveAttribute('data-context', /^(navigation|hold|assign)$/);
+    // or multiplayer Player Options, at a seat's wait or already at its panels.
+    await expect(overlay).toHaveAttribute('data-context', /^(navigation|hold|assign|pad)$/);
     const bounds = await page.locator('#canvas').boundingBox();
     assert.ok(bounds);
     const band = Math.min(bounds.width, (bounds.height * 4) / 3);
@@ -220,7 +220,11 @@ export default async function(options) {
     };
 }
 
+// MIDAS_ONLY=name,erase runs those steps alone.
+const only = (process.env.MIDAS_ONLY || '').split(',').filter(Boolean);
+
 async function scenario(menu, name, run) {
+    if (only.length && !only.includes(name)) return;
     const session = await boot(menu, name);
     try {
         await session.shot('sheet');
@@ -364,7 +368,8 @@ try {
         },
     );
 
-    // Player Options: each seat's wait skips on Cancel, then the panels, which
+    // Player Options: a seat that waits (none does while every player has a
+    // device) skips on Cancel, then the panels, which
     // only a pad drives, get the on-screen D-pad, A, B and Start.
     await scenario('xplayers2,900', 'ppo', async ({ page, overlay, shot }) => {
         // Seats without a free device skip natively; each one that waits skips on Cancel.
@@ -376,7 +381,6 @@ try {
             assert.ok(Date.now() - started < 3000, 'a seat skips at once');
             skipped++;
         }
-        assert.ok(skipped >= 1, 'player 1 seat waited and was skipped');
         await expect(overlay).toHaveAttribute('data-context', 'pad');
         await expect(page.locator('.touch-menu-surface')).toHaveCount(0);
         await page.waitForTimeout(300);
@@ -432,10 +436,10 @@ try {
         async ({ overlay, screen, fingerTap, read32, write32, read8, write8, shot }) => {
             const selected = symbol('folder_selected_for_deletion');
             const choice = symbol('folder_selected_for_deletion_choice');
-            // The optimizer keeps the flag as one byte and splits the box array
-            // into scalars named port_erase_box.N.
+            // An s32 flag and s32[2][4], shared by two files so kept whole.
             const valid = symbol('port_erase_box_valid');
-            const box = (n) => symbol(`port_erase_box\.${n}`);
+            const boxes = symbol('port_erase_box');
+            const box = (n) => boxes + n * 4;
             const arm = async () => {
                 await write8(valid, 0);
                 await write32(choice, 1);
@@ -474,7 +478,9 @@ try {
     assert.deepEqual(errors, []);
     await writeFile(resolve(output, 'report.json'), JSON.stringify(report, null, 2));
     console.log(
-        'Touch Options: list scroll/close, bind cancel/unbind, device-wait cancel, 007 hold-drag, multiplayer list and Player Options pad, phone-keyboard naming, and Erase taps passed.',
+        only.length
+            ? `Touch Options: ${only.join(', ')} passed.`
+            : 'Touch Options: list scroll/close, bind cancel/unbind, device-wait cancel, 007 hold-drag, multiplayer list and Player Options pad, phone-keyboard naming, and Erase taps passed.',
     );
 } finally {
     await browser.close();

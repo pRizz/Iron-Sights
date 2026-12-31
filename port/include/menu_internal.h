@@ -58,6 +58,31 @@ enum { PORT_SHEET_GAMEPLAY, PORT_SHEET_CONTROL, PORT_SHEET_DISPLAY, PORT_SHEET_C
        /* RANDOM ARENAS: Random's pool and its Mirror / Tweaked switches, opened by the ? frame of
         * the arena grid (front.c "RANDOM'S POOL"); rows are SHROW_SOUNDTRACK's, served by front.c */
        PORT_SHEET_MPRANDOM,
+       /* IRON SIGHTS: every setting this fork adds, in subsections opened from
+        * the Iron Sights page (scripts/port/test_settings_placement.py) */
+       PORT_SHEET_IRONSIGHTS, PORT_SHEET_IS_AIM, PORT_SHEET_IS_FEEDBACK, PORT_SHEET_IS_HUD,
+       PORT_SHEET_IS_SYSTEM, PORT_SHEET_IS_ENEMIES,   /* Enemies: FORK-081 */
+       PORT_SHEET_IS_CHALLENGES,                      /* Challenges: FORK-141 */
+       /* ENHANCED FONTS (FORK-052) and HD TEXTURES (FORK-053): downloads the
+        * player starts, opened from System (port_download_page.h) */
+       PORT_SHEET_IS_FONTS, PORT_SHEET_IS_HDTEX, PORT_SHEET_IS_CUSTOMTEX,
+       /* GRAPHICS (FORK-082): Tone Mapping, HDR Output, Baked Lighting */
+       PORT_SHEET_IS_GRAPHICS,
+       /* UPDATES (FORK-095): the updater's mode, status and buttons, under System */
+       PORT_SHEET_IS_UPDATES,
+       /* RESET SETTINGS (FORK-103): every setting, or one page's, back to its default */
+       PORT_SHEET_IS_RESET,
+       /* WHAT'S NEW (FORK-117): WHATS_NEW.md's lines, the unread ones first; opened
+        * from System, or from the file-select notice, which it goes back to */
+       PORT_SHEET_IS_WHATSNEW,
+       /* ACHIEVEMENTS (FORK-136, RA-004): the RetroAchievements account, the
+        * achievement list, and the pop-up and sound settings. Only a build with
+        * GE_RETROACHIEVEMENTS has a row that opens them. */
+       PORT_SHEET_IS_ACHIEVEMENTS, PORT_SHEET_IS_RA_ACCOUNT, PORT_SHEET_IS_RA_LIST,
+       /* one group of the list (a mission's achievements, the earned): the
+        * list is an index whose rows open it. A row's page number is
+        * PORT_SHEET_COUNT plus the group, which portRaMenuGroupOpen takes. */
+       PORT_SHEET_IS_RA_GROUP,
        PORT_SHEET_COUNT };
 
         /* GAMEPLAY OPTIONS is not drawn: the two-column sheet has no heading.
@@ -84,6 +109,7 @@ enum { PORT_SHEET_GAMEPLAY, PORT_SHEET_CONTROL, PORT_SHEET_DISPLAY, PORT_SHEET_C
 #define PORT_SHEET_LIST_PAD   4
 #define PORT_SHEET_COL_PENDING 0xA00000FF /* a picked-but-not-applied value, and APPLY while one waits */
 #define PORT_SHEET_COL_DIM     0x70       /* an unavailable row */
+#define PORT_SHEET_COL_NOTE    0xA0       /* a page's description, lighter than its rows (FORK-052) */
 #define PORT_SHEET_COL_LIST_EDGE 0x000000C0
 #define PORT_SHEET_COL_LIST_BG   0xEDE4C4FF /* opaque paper, so the rows under the list do not show through */
 #define PORT_SHEET_COL_LIST_LIVE 0x00000032 /* the value in use: the folder's own highlight band */
@@ -133,7 +159,11 @@ enum { SHROW_OPT, SHROW_RES, SHROW_XHAIR, SHROW_LAYOUT, SHROW_SAVELAYOUT, SHROW_
        SHROW_RESETBINDS, /* the rebind page's Reset to Default */
        SHROW_COLBREAK, /* two-column sheets: the rows after it start the right column (no row of its own) */
        SHROW_SOUNDTRACK, /* SOUNDTRACK: bind -1 the mode, -2 Select All, -3 Randomize, else a track number (port_soundtrack.h) */
-       SHROW_HEADING /* a column's heading (Gameplay Options): its label over a rule, takes no input */ };
+       SHROW_HEADING, /* a column's heading (Gameplay Options): its label over a rule, takes no input */
+       SHROW_ABOUT, /* the fork's About: opens a page in the system's browser */
+       SHROW_INFO,     /* FORK-052: a line of a download page's description - text, takes no input */
+       SHROW_DLACT,    /* FORK-052: a download page's action; bind 0 = download / cancel / use, 1 = remove */
+       SHROW_RESETPAGE /* FORK-103: Reset This Page, or a Reset Settings row; bind = PORT_RESET_* */ };
 
 extern const char *portInputDeviceLabel(s32 dev);
 
@@ -191,7 +221,14 @@ struct PortSheetRow { s32 kind; const char *key; const char *label; s32 page; };
 
 #define PORT_OSK_COLS     10
 #define PORT_OSK_CHARROWS 4
+#ifdef GE_TVOS
+/* TV-003: no "type with keyboard" row. On tvOS it raised the system keyboard,
+ * which the remote's presses never reach (the game takes them), so nothing
+ * could be typed or the keyboard left. */
+#define PORT_OSK_ROWS     5
+#else
 #define PORT_OSK_ROWS     6      /* 4 character rows + the wide row + "type with keyboard" */
+#endif
 #define PORT_OSK_ROW_WIDE 4
 #define PORT_OSK_ROW_TYPE 5
 /* Names are capped at 21 characters (+ terminator), deliberately more than the
@@ -201,24 +238,28 @@ struct PortSheetRow { s32 kind; const char *key; const char *label; s32 page; };
 /* ...but a chat line is longer (Murk: the pad's chat was cut at 22): the
  * buffer holds the chat limit, and each open says its own cap
  * (port_osk_maxlen; portOskOpenLong). The field scrolls as it always did. */
+#ifdef GE_RETROACHIEVEMENTS
+#define PORT_OSK_BUF      128        /* FORK-136: a password */
+#else
 #define PORT_OSK_BUF      (80 + 2)   /* NET_CHAT_MAX + the terminator, + 1 spare */
+#endif
 /* What the field shows when the head of the name has scrolled off. The
  * keyboard cannot type '<' - its charset is 0-9 A-Z space ? ! . - so this can
  * never be mistaken for part of the name, which a leading "..." could be. */
 #define PORT_OSK_MORE     "<"
 
-#define PORT_OSK_CHARS (portOskSmallFont() ? ptrFontBankGothicChars : ptrFontZurichBoldChars)
-#define PORT_OSK_FONT  (portOskSmallFont() ? ptrFontBankGothic : ptrFontZurichBold)
+#define PORT_OSK_CHARS (portOskSmall() ? ptrFontBankGothicChars : ptrFontZurichBoldChars)
+#define PORT_OSK_FONT  (portOskSmall() ? ptrFontBankGothic : ptrFontZurichBold)
 /* The cell is 20 wide in both fonts, so the name field (always drawn in the
  * frontend font) has room for twelve of the widest glyph. Only the width is
  * shared; the small font keeps its shorter cells so the panel fits a
  * split-screen viewport. */
 #define PORT_OSK_CELL_W 20
-#define PORT_OSK_CELL_H (portOskSmallFont() ? 11 : 15)
+#define PORT_OSK_CELL_H (portOskSmall() ? 11 : 15)
 /* the head holds the title and the name field, and the FIELD IS ALWAYS THE
  * FRONTEND FONT, so there has to be room for that font even when the grid
  * is drawn in the small one */
-#define PORT_OSK_HEAD   (portOskSmallFont() ? 32 : 36)
+#define PORT_OSK_HEAD   (portOskSmall() ? 32 : 36)
 #define PORT_OSK_PAD    8   /* panel edge to the first cell */
 #define PORT_OSK_COL_CAPS     0xA00000A0  /* caps is on */
 #define PORT_OSK_COL_CAPS_HOT 0xD00000E0  /* ...and pointed at */
@@ -407,6 +448,11 @@ s32 portSheetRowDisabled(s32 row);
 const char *portSheetValueText(s32 row, s32 *colour);
 const char *portSheetLabel(s32 row);
 s32 portOskSmallFont(void);
+s32 portOskSmall(void);              /* FORK-136: 0 while a login's keyboard is up */
+#ifdef GE_RETROACHIEVEMENTS
+void portOskOpenExt(const char *title, const char *start, s32 limit, s32 masked);
+void portOskShowSymbols(void);       /* GE_OSK=symbols: a picture of the marks' layer */
+#endif
 s32 portOskInkY(s32 boxTop, s32 boxH, char sample);
 s32 portNavStickDir(s32 player);
 void portOskCursorFollow(void);
@@ -418,6 +464,8 @@ s32 portOskTick(void);
 Gfx *portOskDraw(Gfx *DL);
 void portSheetListCloseNow(void);
 s32 portSheetListOpenRow(void);
+s32 portSheetListTakesInput(void);
+s32 portWsetListTakesInput(void);
 s32 portListAnimStep(f32 *field, f32 *anim, s32 closing);
 void portSheetLeave(s32 tohub);
 void init_menu1C_portsheet(void);

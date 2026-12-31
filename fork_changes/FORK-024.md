@@ -706,8 +706,7 @@ whose focus code now calls SDL 3.4.18's internals.
   `src/game/front.c` again. UPS-002 had carried it into
   `src/game/ups_menus_front.c` beside copies of two of `front.c`'s
   variables that nothing sets, so the page was never told and never showed
-  Import Save and Export Save. Those copies, and four more unused ones
-  there, are left for the menus' stage.
+  Import Save and Export Save. That file is gone since UPS-007 (2026-12-31).
 - **Fullscreen.** In a page the game no longer asks SDL for fullscreen.
   SDL3's own borderless mode, which the branch uses on Windows and Linux,
   puts the canvas alone in the browser's fullscreen at the player's next

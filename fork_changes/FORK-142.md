@@ -164,3 +164,10 @@ hidden window on SDL's dummy video driver and asserts that typing is active
 on it. No case was dropped; the paste cases still use the dummy driver's
 own clipboard. It passes at 32 and 64 bits in the branch's image (GCC 13;
 not run under clang). The text above describes `main`.
+
+On the `upstream-1.1.0` branch (FORK-148, UPS-007, 2026-12-31) there is
+one on-screen keyboard, upstream's `port/src/menu_osk.c`, which had taken in
+most of this. The fork's additions are put back on it: typing without
+pressing Type With Keyboard first, paste, and the account's fields
+(FORK-136). Upstream draws the cursor over an open keyboard and lets the
+mouse alone move it, where `main` hides it.

@@ -3,9 +3,11 @@
 
 port/src/port_settings_reset.c lists, for each menu page, the keys its Reset
 This Page row puts back. Each list must hold every setting that page shows in
-the Options folder (src/game/front.c port_sheet_rows_*) and on the watch
+the Options folder (port/src/menu_sheet.c port_sheet_rows_*) and on the watch
 (port/src/port_watchpages.c), except the keys it never resets (sResetNever),
-and may add only keys that no page shows (mipmaps). A page that shows settings
+and may add only keys that no page shows (mipmaps). A section may take in the
+pages under its own (RESET_PAGES): their keys count as its own, since the watch
+shows them on one page. A page that shows settings
 and has no section fails, so a new page gets its reset. Every section's help
 line must exist in port/src/port_option_help.c.
 
@@ -28,6 +30,8 @@ SECTION_PAGES = {
     'sResetGeneral': (['port_sheet_rows_general'], ['sGenSettings']),
     'sResetHud': (['port_sheet_rows_hud'], ['sHud']),
     'sResetPortOpts': (['port_sheet_rows_portopts'], ['sPortOpts']),
+    'sResetTweaks': (['port_sheet_rows_tweaks'], ['sTweaks']),
+    'sResetFixes': (['port_sheet_rows_fixes'], ['sFixes']),
     'sResetMpOpts': (['port_sheet_rows_mpopts'], []),
     'sResetIsAim': (['port_sheet_rows_is_aim'], ['sIsAim']),
     'sResetIsFeedback': (['port_sheet_rows_is_feedback'], ['sIsFeedback']),
@@ -38,15 +42,20 @@ SECTION_PAGES = {
     'sResetIsGraphics': (['port_sheet_rows_is_graphics'], ['sIsGraphics']),
     'sResetIsAchievements': (['port_sheet_rows_is_achievements'], ['sIsAchievements']),
     'sResetVideo': (['port_sheet_rows_video'], ['sVideo']),
+    'sResetHd': (['port_sheet_rows_hd'], []),
+    'sResetRenderer': (['port_sheet_rows_renderer'], []),
     'sResetClassic': (['port_sheet_rows_classic'], []),
     'sResetAudio': (['port_sheet_rows_audio'], ['sAudio']),
     'sResetMouseKb': (['port_sheet_rows_mousekb'], ['sControllerMoreMouse']),
     'sResetPad': (['port_sheet_rows_pad'], ['sControllerPad', 'sControllerExtras', 'sControllerMoreN64']),
+    'sResetHaptics': (['port_sheet_rows_haptics'], []),
+    'sResetGyro': (['port_sheet_rows_gyro'], []),
     'sResetCtlGeneral': (['port_sheet_rows_ctlgeneral'], ['sCtlGeneral']),
 }
 
 KEY_LIST = re.compile(r'static const char \*const (sReset\w+)\[\] = \{(.*?)\};', re.S)
 STRING = re.compile(r'"([a-z0-9_]+)"|\bRESET_XHAIR\b')
+SECTION_ROW = re.compile(r'\[(PORT_RESET_\w+)\]\s*=\s*\{[^\n]*?RESET_KEYS\((\w+)\)(?:, RESET_PAGES\((\w+), (\w+)\))?')
 HELP_KEY = re.compile(r'"(@reset_\w+)"')
 FOLDER_XHAIR = re.compile(r'\{\s*SHROW_XHAIR\b')
 WATCH_XHAIR = re.compile(r'\{\s*PWROW_XHAIR\b')
@@ -59,6 +68,13 @@ def key_lists(source):
         body = re.sub(r'/\*.*?\*/', '', body, flags=re.S)
         lists[name] = [m.group(1) or XHAIR for m in STRING.finditer(body)]
     return lists
+
+
+def sub_sections(source):
+    """{section's list: the lists of the pages under it}, from the section table's RESET_PAGES."""
+    rows = SECTION_ROW.findall(source)
+    lists = {section: name for section, name, *_ in rows} | {"PORT_RESET_ALL": None}
+    return {name: [lists[page] for page in pages if page and lists[page]] for _, name, *pages in rows}
 
 
 def page_keys(source, table, key, xhair):
@@ -77,6 +93,7 @@ def reset_errors(options, lists, folder, watch, help_source, reset_source):
     never = set(lists.get('sResetNever', []))
     sections = {name: keys for name, keys in lists.items() if name != 'sResetNever'}
     known = options | {XHAIR}
+    under = sub_sections(reset_source)
     shown_by = {}
     for menu, pages in (('folder', folder), ('watch', watch)):
         for name, keys in pages.items():
@@ -99,7 +116,8 @@ def reset_errors(options, lists, folder, watch, help_source, reset_source):
             own |= pages[table]
             mapped.add(table)
         keys = set(sections[name])
-        for key in sorted(own - keys - never):
+        below = set().union(*(sections.get(page, []) for page in under.get(name, [])))
+        for key in sorted(own - keys - below - never):
             errors.append(f'{name} leaves out {key}, which its page shows')
         for key in sorted(keys - known):
             errors.append(f'{name} names {key}, which is not an option key')
@@ -120,17 +138,16 @@ def reset_errors(options, lists, folder, watch, help_source, reset_source):
 # Findings held while upstream 1.1.0 is merged on its branch (FORK-148), as in
 # settings_placement.py (MERGE_HELD there says how the list is kept honest).
 MERGE_HELD = {
-    'sFixes shows fix_body_height, fix_cradle_trevelyan, fix_shootthrough, fix_xenia_time, true_enemy_rockets '
-    'but no reset section covers it':
-        "upstream 1.1.0's new watch page. Its option rows came with the Rendering commit (UPS-005); the folder's "
-        "page of the same name, which its reset section and its Reset This Page row have to cover too, comes "
-        "with upstream's Menus commit (d3a70df8, UPS-007)",
-    'sTweaks shows cheat_hints, difficulty_presets, distance_fading, fast_pause, high_lod, more_bullet_holes, '
-    'more_guard_heads, mouse_auto_aim, mp_char_hires, outro_hold, pickup_any_pitch, random_blood, skip_intro, '
-    'unlimited_explosions, watch_static but no reset section covers it':
-        "upstream 1.1.0's new watch page. Its option rows came with the Rendering commit (UPS-005); the folder's "
-        "page of the same name, which its reset section and its Reset This Page row have to cover too, comes "
-        "with upstream's Menus commit (d3a70df8, UPS-007)",
+    'port_sheet_rows_mpcheats shows mpcheat_10x_health, mpcheat_2x_armor, mpcheat_2x_grenade, '
+    'mpcheat_2x_health, mpcheat_2x_hunt_knife, mpcheat_2x_laser, mpcheat_2x_rcp90, mpcheat_2x_rocket, '
+    'mpcheat_2x_throw_knife, mpcheat_all_guns, mpcheat_dk_mode, mpcheat_enemy_ff, mpcheat_enemy_rockets, '
+    'mpcheat_extra_weapons, mpcheat_fast_anim, mpcheat_gold_pp7, mpcheat_golden_gun, mpcheat_infinite_ammo, '
+    'mpcheat_invincibility, mpcheat_invisibility, mpcheat_laser, mpcheat_line_mode, mpcheat_magnum, '
+    'mpcheat_max_ammo, mpcheat_no_radar, mpcheat_paintball, mpcheat_silver_pp7, mpcheat_slot_1, '
+    'mpcheat_slot_22, mpcheat_slot_25, mpcheat_slot_5, mpcheat_slot_6, mpcheat_slow_anim, '
+    'mpcheat_sniper_rocket, mpcheat_tiny, mpcheat_turbo, mpcheat_unlock_doors but no reset section covers it':
+        "upstream 1.1.0's multiplayer Cheats page. Nothing in the fork opens it yet: it comes with the multiplayer "
+        "set-up (UPS-010), which gives it a reset section and its row",
 }
 
 

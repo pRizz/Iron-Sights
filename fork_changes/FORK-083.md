@@ -223,3 +223,10 @@ difficulty-page row, marks and debrief badge in
 **Input idioms:** the difficulty-page row uses the page's own cursor and confirm,
 which every supported input sends; the two settings are ordinary toggle rows in
 both menus. No input is left unsupported.
+
+On the `upstream-1.1.0` branch (FORK-148, UPS-007, 2026-12-31) the
+difficulty page can have six rows: upstream's LTK Difficulties setting adds
+License to Kill and Dark LTK between 00 Agent and 007. The headshot column,
+the cheat badge and the line of settings under the list then move to rows 22
+apart (`port/include/port_difficulty_rows.h`). With the setting off, the
+default, the page is the same picture as before.

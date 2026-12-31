@@ -74,7 +74,8 @@ lists the X11, OpenGL, ALSA and udev headers that `libsdl2-dev` used to
 bring. Two things are skipped on this branch alone, each with a comment
 naming the stage that removes the condition: the Mac test job, whose trees
 still name SDL2 (UPS-004), and `test_tvos_menu_rows.py`, whose rows are in
-the carried menu files (UPS-007). Every command of the harness leg and
+the carried menu files (UPS-007, whose
+merge took the condition out again on 2026-12-31). Every command of the harness leg and
 the link leg was first run in the branch's image: all pass but that test
 and five commands that ask git about the checkout, which the image's git
 cannot read from a linked worktree and which pass with the host's Python

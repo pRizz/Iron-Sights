@@ -143,3 +143,10 @@ off the picture is the same as before.
 `scripts/port/option_owners.py` (FORK-148) fails when upstream's code answers
 a key of the fork's first. Which page of upstream's menus shows the row is
 the owner's, at UPS-007.
+
+On the `upstream-1.1.0` branch (FORK-148, UPS-007, 2026-12-31) the
+row is on upstream's page, Port Options > Tweaks, in both menus, and gone
+from Iron Sights > System (owner decision, with UPS-007's plan). The saved
+setting, its default and its code are as before. Reset This Page on Tweaks
+puts it back to its default, not the one on System. The text above gives
+`main`'s menu path.

@@ -560,3 +560,11 @@ their iPad on 2026-12-30.
 steps of `touch-options-audit.mjs` pass too; that audit's Player Options step
 fails on the published game as well, whose seats no longer wait, and its bind
 and device steps were not run.
+
+On the `upstream-1.1.0` branch (FORK-148, UPS-007, 2026-12-31)
+upstream's Options pages open a list for a number (Music, FX, sensitivities)
+where they opened the held-A slider; browser touch has that list's arrows and
+Cancel already. This fork's own pages (Iron Sights and below) keep the
+slider, whose effect shows while it moves: `portSheetListCount` in
+`port/src/menu_sheet.c` asks which page is up. `touch-slider-audit.mjs` edits
+Iron Sights > Graphics > Clarity now (`MIDAS_SLIDER_Y=180`), not Music.

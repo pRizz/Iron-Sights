@@ -3813,3 +3813,11 @@ the updater's files, calls SDL3 as they do: `<SDL3/SDL.h>`, and
 `SDL_ShowSimpleMessageBox` returning true when the box was shown. The
 32-bit Windows game builds with it with no warning; the dialog was not
 opened in a run, and `test_update.sh` was not rerun.
+
+On the `upstream-1.1.0` branch (FORK-148, UPS-007, 2026-12-31) the
+whole game is compiled with `GE_UPDATER` where the updater is built, no
+longer a list of files. The list had missed `port/src/menu_sheet.c`, which
+upstream split off `front.c`, so on that branch Iron Sights > System had no
+Updates row in the Options folder from UPS-002 until this change. The watch's
+page, the startup check and the install were on the list and were not
+affected.

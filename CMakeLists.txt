@@ -1133,14 +1133,11 @@ if(GE_VIDEO)
     # build number from the environment (scripts/port/update_fixture.py).
     option(GE_UPDATE_TEST "In-game updater test build: honour GE_UPDATE_TEST_* (never shipped)" OFF)
     if(NOT EMSCRIPTEN AND NOT GE_XBOX AND NOT GE_COMPARE AND (NOT APPLE OR GE_MAC_UPDATER_BUILT))
-        # Only the files with its hooks need to know it is there: the
-        # startup hooks, the Updates option, the per-frame pump (boss.c's
-        # main loop) and the two menus' Updates pages (UPD-003).
-        set_property(SOURCE ${CMAKE_SOURCE_DIR}/port/src/main.c ${CMAKE_SOURCE_DIR}/port/src/port_startup.c
-            ${CMAKE_SOURCE_DIR}/port/src/video.c ${CMAKE_SOURCE_DIR}/port/src/port_options.c
-            ${CMAKE_SOURCE_DIR}/port/src/port_watchpages.c ${CMAKE_SOURCE_DIR}/src/game/front.c
-            ${CMAKE_SOURCE_DIR}/src/boss.c
-            APPEND PROPERTY COMPILE_DEFINITIONS GE_UPDATER=1)
+        # Every file of the game gets it, not a list of those with its hooks
+        # (UPS-007): when upstream split front.c and video.c, the parts that
+        # took the hooks were not on the list, and the Options folder lost
+        # its Updates page without a word.
+        add_compile_definitions(GE_UPDATER=1)
         if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND GE_POINTER_BITS EQUAL 32)
             # As ge_hd_textures: i686 stat fails (EOVERFLOW) on a file with a
             # 64-bit inode number (btrfs, XFS, network and container mounts),
@@ -1191,21 +1188,10 @@ if(GE_VIDEO)
         message(FATAL_ERROR "GE_RETROACHIEVEMENTS=ON is for Windows, Linux, macOS and Apple TV builds, never a browser or Xbox build, never a comparison build, never a lab")
     endif()
     if(GE_RETROACHIEVEMENTS)
-        # Only the files with its hooks need to know it is there: the ROM's
-        # hash (romdata.c), the per-tick call and the pop-ups (boss.c), the
-        # console's `ra` command (port_console.c), a Suspend Point's copy
-        # of the set's progress (port_state.c), and the Achievement
-        # Challenges control: its action (joy_port.c), its name on a
-        # controller (input_pc.c) and its Controls row (port_watchpages.c).
-        # RA-004: the Achievements pages in the Options folder (front.c) and
-        # on the watch (port_watchpages.c), and their three settings' rows
-        # (port_options.c).
-        set_property(SOURCE ${CMAKE_SOURCE_DIR}/port/src/romdata.c ${CMAKE_SOURCE_DIR}/src/boss.c
-            ${CMAKE_SOURCE_DIR}/port/src/port_console.c ${CMAKE_SOURCE_DIR}/port/src/port_state.c
-            ${CMAKE_SOURCE_DIR}/port/src/joy_port.c ${CMAKE_SOURCE_DIR}/port/src/input_pc.c
-            ${CMAKE_SOURCE_DIR}/port/src/port_watchpages.c
-            ${CMAKE_SOURCE_DIR}/src/game/front.c ${CMAKE_SOURCE_DIR}/port/src/port_options.c
-            APPEND PROPERTY COMPILE_DEFINITIONS GE_RETROACHIEVEMENTS=1)
+        # Every file of the game gets it, as GE_UPDATER above and for the same
+        # reason; port_joyport.h and menu_internal.h also size shared tables
+        # by it, so two files that disagree read past an end.
+        add_compile_definitions(GE_RETROACHIEVEMENTS=1)
         set_property(SOURCE ${CMAKE_SOURCE_DIR}/port/src/port_ra_client.c ${CMAKE_SOURCE_DIR}/port/src/port_ra_report.c
             ${CMAKE_SOURCE_DIR}/port/src/port_ra_play.c ${CMAKE_SOURCE_DIR}/port/src/port_ra_console.c
             ${CMAKE_SOURCE_DIR}/port/src/port_ra_menu.c ${CMAKE_SOURCE_DIR}/port/src/port_ra_badges.c
