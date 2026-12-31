@@ -7,9 +7,9 @@ lights", on the `upstream-1.1.0` branch. It follows
 [UPS-005](upstream_1_1_0_ups_005.md).
 
 **Status:** accepted by the owner on 2026-12-30 with its recommendations.
-Tasks 1 to 6 are done on the branch the same day, and the Windows x64 play
-folder is ready ([what was done](#what-was-done)). The owner's play with a
-controller, and the record of it, are left.
+Done on the branch the same day: Tasks 1 to 6, then the owner's play on
+Windows x64 with a DualSense, which found no fault
+([what was done](#what-was-done)).
 
 **What the measuring found** ([What was measured](#what-was-measured)): this
 is a small merge. Eight files conflict, and a trial of it built for 32-bit
@@ -280,6 +280,24 @@ controller's adapter. The Linux packages were not rebuilt.
 checkout has build 1455 of `d933ee58`. Only the program's files were
 replaced; the owner's saves, settings and controller records there are
 untouched. A copy of the folder starts and runs Dam hidden.
+
+**The owner's play (the night of 2026-12-30),** on that build with their
+DualSense: "I tried most of those things and they all worked." The list had
+been both trigger systems, Reload Feel with each, gyro, the touchpad, the
+light, rumble, and letting go on a pause, a lost focus and at exit. The
+play's log shows a DualSense with its light, triggers, touchpad and gyro all
+found, connected twice under the same identity, a mission of 517 frames and
+several switches away from the window, with no fault. The owner left upstream's
+Adaptive Triggers on for player 1. It still starts Off for everyone
+(decision 2), since the owner has not asked for more.
+
+**Not known from the play:** which of the listed things were left out, and
+whether Bluetooth was one of them, since the log does not name the
+connection. An Xbox pad was not seen. What "Not checked" above says of the
+Mac, Apple TV and the N64 adapter stands, for the landing.
+
+**Left for UPS-007:** the folder's pages for the new pad rows, where their
+help text first shows.
 
 ## Verification
 
