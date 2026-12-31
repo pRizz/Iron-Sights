@@ -802,3 +802,22 @@ compiles 448, 570 and 523 files with 0 failed. `a64:mac` is identical in all
 100 streams with video, once a Mac's tool runs saw no real controller
 (`MAC_NO_CONTROLLER` in `scripts/port/lp64_play_run.py`): with one connected
 to the Mac, `bunker2` and `walk` drew its buttons and differed.
+
+**UPS-008 Task 4 on the same branch (2026-12-31):** upstream's Gameplay
+commit adds nothing for the 64-bit checks to record. The gate compiles 454,
+576 and 529 files with 0 failed, and 454 and 576 on aarch64.
+
+The 38 cases were run twice each at both x86 widths, headless, with video
+and with video under `--profile all`, and on aarch64 and the Mac under the
+default profile. Every run agrees with itself, and **the two widths are
+identical in every case, Jungle among them**. Jungle's twelve lines in
+`scripts/port/lp64_equiv_expected.txt` are gone. Their cause was the 32-bit
+special-portal walk, which ended at the variable after its table and so never
+marked Jungle's portals. Upstream's Input and sound commit, merged in UPS-006,
+ends the walk at the table's own end at both widths. `main`'s 32-bit game
+still has the fault.
+
+The libm pairs were set again: pacing guards' scripts (FORK-148) changes the
+simulation of every single-player case, so libm's rounding parts the widths
+in other cases and at other ticks. The same commit's ordinary comparison
+builds, on the in-tree maths, are what removes each difference.

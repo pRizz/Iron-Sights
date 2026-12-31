@@ -1229,8 +1229,6 @@ static const struct PortWatchPageDef {
     [PORTWATCH_VIDEO]       = PWPAGE(sVideo),
     [PORTWATCH_AUDIO]       = PWPAGE(sAudio),
     [PORTWATCH_GRAPHICS]    = PWPAGE(sGraphics),
-    [PORTWATCH_TWEAKS]      = PWPAGE(sTweaks),
-    [PORTWATCH_FIXES]       = PWPAGE(sFixes),
     [PORTWATCH_IRONSIGHTS]  = PWPAGE(sIronSights),
     [PORTWATCH_IS_AIM]      = PWPAGE(sIsAim),
     [PORTWATCH_IS_FEEDBACK] = PWPAGE(sIsFeedback),

@@ -21,7 +21,7 @@ LP64-007" block.
 
 | Patch | What it changes | Applies to | Question | Applied |
 | --- | --- | --- | --- | --- |
-| `portal-end-32bit.patch` | `src/game/bg.c`: the special-portal walk stops at the array's own end at 32 bits too (at 64 bits it already does) | 29e0ab5 and later, including the final review's commit | 1, Jungle's special-portal walk | no, unanswered |
+| `portal-end-32bit.patch` | `src/game/bg.c`: the special-portal walk stops at the array's own end at 32 bits too (at 64 bits it already does) | 29e0ab5 and later, including the final review's commit | 1, Jungle's special-portal walk | on the `upstream-1.1.0` branch, by upstream's Input and sound commit (UPS-006, FORK-148); not on `main` |
 | `t8-zero-stack-buffers.patch` | `src/game/image.c`: zeroes the scratch buffer at 32 bits too, as 8228116 does at 64 bits (`patch -p0`) | 29e0ab5 to bf53ca1 | 2, `image.c`'s scratch buffer | Task 12, by hand: the 64-bit guard became `#ifndef TARGET_N64`, so every PC build zeroes the buffer and the N64 target keeps the original (the patch's `#if 1` scratch line was not committed) |
 | `save-padding-32bit.patch` | `src/game/file2.c`: `fileWriteSave` zeroes the record's padding at both widths, not only at 64 bits | the final review's commit | 4, save-record padding | Task 12, as written |
 | `t14-env-ratel.patch` | `src/libultrare/audio/env.c`: a fix confined to aarch64 for the envelope's `ratel` conversion; never compiled | bf53ca1 and the final review's commit | 5, Arm only | no (the owner's answer for now) |
