@@ -76,6 +76,12 @@ def host_video_driver(os_name: str = os.name, platform: str = sys.platform) -> s
     return 'windows' if os_name == 'nt' else 'offscreen'
 
 
+# SDL's three controller drivers on a Mac, off: a controller connected to the player's Mac otherwise
+# reaches a tool's run, whose prompts then name its buttons and whose lights and rumble go to it
+# (UPS-006: `bunker2` and `walk` differed from Linux's). GE_VPAD's made-up pad needs none of them.
+MAC_NO_CONTROLLER = {'SDL_JOYSTICK_MFI': '0', 'SDL_JOYSTICK_IOKIT': '0', 'SDL_JOYSTICK_HIDAPI': '0'}
+
+
 def host_video_variables(platform: str = sys.platform) -> dict[str, str]:
     """What every run with video gets on a host whose sys.platform is PLATFORM (plan "What was
     measured": video needs no display server). GE_TICKHZ=60 (src/game/frametiming.c, portTickHz; it
@@ -86,12 +92,13 @@ def host_video_variables(platform: str = sys.platform) -> dict[str, str]:
     the screen. Only a macOS build reads that variable, and no other host's set holds it. With it
     goes SDL_MAC_BACKGROUND_APP=1, SDL's own hint: SDL then leaves the process a background app, so
     a case shows no Dock icon either (measured: without it each case is listed as a foreground app
-    while it runs; with it the hidden window is drawn the same)."""
+    while it runs; with it the hidden window is drawn the same). A Mac's run also sees no controller
+    (MAC_NO_CONTROLLER)."""
     driver = host_video_driver('nt' if platform == 'win32' else 'posix', platform)
     variables = {'SDL_VIDEODRIVER': driver, 'SDL_AUDIODRIVER': 'dummy', 'GE_WINDOW': '640x480',
                  'GE_NOINPUT': '1', 'GE_TICKHZ': '60'}
     if platform == 'darwin':
-        variables.update(GE_WINDOW_HIDDEN='1', SDL_MAC_BACKGROUND_APP='1')
+        variables.update(GE_WINDOW_HIDDEN='1', SDL_MAC_BACKGROUND_APP='1', **MAC_NO_CONTROLLER)
     return variables
 
 

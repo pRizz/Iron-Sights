@@ -263,6 +263,12 @@ class VideoDriver(unittest.TestCase):
         # foreground app with a Dock icon for as long as it runs
         self.assertEqual(lp64_play_run.host_video_variables('darwin')['SDL_MAC_BACKGROUND_APP'], '1')
 
+    def test_a_mac_run_sees_no_real_controller(self):
+        # Act
+        variables = lp64_play_run.host_video_variables('darwin')
+        # Assert
+        self.assertEqual([variables[name] for name in lp64_play_run.MAC_NO_CONTROLLER], ['0', '0', '0'])
+
     def test_linux_and_windows_variables_are_what_they_were(self):
         # Arrange
         shared = {'SDL_AUDIODRIVER': 'dummy', 'GE_WINDOW': '640x480', 'GE_NOINPUT': '1', 'GE_TICKHZ': '60'}

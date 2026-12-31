@@ -798,4 +798,7 @@ layouts (`portInputLayoutDelete` in `port/src/input_devrec.c`), so
 portals, read from the cartridge, replaces this entry's repair of the same
 two reads in `src/game/bg.c`. `test_lp64_typed_chraction.c` has the four
 special guard ids that `chrResolveId` now takes from the cartridge. The gate
-compiles 448, 570 and 523 files with 0 failed.
+compiles 448, 570 and 523 files with 0 failed. `a64:mac` is identical in all
+100 streams with video, once a Mac's tool runs saw no real controller
+(`MAC_NO_CONTROLLER` in `scripts/port/lp64_play_run.py`): with one connected
+to the Mac, `bunker2` and `walk` drew its buttons and differed.
