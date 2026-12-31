@@ -651,6 +651,12 @@ s32 portInputDeviceFeature(s32 dev, const char *name)
     {
         return 0;
     }
+#if defined(GE_TVOS) || defined(__EMSCRIPTEN__)   /* FORK-148: SDL cannot send a DualSense an effect there */
+    if (SDL_strncmp(name, "adaptive_", 9) == 0)
+    {
+        return 0;
+    }
+#endif
     if (SDL_strncmp(name, "gyro", 4) == 0)
     {
         return SDL_GamepadHasSensor(s_Pads[slot], SDL_SENSOR_GYRO);
@@ -763,7 +769,7 @@ int inputPadFxSetOption(int slot, const char *sub, const char *value)
     }
     if (SDL_strcmp(sub, "touch_sens") == 0)
     {
-        s_PadTouchSens[slot] = (float) SDL_atof(value);
+        s_PadTouchSens[slot] = inputPadNumber(value, -50.0f, 50.0f);
         return 1;
     }
     return 0;

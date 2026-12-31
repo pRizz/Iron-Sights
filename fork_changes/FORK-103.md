@@ -143,3 +143,10 @@ under `build_win/reset-audit` (removed afterwards), with a 960x540 window:
 **On the `upstream-1.1.0` branch (FORK-148, UPS-005 Task 2, 2026-12-30):**
 Video's reset section has upstream's HD Font (`hd_font`), whose row is on the
 Video page of both menus.
+
+**Upstream 1.1.0's controller rows (on the `upstream-1.1.0` branch since
+2026-12-30, FORK-148):** the Controller section also holds the gyro,
+touchpad, light, rumble strength, trigger rumble and upstream's Adaptive
+Triggers rows, Mouse and Keyboard holds Mouse Acceleration, and General
+Control Options holds Cutscene Actions and Steam Controller. A pad's own
+rows reset for that pad only, as its other rows do.

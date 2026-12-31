@@ -563,7 +563,9 @@ static const struct PortWatchRowDef sVideo[] = {
     { PWROW_RESOLUTION, NULL,         "Resolution\n", 0, 0 },   /* the window / fullscreen size */
 #endif
     { PWROW_OPT,        "vsync",      NULL, 0, 0 },
+#ifndef __EMSCRIPTEN__   /* FORK-148: a page cannot wait for the graphics card */
     { PWROW_OPT,        "gpu_sync",   NULL, 0, 0 },   /* the folder's Renderer page */
+#endif
     { PWROW_OPT,        "widescreen", NULL, 0, 0 },
 #ifndef GE_TVOS
 #ifndef __EMSCRIPTEN__   /* FORK-148: no player can put a font file there */
@@ -677,7 +679,9 @@ static const struct PortBindDef sBindsPort[] = {
     { "Menu Back\n",         "menu_back",      "menu_back"      },
     { "Gyro Recenter\n",     "gyro_recenter",  "gyro_recenter"  }, /* GYRO AIMING: recalibrate the pad's rest */
     { "Gyro Hold\n",         "gyro_hold",      "gyro_hold"      }, /* GYRO AIMING Hold mode: the gyro works while this is held */
+#if !defined(GE_TVOS) && !defined(__EMSCRIPTEN__)   /* FORK-148: no player could reach the file */
     { "Screenshot\n",        "screenshot",     "screenshot"     }, /* the main window to Data/Screenshots (F12) */
+#endif
     { "Chat\n",              "chat",           "chat"           }, /* online text chat (T; netchat.c) */
     /* No N64 rows here: a, b and l are only on the N64 list, so each list shows just what its own
      * mode is about. The binds themselves are untouched. */
@@ -1003,7 +1007,9 @@ static const struct PortWatchRowDef sCtlGeneral[] = {
     { PWROW_OPT,  "no_aim_crouch",       NULL, 0, 0 },
     { PWROW_OPT,  "cutscene_actions",    NULL, 0, 0 },
     { PWROW_OPT,  "background_input",    NULL, 0, 0 },
+#if !defined(GE_TVOS) && !defined(__EMSCRIPTEN__)   /* FORK-148: a driver of SDL's desktop builds */
     { PWROW_OPT,  "hidapi_steam",        NULL, 0, 0 },
+#endif
     { PWROW_BACK, NULL, "Back\n", 0, 0 },
 };
 

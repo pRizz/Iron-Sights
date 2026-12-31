@@ -547,10 +547,10 @@ int inputGyroSetOption(int slot, const char *sub, const char *value)
         }
         return 1;
     }
-    if (SDL_strcmp(sub, "gyro_sens_x") == 0)  { s_GyroSensX[slot] = (float) SDL_atof(value); return 1; }
-    if (SDL_strcmp(sub, "gyro_sens_y") == 0)  { s_GyroSensY[slot] = (float) SDL_atof(value); return 1; }
+    if (SDL_strcmp(sub, "gyro_sens_x") == 0)  { s_GyroSensX[slot] = inputPadNumber(value, -100.0f, 100.0f); return 1; }
+    if (SDL_strcmp(sub, "gyro_sens_y") == 0)  { s_GyroSensY[slot] = inputPadNumber(value, -100.0f, 100.0f); return 1; }
     if (SDL_strcmp(sub, "gyro_invert_y") == 0) { s_GyroInvertY[slot] = SDL_atoi(value) != 0; return 1; }
-    if (SDL_strcmp(sub, "gyro_deadzone") == 0) { s_GyroDeadzone[slot] = (float) SDL_atof(value); return 1; }
+    if (SDL_strcmp(sub, "gyro_deadzone") == 0) { s_GyroDeadzone[slot] = inputPadNumber(value, 0.0f, 100.0f); return 1; }
     if (SDL_strcmp(sub, "gyro_space") == 0)
     {
         s_GyroSpace[slot] = GYROSPACE_YAW;
@@ -576,7 +576,7 @@ int inputGyroSetOption(int slot, const char *sub, const char *value)
         }
         for (i = 0; i < 3 && p != NULL && *p != '\0'; i++)
         {
-            s_GyroBias[slot][i] = (float) SDL_atof(p);
+            s_GyroBias[slot][i] = inputPadNumber(p, -1.0f, 1.0f);   /* rad/s: a real sensor drifts by far less */
             s_GyroBiasSet[slot] = 1;
             p = SDL_strchr(p, ',');
             if (p != NULL) p++;

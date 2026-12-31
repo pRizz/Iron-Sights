@@ -37,6 +37,8 @@ Data/Devices/kbm.gedevice (see the last section).
   mouse_sens_x        | 2.5     | Look speed, left-right (higher = faster)
   mouse_sens_y        | 2.5     | Look speed, up-down
   mouse_sens_aim      | 1.0     | Crosshair speed while aiming only
+  mouse_accel         | 0       | A faster swipe turns further: 0 off, 1 low,
+                      |         | 2 medium, 3 high
   Player 1
   p1_hybrid           | 1       | 1 = keyboard, mouse and player 1's pad all
                       |         | drive player 1 together. 0 = a pad that
@@ -49,10 +51,16 @@ Data/Devices/kbm.gedevice (see the last section).
   no_aim_crouch       | 0       | 1 = aiming and pushing down (stick, C-down,
                       |         | D-down or the back key) no longer crouches.
                       |         | The crouch binds still work
+  cutscene_actions    | 0       | 1 = fire and use work during a mission's
+                      |         | intro cameras, and no longer skip them
   Controllers
   pads                | 4       | N64 pads reported connected (1 to 4)
   rumble              | 1       | Vibration on or off
   deadzone            | 4096    | Stick deadzone, 0 to 32767
+  deadzone_look       | 3277    | The same for the Look stick
+  deadzone_outer      | 1966    | The Move stick's last stretch counts as
+                      |         | full, 0 to 16384 (6%): a worn stick still
+                      |         | reaches full speed. 0 = none
   trigger_threshold   | 3276    | Trigger pull that counts as pressed (~10%)
   stick_scale         | 1.0     | Extra stick sensitivity multiplier, both
                       |         | sticks
@@ -86,6 +94,9 @@ Data/Devices/kbm.gedevice (see the last section).
                       |         | because it can freeze startup under Steam
   hidapi, wgi, xinput | 1       | Other controller backend switches. Change
                       |         | only to work around a driver problem
+  hidapi_steam        | 0       | 1 = read a Steam Controller directly (gyro,
+                      |         | trackpads). Needs Steam Input off for the
+                      |         | game. Applies at the next start
   show_input          | 0       | 1 = show live stick X/Y on screen (testing)
   background_input    | 0       | 1 = controllers keep working while the
                       |         | game window is not focused. Keyboard and
@@ -105,6 +116,33 @@ Per-controller keys, written as pad1_... to pad4_... (padN_ below):
   padN_detonate_use_reload        That player's own value of the matching
                                   option (1 or 0). auto or empty follows
                                   the global setting.
+  padN_rumble_strength            How hard it shakes, 0 to 100 (75).
+  padN_trigger_rumble             Shots shake an Xbox pad's fire trigger, 0
+                                  to 100 (60). 0 = off.
+  padN_led                        The light: auto (player colour), off,
+                                  health or custom.
+  padN_led_color                  With custom: blue, red, green, yellow,
+                                  white, purple, cyan, orange or pink.
+  padN_adaptive_triggers=1        DualSense: each gun has its own trigger
+                                  feel, with the shot where it always was.
+                                  Used while adaptive_triggers (Trigger
+                                  Break) is 0; off by default.
+  padN_adaptive_strength          Its resistance, 0 to 100 (100).
+  padN_touchpad                   off, look (turns the view) or cursor
+                                  (moves the menu pointer, player 1).
+  padN_touch_sens                 Its speed (1.0).
+  padN_gyro                       Aim by tilting the pad: off, always, aim
+                                  (while aiming) or hold (while the
+                                  gyro_hold bind, else Aim, is held). It
+                                  settles itself after a second lying still.
+  padN_gyro_sens_x, padN_gyro_sens_y
+                                  Degrees of view for each degree of the pad
+                                  (2.0), and padN_gyro_invert_y=1 to invert.
+  padN_gyro_space                 yaw, or local: rolling the pad steers too.
+  padN_gyro_deadzone              Slower than this is ignored (1.5 degrees a
+                                  second).
+  padN_gyro_button, padN_gyro_bias
+                                  Written by the game; leave them alone.
   padN_<control>                  Button and stick bindings for that pad:
                                   the N64 controls, stick_x/y (Move),
                                   look_x/y (Look), move_up..move_right,
@@ -158,6 +196,8 @@ padN_stickmode.
                       |            | it, and while Windows' HDR Output is
                       |            | on); 3 = VRR, no wait while maxfps is
                       |            | under the screen's refresh
+  gpu_sync            | 0          | 1 = wait for the graphics card each frame:
+                      |            | less input lag, lower frame rate. OpenGL
   render_thread       | -1         | Draw on its own thread. -1 = auto,
                       |            | 0 = off, 1 = on
   Graphics
@@ -718,6 +758,8 @@ padN_stickmode.
   mute_unfocused      | 0          | 1 = silent while the game window is not
                       |            | focused; sound returns at your volumes
                       |            | when it is focused again
+  mp_death_music      | 1          | 0 = no jingle when a player dies in
+                      |            | multiplayer
   Player options (global, not per save file)
   look_updown         | 1          | 1 = upright, 0 = reverse (inverted)
                       |            | up/down look. Also on the Mouse and

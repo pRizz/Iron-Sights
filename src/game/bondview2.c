@@ -6505,7 +6505,7 @@ static void portGyroAddDeg(void)
     f32 tx = 0.0f, ty = 0.0f;
     const s32 slot = portInputSlotOfPlayer(get_cur_playernum());   /* online: the local seat's devices are slot 0's */
     const s32 fed = slot >= 0 && portInputGyroLookDeltaDeg(slot, &gx, &gy, &aimOnly)
-                 && (!aimOnly || g_CurrentPlayer->insightaimmode);
+                 && (!aimOnly || g_CurrentPlayer->insightaimmode || portAdsActive());   /* FORK-003: ADS aims without the mode */
 
     if (slot >= 0)
     {

@@ -481,4 +481,13 @@ const char *inputDevRecPath(const char *id);
 void inputDevRecEnsureDir(void);
 void inputP1DeviceSettingsCheck(void);
 
+/* A pad extra's number from midas.ini or a device record: kept between lo and
+ * hi, so that a damaged file cannot spin the view (FORK-148). */
+static inline float inputPadNumber(const char *value, float lo, float hi)
+{
+    const float v = (float) SDL_atof(value);
+
+    return (v != v) ? 0.0f : SDL_clamp(v, lo, hi);
+}
+
 #endif /* INPUT_INTERNAL_H */

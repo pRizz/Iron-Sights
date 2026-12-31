@@ -194,11 +194,13 @@ static const struct PortOptHelp sHelp[] = {
     { "mouse_sens_x",       "Mouse look speed, left and right." },
     { "mouse_sens_y",       "Mouse look speed, up and down." },
     { "mouse_sens_aim",     "Mouse crosshair speed while aiming." },
+    { "mouse_accel",        "A faster swipe turns further than its distance alone." },
     { "p1_hybrid",          "Keyboard, mouse and player 1's pad all control player 1." },
 
     /* CONTROLLER */
     { "deadzone",           "Move stick travel ignored around the centre." },
     { "deadzone_look",      "Look stick travel ignored around the centre." },
+    { "deadzone_outer",     "The Move stick counts as full this close to its edge, for a worn stick." },
     { "trigger_threshold",  "How far a trigger must be pulled to count as pressed." },
     { "stick_scale",        "Multiplies both sticks' sensitivity." },
     { "stick_scale_look",   "Look stick speed. Move stick unchanged." },
@@ -206,11 +208,27 @@ static const struct PortOptHelp sHelp[] = {
     { "rumble",             "Controller vibration." },
     { "pad1_gadget_switch", "Press Z while holding B to switch gadget." },
     { "pad1_lr_classic",    "Hold L+R for half a second to toggle Classic Mode." },
+    { "pad1_rumble_strength", "How hard this controller shakes." },
+    { "pad1_led",           "The controller's light: your player colour, your health, one colour, or off." },
+    { "pad1_led_color",     "The light's colour, with Player Light on Custom Color." },
+    { "pad1_trigger_rumble", "Your shots shake the fire trigger." },
+    { "pad1_adaptive_triggers", "Each gun has its own trigger feel. Used while Trigger Break (Iron Sights) is Off." },
+    { "pad1_adaptive_strength", "How firm Adaptive Triggers' resistance is." },
+    { "pad1_touchpad",      "A finger on the touchpad turns the view, or moves the menu pointer." },
+    { "pad1_touch_sens",    "How far a swipe on the touchpad goes." },
+    { "pad1_gyro",          "Tilt the controller to aim. Leave it still for a second to settle it." },
+    { "pad1_gyro_sens_x",   "How far the view turns for a turn of the controller, left and right." },
+    { "pad1_gyro_sens_y",   "How far the view turns for a tilt of the controller, up and down." },
+    { "pad1_gyro_invert_y", "Tilting up looks down." },
+    { "pad1_gyro_space",    "Turn (Yaw) turns like a wheel lying flat. Pad Local also steers by rolling the controller." },
+    { "pad1_gyro_deadzone", "Movement slower than this is ignored, to steady the view." },
 
     /* GENERAL CONTROL OPTIONS */
     { "detonate_use_reload", "Use and reload together detonate remote mines." },
     { "shoot_next_prev",    "Hold next weapon and tap fire to go back one." },
     { "no_aim_crouch",      "Aiming and pushing down no longer crouches." },
+    { "cutscene_actions",   "Fire and use work during a mission's intro and no longer skip it." },
+    { "hidapi_steam",       "Reads a Steam Controller directly. Needs Steam Input off, and a restart." },
     { "background_input",   "Pads keep working in the background." },
 
     /* VIDEO: every row waits for Apply Changes */
@@ -220,6 +238,7 @@ static const struct PortOptHelp sHelp[] = {
 #else
     { "fullscreen",         "Windowed, Borderless, or exclusive Fullscreen." },
 #endif
+    { "gpu_sync",           "Waits for the graphics card each frame: less input lag, at the cost of frame rate." },
     { "@resolution",        "Window or Fullscreen size." },
     /* FORK-148 (UPS-005 Task 4): what each choice does, by platform */
 #if defined(GE_TVOS) || defined(__EMSCRIPTEN__)
@@ -276,6 +295,7 @@ static const struct PortOptHelp sHelp[] = {
     { "music_volume",       "How loud the music plays." },
     { "sfx_volume",         "How loud sound effects play." },
     { "stereo_pan",         "Effects pan left and right by position." },
+    { "mp_death_music",     "The jingle when a player dies in multiplayer." },
     { "mute_unfocused",     "Mutes the game in the background." },
 
     /* CONTROL, the player pages and the rebind list */
