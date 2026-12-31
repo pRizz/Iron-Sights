@@ -790,3 +790,12 @@ also stopped on "the listing repeats a key" during the merge, over the two
 files still in conflict, which Git lists more than once; on the committed
 branch it lists each site once. The gate over `gate`,
 `gate-video` and `gate-mingw` compiles 448, 567 and 520 files with 0 failed.
+
+**UPS-006 Task 5 on the same branch (2026-12-30):** upstream's Input and
+sound commit adds one read, `typed`: the text buffer of its saved pad
+layouts (`portInputLayoutDelete` in `port/src/input_devrec.c`), so
+`test_lp64_overlays.py` pins 351 `stored` sites. Its table of special room
+portals, read from the cartridge, replaces this entry's repair of the same
+two reads in `src/game/bg.c`. `test_lp64_typed_chraction.c` has the four
+special guard ids that `chrResolveId` now takes from the cartridge. The gate
+compiles 448, 570 and 523 files with 0 failed.
