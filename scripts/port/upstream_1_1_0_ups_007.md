@@ -6,9 +6,10 @@ upstream's commit `d3a70df8`, "Menus and options: new option and watch
 pages", on the `upstream-1.1.0` branch. It follows
 [UPS-006](upstream_1_1_0_ups_006.md).
 
-**Status:** drafted on 2026-12-31, waiting for the owner's acceptance. No
-task has started. The plan was measured with a trial merge in a throwaway
-worktree, since removed.
+**Status:** accepted on 2026-12-31 with its recommendations. Tasks 1 to 7 are
+done on the branch and the play folder is ready; the owner's play is next
+([What was done](#what-was-done)). The plan was measured with a trial merge
+in a throwaway worktree, since removed.
 
 **What the measuring found** ([What was measured](#what-was-measured)): the
 merge itself is small, with four conflicted files. The work is in what the
@@ -200,6 +201,96 @@ so that they can be refused.
 8. **The owner's play and the record.** The Windows x64 play folder made
    anew with a short list, then the stage's record, the inventory, the
    status row, FORK-148 and what is left for UPS-008.
+
+## What was done
+
+On the branch in one merge commit, `bf307e85`.
+
+**Task 1, the merge.** The four conflicts are settled and the 32-bit game
+builds with no warning. The two carried menu files, 15,500 lines, are gone.
+What stays is the multiplayer set-up in `src/game/ups_menus_mpsetup.c`, on
+upstream's menu state, until UPS-010.
+
+**Tasks 2 and 3, the pages, the keyboard and the watch.** The fork's pages
+and rows are on upstream's six files. The hooks that stand by themselves are
+in `port/src/port_front_hooks.c`. Three things came out of it:
+
+- **The Achievements and Updates rows were missing** from the Options folder
+  on the branch since UPS-002, with the pages behind them. The switches that
+  build them were set for a list of files, and upstream had split those
+  files. They are now set for the whole build. The comparison with the
+  branch's own earlier game could not show it; the one with `main`'s game
+  did, so later stages compare with `main`'s too.
+- **Numbers:** upstream's pages now open a list of values for a number. On
+  the fork's own pages a number keeps its slider in place (FORK-028).
+- **Multiplayer Options:** each row had opened the Scenario list on the
+  branch. The merge mends it.
+
+**Task 4, the difficulty page.** As decided. With LTK Difficulties off the
+page is the one from before, and with it on the six rows, the times, the
+badge and the foot line fit. A pad opens and closes the record card on both.
+
+**Task 5, settings and checks.** Skip Intro's row is on Port Options >
+Tweaks in both menus. The settings checks pass, with one line still held:
+the multiplayer Cheats page, which nothing opens before UPS-010. The ledger
+reads 802 rows back, 44 not needed and 1 carried. A published `midas.ini` of
+190 keys, 133 of its switches turned, was loaded and saved with nothing
+lost. Four values changed, and the published game changes the same four,
+since the save file holds them.
+Reset This Page on the new Tweaks page, tried by pad, asks first, puts every
+row back and saves it.
+
+**Task 6, every page by every input.** All 33 pages of the folder were
+pictured beside `main`'s: the fork's pages have the same rows, and
+upstream's have upstream's new ones.
+
+| Input | How it was tried |
+|---|---|
+| Pad | The made-up controller (FORK-149), before and after: the difficulty page, the watch with a rebind, the Options folder, Achievements, Account, Updates, System and the multiplayer set-up |
+| Keyboard and mouse | In Chrome, since a hidden Windows game gets no keys: rebind, unbind, cancel, toggles, a slider, a set's name typed, corrected and saved; the mouse audits pass |
+| Browser touch | The touch audits pass: lists, rebind and unbind, a slider, the 007 page, a weapon list, Player Options, a name by the phone's keyboard, Erase, the watch's arrows, saves |
+| Text entry | A name by pad, keyboard and touch; a password by pad, hidden as it is typed; paste by its harness only |
+
+Three of the touch audit's steps had been written against the old menu code
+and were brought up to date; the audit can now run chosen steps alone.
+Upstream's number pad for addresses is in the game, and nothing opens it
+yet.
+
+**Pictures and cost.** Of 19 pictures of missions, menus and the title, 12
+are the same byte for byte as before the merge. Three show the title with its
+build number. Archives was the same when repeated, and Cradle's two and the
+four-player match differ as much between two runs of one build. The four menu pages counted draw 79 to 268 calls, none more
+than on `main`.
+
+**Task 7, 64 bits and the other platforms.** The gate compiles 454, 576 and
+529 files with 0 failed and its other checks pass. All 75 harnesses pass at
+both widths, the four of the achievements' memory map among them. One check
+found a fault of this stage: the 64-bit comparison's settings profile still
+listed Skip Intro as the fork's. It is mended.
+
+| Platform | Result |
+|---|---|
+| Windows x64 | Builds |
+| Mac | Builds; 73 harnesses pass, 2 skipped by name; mission smoke 20 of 20 |
+| Apple TV simulator | Builds, starts, no ROM in the app; mission smoke 19 of 20 at 10,000 frames, twice. Frigate draws 29 pictures where the check asks for 30, as at UPS-005, and has no other fault |
+| Browser | Builds; the pause check and the audits above pass; 320 unit tests pass |
+| Linux x86_64 | Builds and starts; the stage and menu sets pass, 61 of 61 |
+| Linux 32-bit | Builds and starts; the stage and menu sets pass, 61 of 61 |
+| Linux aarch64 | The gate and its checks pass, with four harnesses; 38 cases match the Mac's game in state, pictures and sound (100 of 100 streams) |
+| CI on the branch | Passes at `bf307e85`: gate, link, harnesses and the Mac's tests |
+
+**Task 8, the play folder.** `build_win64\upstream-1.1.0-play` in the main
+checkout has build 1463 of `bf307e85`. Only the program's files were
+replaced; the owner's saves, settings and controller records there are
+untouched. A copy of the folder starts and runs Dam hidden.
+
+**Not checked:** how any of it feels in the hand; paste into the running
+game; the menus on a real Mac, Apple TV or iPad. The Linux packages were not
+rebuilt.
+
+**Left for UPS-008:** whether the other Tweaks and Fixes pause achievements,
+since some change play. **Left for UPS-010:** the carried set-up, the
+multiplayer Cheats page, and Cheat Hints, which is greyed until then.
 
 ## Verification
 

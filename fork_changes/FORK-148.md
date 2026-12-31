@@ -15,7 +15,8 @@ aarch64 container on SDL3, done there with the owner's sittings
 (2026-12-30), UPS-005, upstream's Rendering commit, done there with the
 owner's play on Windows x64 (2026-12-30), UPS-006, upstream's
 Input and sound commit, done there with the owner's play (2026-12-30),
-UPS-007's plan drafted (2026-12-31), and every other milestone at "Not
+UPS-007 merged and checked, waiting for the owner's play
+(2026-12-31), and every other milestone at "Not
 started". `main` holds
 none of upstream's 1.1.0 code. One of the plan's first nine questions had
 no recommendation and is still open (below); the owner's tenth decision
@@ -753,11 +754,19 @@ branch's, byte for byte. Found on the way:
   rates, and `main` has the same line. Upstream's repair is taken with the
   stage.
 
-**UPS-007 (upstream's Menus and options commit), drafted on 2026-12-31**
-([its plan](../scripts/port/upstream_1_1_0_ups_007.md)) and waiting for the
-owner. A trial merge of `d3a70df8`, made in a throwaway worktree and removed,
-has four conflicted files, and its 24 changed files compile for 32-bit
-Windows; it was not linked or run. Found on the way:
+**UPS-007 (upstream's Menus and options commit), accepted on 2026-12-31** with
+its recommendations
+([its plan](../scripts/port/upstream_1_1_0_ups_007.md)). Merged on the
+branch at `bf307e85` and checked on every platform; the owner's play is
+still to come. The fork's pages are on upstream's six menu files, and of the
+carried menu code only the multiplayer set-up is left, for UPS-010. The
+Options folder's Achievements and Updates rows had been missing on the
+branch since UPS-002, because their build switches named files that upstream
+split. The switches are now set for the whole build.
+
+Before the tasks, the plan was measured. A trial merge of `d3a70df8`, made in
+a throwaway worktree and removed, has four conflicted files, and its 24
+changed files compile for 32-bit Windows; it was not linked or run. Found on the way:
 
 - The branch's carried menu code can go but for the multiplayer set-up, 66
   functions that wait for UPS-010. 40 names of menu state are defined on
