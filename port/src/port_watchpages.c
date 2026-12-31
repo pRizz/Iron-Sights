@@ -676,6 +676,8 @@ static const struct PortBindDef sBindsPort[] = {
     /* The look rows (at the top) have their own keyboard binds, so binding W to "move forward"
      * does not also bind it to "look up". */
     { "Pause\n",             "start",          "start"          },
+    /* Escape's job as a bind: Return can go here (GitHub #108), the menus' confirm stays START */
+    { "Pause (Escape)\n",    "pause",          "pause"          },
     { "Watch Page Left\n",   "watch_prev",     "watch_prev"     },
     { "Watch Page Right\n",  "watch_next",     "watch_next"     },
     { "Watch Up\n",          "watch_up",       "watch_up"       },
@@ -1012,6 +1014,7 @@ static const struct PortWatchRowDef sControllerMoreMouse[] = {
 
 static const struct PortWatchRowDef sCtlGeneral[] = {
     { PWROW_OPT,  "detonate_use_reload", NULL, 0, 0 },
+    { PWROW_OPT,  "mine_switch_on_trigger", NULL, 0, 0 },
     { PWROW_OPT,  "shoot_next_prev",     NULL, 0, 0 },
     { PWROW_OPT,  "no_aim_crouch",       NULL, 0, 0 },
     { PWROW_OPT,  "cutscene_actions",    NULL, 0, 0 },
@@ -1221,6 +1224,8 @@ static const struct PortWatchPageDef {
     [PORTWATCH_GENSETTINGS] = PWPAGE(sGenSettings),
     [PORTWATCH_HUD]         = PWPAGE(sHud),
     [PORTWATCH_PORTOPTS]    = PWPAGE(sPortOpts),
+    [PORTWATCH_TWEAKS]      = PWPAGE(sTweaks),
+    [PORTWATCH_FIXES]       = PWPAGE(sFixes),
     [PORTWATCH_VIDEO]       = PWPAGE(sVideo),
     [PORTWATCH_AUDIO]       = PWPAGE(sAudio),
     [PORTWATCH_GRAPHICS]    = PWPAGE(sGraphics),

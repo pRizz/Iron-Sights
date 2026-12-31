@@ -597,7 +597,7 @@ void sub_GAME_7F0B37EC(void) {
         }
 
         ptr++;
-    } while ((uintptr_t)ptr < (uintptr_t)end);
+    } while (ptr < end);   /* whole pointers: a u32 cast cuts them on 64-bit */
 }
 
 

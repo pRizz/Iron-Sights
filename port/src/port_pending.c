@@ -110,6 +110,12 @@ void portModeStageDraw(void) { }
 void portModeStageStart(void) { }
 void portModeTick(void) { }
 
+/* UPS-008 (FORK-148), the fork's own stand-in: 1 for a scenario whose code a later commit brings, Co-Op
+ * and the four modes above. front.c's scenario list draws such a row gray and never picks it, and asks
+ * before it reads mp_player_counts, which has no rows for them yet. UPS-009 takes Co-Op out of it;
+ * UPS-010 deletes it with its two calls. */
+s32 portScenPending(s32 scen) { return scen == SCENARIO_COOP || scen >= SCENARIO_SWOPNPOP; }
+
 /* port/src/game_overhead_names.c */
 Gfx * portOverheadNamesRender(Gfx *gdl) { return gdl; }
 
