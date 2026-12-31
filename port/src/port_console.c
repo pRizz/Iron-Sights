@@ -1135,6 +1135,14 @@ static Gfx *conDrawRow(Gfx *gdl, s32 x, s32 y, const char *text, u32 colour)
                       colour, conSpaceW, conSpaceH, 0, 0);
 }
 
+void portConRunLine(const char *line)
+{
+    char work[256];
+
+    snprintf(work, sizeof(work), "%s", line);
+    conExecute(work);
+}
+
 /**
  * At the first rendered frame, GE_CONSOLE=1 opens the console and
  * GE_CONCMD="<line>[;<line>...]" runs those lines once. GE_CONCMD_FRAME=<n>

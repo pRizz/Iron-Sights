@@ -53,6 +53,7 @@ publication state.
 
 ## Inventory
 
+- [FORK-149](fork_changes/FORK-149.md) — A made-up DualSense for harness runs
 - [FORK-148](fork_changes/FORK-148.md) — Upstream 1.1.0 merge plan
 - [FORK-147](fork_changes/FORK-147.md) — Mission Status Mark: a check when the mission can be finished, a cross when it has failed
 - [FORK-146](fork_changes/FORK-146.md) — Frame pools that grow, and one report of how full every pool is

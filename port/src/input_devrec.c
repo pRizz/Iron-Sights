@@ -58,7 +58,7 @@ static const char *inputDevRecPadKeyDefault(const char *key)
     if (SDL_strcmp(key, "gyro_bias") == 0)     return "";
     if (SDL_strcmp(key, "led") == 0)           return "auto";
     if (SDL_strcmp(key, "trigger_rumble") == 0) return "60";
-    if (SDL_strcmp(key, "adaptive_triggers") == 0) return "1";
+    if (SDL_strcmp(key, "adaptive_triggers") == 0) return "0";   /* starts Off (FORK-148) */
     if (SDL_strcmp(key, "touchpad") == 0)      return "off";
     if (SDL_strcmp(key, "touch_sens") == 0)    return "1";
     if (SDL_strcmp(key, "rumble_strength") == 0) return "75";

@@ -34,6 +34,7 @@ void portConLogf(const char *fmt, ...);
 Gfx *portConRender(Gfx *gdl);
 
 s32  portConIsOpen(void);
+void portConRunLine(const char *line);   /* as typed; harness runs only (FORK-149) */
 void portConToggle(void);
 void portConKey(s32 key);      /* enum PortConKey */
 

@@ -224,6 +224,7 @@ static void test_zone_axis_monotonic(void)
 #include "test_trigger_feel_notes.c"
 #include "test_trigger_feel_review.c"
 #include "test_trigger_feel_reload.c"
+#include "test_trigger_feel_owner.c"
 
 int main(void)
 {
@@ -293,6 +294,12 @@ int main(void)
     test_thud_left_across_the_clock_wrap();
     test_rumble_in_effect_new_firmware();
     test_rumble_in_effect_old_firmware();
+    test_each_pairing_has_one_owner();
+    test_leaving_play_or_focus_frees_either();
+    test_hand_over_in_play_never_strands_an_effect();
+    test_a_settled_pad_is_not_written_again();
+    test_both_off_writes_nothing();
+    test_thud_follows_rumble_strength();
     if (sFailures != 0)
     {
         printf("test_trigger_feel: %d failure(s)\n", sFailures);

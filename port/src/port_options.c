@@ -234,7 +234,8 @@ static const char *const sLeanTiltText[] = { "Off\n", "Subtle\n", "Strong\n" };
 /* Explosive Rounds (FORK-078): 0 Off, 1 Visual, 2 Explosive (port_explosive_rounds.h) */
 static const s32 sExplosiveRoundsVals[] = { 0, 1, 2 };
 static const char *const sExplosiveRoundsText[] = { "Off\n", "Visual\n", "Explosive\n" };
-/* Adaptive Triggers (FORK-127): adaptive_triggers 0 Off to 3 Heavy; trigger_break -1 Early,
+/* Trigger Break (FORK-127; shown as Adaptive Triggers until upstream 1.1.0
+ * brought a row of that name): adaptive_triggers 0 Off to 3 Heavy; trigger_break -1 Early,
  * 0 Middle, 1 Late (port_trigger_feel.h) */
 static const s32 sAdaptiveTriggersVals[] = { 0, 1, 2, 3 };
 static const char *const sAdaptiveTriggersText[] = { "Off\n", "Light\n", "Standard\n", "Heavy\n" };
@@ -714,7 +715,7 @@ static const struct PortOpt sOpts[] = {
      * On Iron Sights > Aiming and Movement, not upstream's controller page. */
     TENTHS("stick_scale_look",  "[input]", "Look Sensitivity\n", PORTOPT_CAT_CONTROLLER, 1, 20, 1),
     TENTHS("stick_scale_ads",   "[input]", "ADS Sensitivity\n",  PORTOPT_CAT_CONTROLLER, 1, 20, 1),
-    ENUMR ("adaptive_triggers", "[input]", "Adaptive Triggers\n", PORTOPT_CAT_CONTROLLER, sAdaptiveTriggersVals, sAdaptiveTriggersText, NULL), /* FORK-127 */
+    ENUMR ("adaptive_triggers", "[input]", "Trigger Break\n", PORTOPT_CAT_CONTROLLER, sAdaptiveTriggersVals, sAdaptiveTriggersText, NULL), /* FORK-127 */
     ENUMR ("trigger_break",     "[input]", "Trigger Break Point\n", PORTOPT_CAT_CONTROLLER, sTriggerBreakVals, sTriggerBreakText, NULL), /* FORK-127 */
     TOGGLE("trigger_rattle",    "[input]", "Automatic Rattle\n",  PORTOPT_CAT_CONTROLLER), /* FORK-127 */
     TOGGLE("reload_feel",       "[input]", "Reload Feel\n",       PORTOPT_CAT_CONTROLLER), /* Reload Feel */

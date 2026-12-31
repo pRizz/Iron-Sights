@@ -39,7 +39,7 @@ int   s_PadRumblePct[INPUT_MAX_PADS]     = { 75, 75, 75, 75 };
 /* padN_adaptive_strength: scales each DualSense effect's force byte */
 static int   s_PadAdaptivePct[INPUT_MAX_PADS]   = { 100, 100, 100, 100 };
 static int   s_PadLedColor[INPUT_MAX_PADS]      = { 0, 1, 2, 3 };   /* padN_led_color index */
-static int   s_PadAdaptiveOpt[INPUT_MAX_PADS]   = { 1, 1, 1, 1 };
+static int   s_PadAdaptiveOpt[INPUT_MAX_PADS]   = { 0, 0, 0, 0 };   /* starts Off (FORK-148) */
 static int   s_PadTouchMode[INPUT_MAX_PADS];
 static float s_PadTouchSens[INPUT_MAX_PADS]     = { 1.0f, 1.0f, 1.0f, 1.0f };
 /* what was last sent (or decided, with no pad), -1 / 0xFFFFFFFF = nothing yet */
@@ -47,6 +47,7 @@ static Uint32 s_PadLedSent[INPUT_MAX_PADS]      = { 0xFFFFFFFFu, 0xFFFFFFFFu, 0x
 static int   s_PadIdxSent[INPUT_MAX_PADS]       = { -2, -2, -2, -2 };
 static int   s_PadFxSent[INPUT_MAX_PADS]        = { -1, -1, -1, -1 };
 static int   s_PadFxFailLogged[INPUT_MAX_PADS];
+static int   s_PadFxHeld[INPUT_MAX_PADS];   /* FORK-148: an effect of ours is on the pad */
 /* the fire hook's latch (portInputWeaponFired), taken by the poll */
 static int   s_PadShotFeel[INPUT_MAX_PADS];
 static int   s_PadShotPending[INPUT_MAX_PADS];
@@ -84,9 +85,6 @@ static const Uint8 sDs5TriggerFx[PADFEEL_COUNT][11] = {
 };
 /* inputPadAdaptiveSend rewrites the zone bytes ([1]/[2] of 0x02, [3] of 0x06)
  * from trigger_threshold; the values above are only placeholders for them */
-#define DS5_EFFECT_SIZE   47       /* sizeof(DS5EffectsState_t) */
-#define DS5_RIGHT_TRIGGER 10
-#define DS5_LEFT_TRIGGER  21
 
 /* Impulse-trigger rumble per shot (SDL_RumbleGamepadTriggers, right trigger),
  * before padN_trigger_rumble scales it. A repeat at the same strength only
@@ -226,11 +224,9 @@ static void inputPadLedTick(int slot)
 
 static void inputPadAdaptiveSend(int slot, int feel)
 {
-    Uint8 fx[DS5_EFFECT_SIZE];
+    Uint8 fx[11];
 
-    SDL_zeroa(fx);
-    fx[0] = 0x04 | 0x08;   /* ucEnableBits1: right and left trigger effects */
-    SDL_memcpy(&fx[DS5_RIGHT_TRIGGER], sDs5TriggerFx[feel], 11);
+    SDL_memcpy(fx, sDs5TriggerFx[feel], sizeof(fx));
     {   /* The zones come from the fire point (trigger_threshold, 0-255 of the
          * pull), never fixed bytes (Discord 2026-11-19: a sniper fired long
          * before its break, and with a raised Trigger Point pistols and
@@ -240,7 +236,7 @@ static void inputPadAdaptiveSend(int slot, int feel)
          * padN_adaptive_strength scales the resistance force (0x02 [3]) only;
          * the buzz amplitude (0x06 [2]) follows padN_rumble_strength, so
          * Trigger Resistance and Rumble Strength stay two separate rows. */
-        Uint8 *e = &fx[DS5_RIGHT_TRIGGER];
+        Uint8 *e = fx;
         const int thr = SDL_clamp(s_OptTrigThreshold * 255 / 32767, 4, 0xF0);
 
         if (e[0] == 0x02)
@@ -256,8 +252,9 @@ static void inputPadAdaptiveSend(int slot, int feel)
             e[3] = (Uint8) thr;
         }
     }
-    SDL_memcpy(&fx[DS5_LEFT_TRIGGER], sDs5TriggerFx[PADFEEL_NONE], 11);   /* left (aim) stays free */
-    if (!SDL_SendGamepadEffect(s_Pads[slot], fx, (int) sizeof(fx)) && !s_PadFxFailLogged[slot])
+    s_PadFxHeld[slot] = feel > PADFEEL_NONE;
+    /* left (aim) stays free. FORK-148: through the fork's sender, whose report carries the motors */
+    if (!portTrigSdlSendFeel(slot, s_Pads[slot], fx, sDs5TriggerFx[PADFEEL_NONE]) && !s_PadFxFailLogged[slot])
     {   /* not the hidapi driver (DirectInput, a Steam Input virtual pad): no effects */
         s_PadFxFailLogged[slot] = 1;
         portConLogf("ge: input: player %d adaptive triggers not accepted: %s\n", slot + 1, SDL_GetError());
@@ -268,17 +265,20 @@ static void inputPadAdaptiveTick(int slot)
 {
     extern s32 portPlayerWeaponFeel(s32 p);   /* bondview2.c: 0 unless the player is in live play */
     const int ps5 = inputPadIsPs5(slot);
-    int want = PADFEEL_NONE;
+    int want, sends;
+    PortTrigPadFeel ask;   /* FORK-148: one side holds the triggers, this or Trigger Break (FORK-127) */
 
     if (!ps5 && !inputPadFxLog())
     {
         return;
     }
-    if (s_PadAdaptiveOpt[slot])
-    {
-        want = portPlayerWeaponFeel(slot);
-        if (want < 0 || want >= PADFEEL_COUNT) want = PADFEEL_NONE;
-    }
+    ask.level = g_PortTrigSettings.level;
+    ask.forkHolds = portTrigSdlHolds(slot);
+    ask.on = s_PadAdaptiveOpt[slot];
+    ask.focused = portInputWindowFocused();
+    ask.feel = ask.on ? portPlayerWeaponFeel(slot) : PADFEEL_NONE;
+    if (ask.feel < 0 || ask.feel >= PADFEEL_COUNT) ask.feel = PADFEEL_NONE;
+    want = portTrigPadFeelWanted(&ask);
     {   /* the effect bytes follow trigger_threshold and padN_rumble_strength:
          * a change to either re-sends it */
         static int s_FxKeySent[INPUT_MAX_PADS] = { -1, -1, -1, -1 };
@@ -293,15 +293,16 @@ static void inputPadAdaptiveTick(int slot)
     {
         return;
     }
+    sends = portTrigPadFeelSends(&ask, s_PadFxSent[slot], s_PadFxHeld[slot]);
     s_PadFxSent[slot] = want;
-    if (ps5)
+    if (ps5 && sends)
     {
         inputPadAdaptiveSend(slot, want);
     }
     if (inputPadFxLog())
     {
         portConLogf("ge: padfx: slot %d adaptive trigger %s (mode 0x%02X) -> %s\n", slot + 1, sPadFeelNames[want],
-                    sDs5TriggerFx[want][0], ps5 ? "dualsense" : (s_Pads[slot] == NULL) ? "no pad" : "not a dualsense");
+                    sDs5TriggerFx[want][0], ps5 ? (sends ? "dualsense" : "not ours, left alone") : (s_Pads[slot] == NULL) ? "no pad" : "not a dualsense");
     }
 }
 
@@ -417,6 +418,7 @@ void inputPadFxOpen(int slot)
     s_PadIdxSent[slot] = slot;   /* inputOpenController set it */
     s_PadFxSent[slot] = -1;      /* a DualSense gets "off" first: a crashed run may have left an effect */
     s_PadFxFailLogged[slot] = 0;
+    s_PadFxHeld[slot] = 0;
     s_PadShotPending[slot] = 0;
     s_PadBattState[slot] = -2;
     s_PadBattWarned[slot] = 0;
@@ -446,7 +448,7 @@ void inputPadFxOpen(int slot)
 /* the slot's pad is closing (unplug, reassign, exit): its trigger is freed while the handle lives */
 void inputPadFxClose(int slot)
 {
-    if (inputPadIsPs5(slot) && s_PadFxSent[slot] > PADFEEL_NONE && SDL_GamepadConnected(s_Pads[slot]))
+    if (inputPadIsPs5(slot) && s_PadFxHeld[slot] && SDL_GamepadConnected(s_Pads[slot]))
     {   /* an unplugged pad cannot take the "off": sending would only log a spurious failure */
         inputPadAdaptiveSend(slot, PADFEEL_NONE);
     }
@@ -467,6 +469,7 @@ void inputPadFxAtExit(void)
     {
         if (s_Pads[slot] != NULL)
         {
+            portTrigSdlRelease(slot, s_Pads[slot]);   /* FORK-127: its handle goes with the pad */
             inputPadFxClose(slot);
             /* the "off" effect is only queued to hidapi's rumble thread, which
              * _exit kills: closing waits for the pending report to be written */

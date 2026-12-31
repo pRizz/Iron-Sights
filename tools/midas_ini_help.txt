@@ -64,7 +64,7 @@ Data/Devices/kbm.gedevice (see the last section).
   adaptive_triggers   | 0       | DualSense fire trigger: 0 off, 1 light,
                       |         | 2 standard, 3 heavy. Each gun's trigger
                       |         | resists, then breaks as the shot fires
-                      |         | (Adaptive Triggers). May add input lag
+                      |         | (Trigger Break). May add input lag
                       |         | and slow rapid fire: the shot waits for
                       |         | the break, far down the pull. Needs SDL
                       |         | to reach the pad: not with Steam Input

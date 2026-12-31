@@ -27,12 +27,14 @@
  * Settings arrive via portInputSetOption() from video.c's midas.ini parser.
  */
 #include "input_internal.h"
+#include "port_rumble_hold.h" /* FORK-148 */
 #if defined(__APPLE__)
 #include <TargetConditionals.h> /* TARGET_OS_TV below; test_tvos_guards.py asks each file that names it for it */
 #endif
 
 static int inputAxisTriggerHalf(int idx, int axis);
 static void inputRumbleHushTick(void);
+static void inputRumbleHoldTick(void);
 
 /* an SDL axis value (+/-32768, already dead-zoned) in N64 stick units */
 static s32 inputStickN64(s32 v)
@@ -566,6 +568,7 @@ SDL_Joystick *s_Joys[INPUT_MAX_PADS]; /* raw fallback: DInput sticks
 int s_PadRaphnet[INPUT_MAX_PADS];     /* 0 = no, else RAW channel+1 */
 int s_PadHasRumble[INPUT_MAX_PADS];
 static Uint32 s_PadRumbleUntil[INPUT_MAX_PADS]; /* the game's burst ends then, or 0 (Reload Feel) */
+static int s_PadRumbleHeld[INPUT_MAX_PADS];      /* FORK-148: the game started this motor and has not stopped it */
 /* Which physical device each slot holds, so hotplug only closes the slot whose
  * device vanished and other players keep their pads mid-match. Valid only while
  * the slot is occupied. */
@@ -1752,7 +1755,9 @@ void portInputPollTick(void)
 #ifdef GE_TVOS
     portTvosRemoteTick();           /* TV-003: before the pads are read */
 #endif
+    inputVirtualPadTick();   /* FORK-149: GE_VPAD, a harness run's made-up pad */
     inputRumbleHushTick();   /* before anything that may start a motor */
+    inputRumbleHoldTick();   /* FORK-148: a held motor outlives one burst */
     if (SDL_GetAtomicInt(&s_FocusLostPending))
     {   /* every SDL window is ours: focused unless none of them has it */
         SDL_SetAtomicInt(&s_FocusLostPending, 0);
@@ -1831,14 +1836,14 @@ int32_t portInputTrigFireAxis(int32_t slot, uint16_t n64Mask,
 /* Reload Feel's thud may use pad `idx`'s motors: rumble is on for it, the
  * pad has motors behind SDL (not a raphnet adapter's Rumble Pak), it is
  * what player 1 holds, and the game's own burst is not running, so the
- * thud never cuts it short. */
-static int inputReloadRumbleFree(s32 idx)
+ * thud never cuts it short. Its Rumble Strength then, or 0. */
+static int inputReloadThudPct(s32 idx)
 {
     if (!s_OptRumble || !s_PadRumbleOn[idx] || !s_PadHasRumble[idx] || s_PadRaphnet[idx] != 0)
     {
         return 0;
     }
-    if (idx == 0 && s_OptP1View == 0 && s_OptP1ViewKbm)
+    if (idx == 0 && ((s_OptP1View == 0 && s_OptP1ViewKbm) || inputP1OnKbm()))
     {
         return 0;
     }
@@ -1848,7 +1853,7 @@ static int inputReloadRumbleFree(s32 idx)
         return 0;
     }
     s_PadRumbleUntil[idx] = 0;
-    return 1;
+    return s_PadRumblePct[idx];
 }
 
 /**
@@ -2389,7 +2394,7 @@ void portInputPadMerge(s32 idx, OSContPad *pad)
     }
     /* FORK-127: the DualSense trigger's effect and fire point for this poll,
      * before any early return below, so leaving play always frees it */
-    portTrigSdlFrame(idx, s_Pads[idx], s_OptTrigThreshold, inputReloadRumbleFree(idx));
+    portTrigSdlFrame(idx, s_Pads[idx], s_OptTrigThreshold, inputReloadThudPct(idx));
     {   /* A stall (window drag, Alt+Enter, GPU hitch) must not expire the twin
          * latches, since the tick that re-arms them never ran. A latch live at
          * the last merge ages at most 50 ms per merge, never beyond one fresh
@@ -2779,6 +2784,9 @@ static void inputRumbleHushTick(void)
             (void) SDL_RumbleGamepad(s_Pads[slot], 1, 1, 0);
             (void) SDL_RumbleGamepad(s_Pads[slot], 0, 0, 0);
             s_PadTrigRumbleEnd[slot] = 0;
+            s_PadRumbleUntil[slot] = 0;   /* FORK-128: the game's burst is over */
+            s_PadRumbleHeld[slot] = 0;
+            portTrigSdlNoteMotors(slot, 0, 0, 0);
             inputRumbleWgiFlush(slot);
         }
         else if (s_Joys[slot] != NULL)
@@ -2796,8 +2804,47 @@ static void inputRumbleHushTick(void)
     }
 }
 
+/* FORK-148: joy.c starts a motor once, however long the shots keep its timer
+ * up, so a held gun went still when the start's 500 ms ended. While the game
+ * has the motor on, its burst is renewed (port_rumble_hold.h). */
+static void inputRumbleHoldTick(void)
+{
+    int slot;
+
+    for (slot = 0; slot < INPUT_MAX_PADS; slot++)
+    {
+        const Uint32 now = (Uint32) SDL_GetTicks();
+        Uint16 m;
+
+        if (!portRumbleRenewDue(s_PadRumbleHeld[slot], now, s_PadRumbleUntil[slot]))
+        {
+            continue;
+        }
+        if (!s_OptRumble || !s_PadRumbleOn[slot] || (s_Pads[slot] == NULL && s_Joys[slot] == NULL))
+        {
+            s_PadRumbleHeld[slot] = 0;   /* turned off, or the pad left: the burst runs out */
+            continue;
+        }
+        m = (Uint16) (0xFFFF * SDL_clamp(s_PadRumblePct[slot], 0, 100) / 100);
+        s_PadRumbleUntil[slot] = (now + PORT_RUMBLE_BURST_MS) | 1u;
+        if (s_Pads[slot] != NULL)
+        {
+            (void) SDL_RumbleGamepad(s_Pads[slot], m, m, PORT_RUMBLE_BURST_MS);
+            portTrigSdlNoteMotors(slot, m, m, PORT_RUMBLE_BURST_MS);
+        }
+        else
+        {
+            (void) SDL_RumbleJoystick(s_Joys[slot], m, m, PORT_RUMBLE_BURST_MS);
+        }
+    }
+}
+
 void portInputRumble(s32 channel, s32 on)
 {
+    if (channel >= 0 && channel < INPUT_MAX_PADS && !on)
+    {
+        s_PadRumbleHeld[channel] = 0;
+    }
     if (inputRumbleLog())
     {
         portConLogf("ge: rumble: player %d %s\n", channel + 1, on ? "start" : "stop");
@@ -2844,8 +2891,10 @@ void portInputRumble(s32 channel, s32 on)
     if (s_Pads[channel] != NULL)
     {
         const Uint16 m = on ? (Uint16) (0xFFFF * SDL_clamp(s_PadRumblePct[channel], 0, 100) / 100) : 0;
-        (void) SDL_RumbleGamepad(s_Pads[channel], m, m, on ? 500 : 0);
-        s_PadRumbleUntil[channel] = on ? (SDL_GetTicks() + 500) | 1u : 0;
+        (void) SDL_RumbleGamepad(s_Pads[channel], m, m, on ? PORT_RUMBLE_BURST_MS : 0);
+        s_PadRumbleUntil[channel] = on ? (SDL_GetTicks() + PORT_RUMBLE_BURST_MS) | 1u : 0;
+        s_PadRumbleHeld[channel] = on;
+        portTrigSdlNoteMotors(channel, m, m, on ? PORT_RUMBLE_BURST_MS : 0);   /* FORK-127: a trigger report carries them */
         if (!on)
         {
             inputRumbleWgiFlush(channel);   /* see THE STUCK MOTOR above */
@@ -2854,6 +2903,8 @@ void portInputRumble(s32 channel, s32 on)
     else if (s_Joys[channel] != NULL)
     {
         const Uint16 m = on ? (Uint16) (0xFFFF * SDL_clamp(s_PadRumblePct[channel], 0, 100) / 100) : 0;
-        (void) SDL_RumbleJoystick(s_Joys[channel], m, m, on ? 500 : 0);
+        (void) SDL_RumbleJoystick(s_Joys[channel], m, m, on ? PORT_RUMBLE_BURST_MS : 0);
+        s_PadRumbleUntil[channel] = on ? (SDL_GetTicks() + PORT_RUMBLE_BURST_MS) | 1u : 0;
+        s_PadRumbleHeld[channel] = on;
     }
 }

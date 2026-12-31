@@ -86,7 +86,7 @@ the game started the click's sound (`GUN_RIFLECOCK_SFX`).
   times count from.
 - **Outlines:** the pulses the figures place, counted from the pink line.
 - **Filled bars:** the thuds (orange) and ticks (green) as they were sent.
-  A tick is sent only to a DualSense in play with Adaptive Triggers on, and
+  A tick is sent only to a DualSense in play with Trigger Break on, and
   its bar ends when the trigger was sent something else; a thud is sent only
   with Rumble free, and its bar is the length asked of the motors.
 - Pulse 2 set to start before pulse 1 simply plays first: the pulses play

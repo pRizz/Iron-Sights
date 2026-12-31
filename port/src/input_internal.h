@@ -378,6 +378,7 @@ void inputGyroOptionText(int slot, const char *sub, char *buf, int n);
 /* ---- functions: input_padfx.c ------------------------------------------------- */
 void inputTouchClear(int slot);
 void inputPadFxPollTick(void);
+void inputVirtualPadTick(void);   /* input_vpad.c (FORK-149) */
 void inputPadFxOpen(int slot);
 void inputPadFxClose(int slot);
 void inputPadFxAtExit(void);
