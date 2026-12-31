@@ -9,8 +9,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import lp64_overlays as overlays  # noqa: E402
 
 # 'stored' is 295 on tvos/strict: bondview2.c's skip prompt (TV-003 Task 9); 348 since UPS-004 Task 6 (FORK-148):
-# harness_level.c's Apple-only strchr of unsigned char
-PINNED_COUNTS = {'index': 88, 'offset': 186, 'opaque': 52, 'record': 1068, 'run': 26, 'stored': 350}
+# harness_level.c's Apple-only strchr of unsigned char; 351 since UPS-006: input_devrec.c's reader of
+# the saved pad layouts
+PINNED_COUNTS = {'index': 88, 'offset': 186, 'opaque': 52, 'record': 1068, 'run': 26, 'stored': 351}
 
 HEADER = """
 typedef struct ChrRecord { struct { u8 padding[160]; } act_bytes; } ChrRecord;
