@@ -32,6 +32,16 @@ typedef union
     u8 bytes[2 * sizeof(ChrRecord)];
 } RecordRoom;
 
+/* cartconst.c's table of the constants the loaded cart's code holds (upstream 1.1.0): the ids that
+ * chrResolveId reads, as the original cart has them. */
+s32 g_CartConst[CK_COUNT] =
+{
+    [CK_CHRID_SEE_SHOT] = (u8) CHR_SEE_SHOT,
+    [CK_CHRID_SEE_DIE_A] = (u8) CHR_SEE_DIE,
+    [CK_CHRID_PRESET_A] = (u8) CHR_PRESET,
+    [CK_CHRID_CLONE_A] = (u8) CHR_CLONE,
+};
+
 #define ONE_HANDED_ITEM ITEM_WPPK
 
 u32 bondwalkItemCheckBitflags(ITEM_IDS item, u32 mask)
