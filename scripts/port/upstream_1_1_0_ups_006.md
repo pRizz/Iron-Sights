@@ -6,9 +6,10 @@ upstream's commit `002c4b4a`, "Input and sound: gyro, touchpad, rumble,
 lights", on the `upstream-1.1.0` branch. It follows
 [UPS-005](upstream_1_1_0_ups_005.md).
 
-**Status:** drafted on 2026-12-30, waiting for the owner's acceptance. No
-task has started. The plan was measured in a throwaway worktree, since
-removed.
+**Status:** accepted by the owner on 2026-12-30 with its recommendations.
+Tasks 1 to 6 are done on the branch the same day, and the Windows x64 play
+folder is ready ([what was done](#what-was-done)). The owner's play with a
+controller, and the record of it, are left.
 
 **What the measuring found** ([What was measured](#what-was-measured)): this
 is a small merge. Eight files conflict, and a trial of it built for 32-bit
@@ -196,6 +197,89 @@ that they can be refused.
 7. **The owner's play and the record.** The Windows x64 play folder is made
    anew, with a short list. Then the stage's record, the inventory on the
    branch, the status row, FORK-148, and what is left for UPS-007.
+
+## What was done
+
+On the branch, from `15cf6323` (the merge) to `ced19cc0`. The game's own code
+is last changed at `63dae680`; what follows it is tools, tests and the
+inventory.
+
+**A made-up controller.** No session can hold a pad, so the branch has
+`GE_VPAD=<file>` (FORK-149): one of SDL's virtual gamepads, typed as a
+DualSense or as an Xbox pad with trigger rumble, that plays a file of button
+presses, turns and swipes and logs every rumble, light and trigger report
+the game sends. "Measured" below means with it, unless it says otherwise.
+
+**Task 1, the merge.** The eight conflicts are settled and the 32-bit game
+builds with no warning. Of 104 pictures with no controller, 92 are the same
+byte for byte; the other 12 differ only by the point on the countdown
+(decision 7).
+
+**Task 2, triggers and rumble.** One side writes a trigger at a time, for
+each pairing of the two settings, and a pause, a lost focus, a change of
+setting and the exit each free it (FORK-127). A trigger report sent while
+the game rumbled had cut the rumble short; every report now carries the
+motors. Rumbles last about as long at 60, 144 and 300 frames a second.
+`test_trigger_feel.sh` and the new `test_rumble_length.sh` pass at both
+widths.
+
+**Task 3, gyro, touchpad, lights and saved settings.**
+
+- The gyro's While Aiming did nothing in Aim Down Sights, which is not the
+  game's own aim mode. It now counts (FORK-003). The same turn moves the view by
+  about 57 degrees at 60, 144 and 300 frames a second.
+- A damaged per-controller record starts the game with its bad numbers held
+  to their limits. A record from the published game loads whole.
+- A controller the game has not seen starts with that controller's
+  defaults, which turn Auto-Aim on. The published game does the same.
+
+**Task 4, menus.** The new rows have help text, reset lists and their part
+of `tools/midas_ini_help.txt`. They are on the watch's controller page; the
+watch draws no help lines, so the help is first seen when UPS-007 brings the
+folder's pages. A pad walks every page, opens lists and steps values.
+Upstream's two trigger rows are hidden on Apple TV and in the browser, and
+GPU sync, Steam Controller and the Screenshot key where they do nothing. A
+published `midas.ini` of 190 keys, 14 of its switches turned, was loaded and
+saved with nothing lost or changed.
+
+**Task 5, 64 bits and cost.** The gate compiles 448, 570 and 523 files with
+0 failed, and its other checks pass. Two of the harnesses needed this
+commit's additions (FORK-089); all pass. In a hidden Dam walk at 1280x720
+the game took 1.00 ms a frame before, 0.97 after and 0.93 with the made-up
+pad, and no input function shows in either profile. The title's sound is the
+same recording, one 16 ms block apart; Dam's differs no more than two runs
+of the old game do.
+
+**Task 6, the other platforms.**
+
+| Platform | Result |
+|---|---|
+| Mac | Builds; 73 harnesses pass, 2 skipped by name; mission smoke 20 of 20 |
+| Apple TV simulator | Builds, starts, no ROM in the app; mission smoke passes (below) |
+| Browser | Builds; the pause check passes; the touch audit passes at tablet size, the menu cursor under a dragging finger included |
+| Linux x86_64 | Builds and starts; the stage and menu sets pass, 61 of 61 |
+| Linux 32-bit | Builds and starts; the stage and menu sets pass, 61 of 61 |
+| Linux aarch64 | The gate and its checks pass, with four harnesses; 38 cases match the Mac's game in state, pictures and sound (100 of 100 streams) |
+| CI on the branch | Passes at `d933ee58`: gate, link, harnesses and the Mac's tests |
+
+The simulator's smoke ran at 6,000 frames, where 17 missions pass and
+Frigate, Depot and Jungle draw fewer than the 30 pictures it asks for, as
+UPS-005 found at that length. The game from before the merge, played beside
+it, is short on the same three (20, 28 and 24 pictures; after, 20, 30 and
+25). At UPS-005's 10,000 frames all three pass, Frigate for the first time.
+
+The Mac's comparison first differed in two cases, because the owner's
+DualSense was connected to the Mac and the runs saw it. A Mac's tool runs
+now see no real controller, so they send it no light or rumble either.
+
+**Not checked:** how any of it feels; a real DualSense or Xbox pad on any
+platform; gyro, touchpad and lights on the Mac and Apple TV; an N64
+controller's adapter. The Linux packages were not rebuilt.
+
+**Task 7, the play folder.** `build_win64\upstream-1.1.0-play` in the main
+checkout has build 1455 of `d933ee58`. Only the program's files were
+replaced; the owner's saves, settings and controller records there are
+untouched. A copy of the folder starts and runs Dam hidden.
 
 ## Verification
 

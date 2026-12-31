@@ -13,8 +13,9 @@ with the owner's play of the x64 game and the Linux packages built and
 checked (2026-12-29), UPS-004, the browser, the Mac, Apple TV and the
 aarch64 container on SDL3, done there with the owner's sittings
 (2026-12-30), UPS-005, upstream's Rendering commit, done there with the
-owner's play on Windows x64 (2026-12-30), a draft plan for UPS-006,
-upstream's Input and sound commit, and every other milestone at "Not started". `main` holds
+owner's play on Windows x64 (2026-12-30), UPS-006, upstream's
+Input and sound commit, merged and checked there but for the owner's play
+(2026-12-30), and every other milestone at "Not started". `main` holds
 none of upstream's 1.1.0 code. One of the plan's first nine questions had
 no recommendation and is still open (below); the owner's tenth decision
 came out of the probes.
@@ -726,9 +727,18 @@ does not keep its value over a restart. Tasks 1 to 7 are done on the branch:
   changed. HDR Paper White on an HDR picture and VRR on a VRR display are
   still unseen.
 
-**UPS-006 (upstream's Input and sound commit), drafted on 2026-12-30** and
-waiting for the owner
-([its plan](../scripts/port/upstream_1_1_0_ups_006.md)). A trial merge of
+**UPS-006 (upstream's Input and sound commit), accepted on 2026-12-30** with
+its recommendations
+([its plan](../scripts/port/upstream_1_1_0_ups_006.md)). Tasks 1 to 6 are
+done on the branch at `ced19cc0` and the owner's play is left. Both trigger
+systems are kept, one at a time, and the fork's row is shown as Trigger
+Break (FORK-127). Reload Feel follows the new Rumble Strength (FORK-128).
+The gyro's While Aiming counts Aim Down Sights (FORK-003). All of it was
+tried with a made-up controller (FORK-149), not a real one. The 64-bit
+checks, the harnesses and the branch's CI pass, and every platform builds
+and passes its checks.
+
+Before the tasks, the plan was measured. A trial merge of
 `002c4b4a`, made in a throwaway worktree and removed, has eight conflicted
 files, builds for 32-bit and 64-bit Windows and passes the 64-bit gate over
 both Linux trees; one hidden picture each of the title and Dam is the
