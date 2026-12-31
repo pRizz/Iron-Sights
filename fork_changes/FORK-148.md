@@ -15,9 +15,9 @@ aarch64 container on SDL3, done there with the owner's sittings
 (2026-12-30), UPS-005, upstream's Rendering commit, done there with the
 owner's play on Windows x64 (2026-12-30), UPS-006, upstream's
 Input and sound commit, done there with the owner's play (2026-12-30),
-UPS-007 merged and checked, waiting for the owner's play
-(2026-12-31), and every other milestone at "Not
-started". `main` holds
+UPS-007, upstream's Menus and options commit, done there with the owner's
+play (2026-12-31), UPS-008's plan drafted (2026-12-31), and every other
+milestone at "Not started". `main` holds
 none of upstream's 1.1.0 code. One of the plan's first nine questions had
 no recommendation and is still open (below); the owner's tenth decision
 came out of the probes.
@@ -757,8 +757,8 @@ branch's, byte for byte. Found on the way:
 **UPS-007 (upstream's Menus and options commit), accepted on 2026-12-31** with
 its recommendations
 ([its plan](../scripts/port/upstream_1_1_0_ups_007.md)). Merged on the
-branch at `bf307e85` and checked on every platform; the owner's play is
-still to come. The fork's pages are on upstream's six menu files, and of the
+branch at `bf307e85` and checked on every platform. The owner played it on
+Windows x64 the same day, tried most of its list and found no fault. The fork's pages are on upstream's six menu files, and of the
 carried menu code only the multiplayer set-up is left, for UPS-010. The
 Options folder's Achievements and Updates rows had been missing on the
 branch since UPS-002, because their build switches named files that upstream
@@ -779,7 +779,27 @@ changed files compile for 32-bit Windows; it was not linked or run. Found on the
   that License to Kill, Dark LTK, Cheat Hints and Skip Intro do not pause
   achievements.
 
-**Sources:** `scripts/port/upstream_1_1_0_ups_007.md`,
+**UPS-008 (upstream's Gameplay commit), drafted on 2026-12-31** and waiting
+for the owner ([its plan](../scripts/port/upstream_1_1_0_ups_008.md)). A
+trial merge of `01e739bd`, made in a throwaway worktree and removed, has
+three conflicted places, and its nine changed source files compile for 32-bit
+Windows; it was not linked or run. Found on the way:
+
+- The governor that paces guards' scripts to the N64's speed looks guards up
+  in the wrong array, on `main` as on the branch, so it has never paced one.
+  The commit mends it, and guards will think half as often. This was read in
+  the code, not counted in a running game.
+- Automatic fire on the branch is two thirds as fast as in the published
+  game, for guards too: a round every 6 fields and not 4 for the ZMG, AR33
+  and RC-P90, measured in hidden runs.
+- The branch's multiplayer scenario list picks by the old list's rows, by
+  reading it. The commit mends that.
+- The plan recommends taking the pacing and the slower fire, starting the
+  Shoot-Through Fix off as upstream does, and pausing achievements for Train
+  Patch and Cutscene Actions.
+
+**Sources:** `scripts/port/upstream_1_1_0_ups_008.md`,
+`scripts/port/upstream_1_1_0_ups_007.md`,
 `scripts/port/upstream_1_1_0_ups_006.md`,
 `scripts/port/upstream_1_1_0_ups_005.md`,
 `scripts/port/upstream_1_1_0_ups_004.md`,
