@@ -12,6 +12,8 @@ static int sNoclipHeld;   /* Allow Noclip was on in it */
 static int sCapacityHeld; /* Ammo Capacity was above Original */
 static int sPickupsHeld;  /* Ammo Pickups was */
 static int sCooldownHeld; /* Damage Cooldown was */
+static int sTrainHeld;    /* Train Patch was on */
+static int sCutsceneHeld; /* Cutscene Actions was */
 
 static void raHold(int *held, int *now)
 {
@@ -21,15 +23,19 @@ static void raHold(int *held, int *now)
     *now = *held;
 }
 
-void portRaHoldMission(int stage, int *noclip, int *capacity, int *pickups, int *cooldown)
+void portRaHoldMission(int stage, int *noclip, int *capacity, int *pickups, int *cooldown, int *train_patch,
+                       int *cutscene_actions)
 {
     /* a restarted mission passes through the menus' stage, so it is a new one here too */
     if (stage != sStage || stage < 0) {
         sStage = stage;
         sNoclipHeld = sCapacityHeld = sPickupsHeld = sCooldownHeld = 0;
+        sTrainHeld = sCutsceneHeld = 0;
     }
     raHold(&sNoclipHeld, noclip);
     raHold(&sCapacityHeld, capacity);
     raHold(&sPickupsHeld, pickups);
     raHold(&sCooldownHeld, cooldown);
+    raHold(&sTrainHeld, train_patch);
+    raHold(&sCutsceneHeld, cutscene_actions);
 }

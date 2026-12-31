@@ -28,7 +28,7 @@ static const char *const sDebugSwitches[] = {
 static const char *const sNames[PORT_RA_FAIR_REASONS] = {
     "", "Allow Noclip", "Unlock All", "Enemy Boxes", "Enemy X-Ray", "Explosive Rounds", "Ludicrous Sprint",
     "Reinforcements", "ADS Aim Assist", "Reload Speed", "Ammo Capacity", "Ammo Pickups",
-    "Damage Cooldown", "",
+    "Damage Cooldown", "Train Patch", "Cutscene Actions", "",
 };
 
 const char *portRaFairDebugSwitch(const char *(*get)(const char *name))
@@ -95,6 +95,12 @@ int portRaFairPlay(const PortRaFairInput *input, const char *maybe_switch)
     if (input->damage_cooldown != 0) {
         return PORT_RA_FAIR_DAMAGE_COOLDOWN;
     }
+    if (input->train_patch != 0) {
+        return PORT_RA_FAIR_TRAIN_PATCH;
+    }
+    if (input->cutscene_actions != 0) {
+        return PORT_RA_FAIR_CUTSCENE_ACTIONS;
+    }
     return PORT_RA_FAIR_ACTIVE;
 }
 
@@ -130,7 +136,8 @@ int portRaFairNotice(int reason, const char *maybe_switch, char *title, size_t t
         /* the setting takes effect from the next mission, so turning it off is not enough */
         n = snprintf(title, title_size, "%s is on", name);
         m = snprintf(text, text_size, "Set it to Original and start a mission to earn achievements.");
-    } else if (reason == PORT_RA_FAIR_NOCLIP) {
+    } else if (reason == PORT_RA_FAIR_NOCLIP || reason == PORT_RA_FAIR_TRAIN_PATCH
+               || reason == PORT_RA_FAIR_CUTSCENE_ACTIONS) {
         /* held for the mission: turning it off is not enough */
         n = snprintf(title, title_size, "%s is on", name);
         m = snprintf(text, text_size, "Turn it off and start a mission to earn achievements.");

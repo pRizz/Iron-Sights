@@ -141,7 +141,8 @@ from `port_skip_intro.c`, and a new `midas.ini` lists the key after
 the file select where the build before showed the Nintendo logo, and with it
 off the picture is the same as before.
 `scripts/port/option_owners.py` (FORK-148) fails when upstream's code answers
-a key of the fork's first. Which page of upstream's menus shows the row is
+a key of the fork's first. A fork file that only reads a setting's value back
+(`raOption`, FORK-136) is not counted as answering it (UPS-008). Which page of upstream's menus shows the row is
 the owner's, at UPS-007.
 
 On the `upstream-1.1.0` branch (FORK-148, UPS-007, 2026-12-31) the

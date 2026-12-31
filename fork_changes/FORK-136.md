@@ -3574,3 +3574,13 @@ now. Checked: every page of the folder pictured beside `main`'s build, with
 the same rows; Achievements and its list opened and left by a made-up
 DualSense, and the account page by the harness's word for it. No login was
 made.
+
+On the `upstream-1.1.0` branch (FORK-148, UPS-008, 2026-12-31) two of
+upstream's settings pause achievements (owner decision, with UPS-008's
+plan): Train Patch (`fix_xenia_time`), which gives the longer bomb timer on
+Train, and Cutscene Actions (`cutscene_actions`), with which guards can be
+shot and doors opened while a mission opens. Each holds for the mission it
+was on in, as Allow Noclip does, since what it gave is kept, and has Allow
+Noclip's notice. None of upstream's other Tweaks and Fixes pauses; its
+Shoot-Through Fix stops a fault on both sides. `test_ra_hold.c` covers the
+order, the notices and the hold, and `ra_stub_server.py` has a run for each.

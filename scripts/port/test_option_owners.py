@@ -38,6 +38,13 @@ class OwnersTest(unittest.TestCase):
         taken = self.shared(body='    if (SDL_strcasecmp(key, "dual_ads") == 0) { return 1; }\n')
         self.assertIn('dual_ads: video.c answers it before joy_port.c', taken[0])
 
+    def test_a_value_read_back_from_its_owner_is_not_a_second_owner(self):
+        found = files(table='    { "other", &s_CfgOther, VO_BOOL, 1 },\n')
+        found['thing.c'] += 'void f(void)\n{\n    g(raOption("other", &row));\n}\n'
+        self.assertEqual(owners.shared_keys(owners.owners(found)), [])
+        found['thing.c'] += 'static const char *own = "other";\n'
+        self.assertEqual(len(owners.shared_keys(owners.owners(found))), 1)
+
     def test_code_for_the_other_renderer_is_left_out(self):
         gpu = ('#ifdef GE_GPU\n    if (SDL_strcasecmp(key, "thing") == 0)\n    {\n#ifndef GE_XBOX\n        f();\n'
                '#endif\n        return 1;\n    }\n#endif\n')

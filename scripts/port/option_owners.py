@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parents[2]
 COMPARED = re.compile(r'str(?:case)?cmp\(\s*key,\s*"([a-z0-9_]+)"')
 TABLE_KEY = re.compile(r'^    \{ "([a-z0-9_]+)",\s+&s_Cfg', re.M)
 OPTION_ROW = re.compile(r'^\s*(?:TOGGLET?|ENUM[RP]|INTR|TENTHS|HUNDREDTHS|PCT)\s*\(\s*"([a-z0-9_]+)"', re.M)
+READ_BACK = re.compile(r'\braOption\(\s*"[a-z0-9_]+"')  # port_ra_game.c asks another owner for a value
 HANDLER = re.compile(r'\b(port\w+Option(?:Set|Get))\(key')
 VIDEO = ('videoSetDisplayOption', 'portVideoOptionGet', 'portVideoOptionSet')
 INPUT = ('portInputSetOption', 'portInputOptionGet', 'portInputOptionSet')
@@ -55,7 +56,7 @@ def owners(files):
     fork = {key: 'joy_port.c' for key in COMPARED.findall(chain)}
     for name, text in files.items():
         if any(body(text, handler) for handler in handlers):
-            fork.update({key: name for key in re.findall(r'"([a-z0-9_]+)"', text) if key in options})
+            fork.update({key: name for key in re.findall(r'"([a-z0-9_]+)"', READ_BACK.sub('', text)) if key in options})
     return {'video': video, 'input': given, 'fork': fork}
 
 

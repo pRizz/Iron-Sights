@@ -35,6 +35,8 @@ typedef struct PortRaFairInput {
     int ammo_capacity;    /* Ammo Capacity: above Original, now or earlier in this mission */
     int ammo_pickups;     /* Ammo Pickups: above Original, now or earlier in this mission */
     int damage_cooldown;  /* Damage Cooldown: above Original, now or earlier in this mission */
+    int train_patch;      /* Train Patch: a longer bomb timer on Train; now or earlier in this mission */
+    int cutscene_actions; /* Cutscene Actions: shots and doors while a mission opens; now or earlier in it */
 } PortRaFairInput;
 
 enum {
@@ -51,6 +53,8 @@ enum {
     PORT_RA_FAIR_AMMO_CAPACITY,
     PORT_RA_FAIR_AMMO_PICKUPS,
     PORT_RA_FAIR_DAMAGE_COOLDOWN,
+    PORT_RA_FAIR_TRAIN_PATCH,
+    PORT_RA_FAIR_CUTSCENE_ACTIONS,
     PORT_RA_FAIR_DEBUG_SWITCH, /* a GE_ variable that changes play is set for this run */
     PORT_RA_FAIR_REASONS
 };
@@ -70,8 +74,10 @@ const char *portRaFairDebugSwitch(const char *(*get)(const char *name));
  * have, and a mission loaded with it numbers its props differently, which
  * achievements that read a prop by its number would misread. ADS Aim Assist
  * pauses at Aimbot, and Reload Speed, Ammo Capacity, Ammo Pickups and Damage
- * Cooldown above Original (owner decisions, 2026-12-23). Allow Noclip, the two
- * ammo settings and Damage Cooldown hold for the mission (port_ra_hold.h). */
+ * Cooldown above Original (owner decisions, 2026-12-23). Upstream 1.1.0's
+ * Train Patch and Cutscene Actions pause while on (owner decision,
+ * 2026-12-31). Allow Noclip, the two ammo settings, Damage Cooldown and those
+ * two hold for the mission (port_ra_hold.h). */
 int portRaFairPlay(const PortRaFairInput *input, const char *maybe_switch);
 
 /* 1 when a setting kept as a multiplier is above Original: 2 and up, and 0
@@ -85,8 +91,8 @@ int portRaFairRaised(int value, int zero_is_most);
 const char *portRaFairName(int reason, const char *maybe_switch);
 
 /* The notice's two lines for a reason: what happened, and what lifts it.
- * Allow Noclip, Reinforcements, the two ammo settings and Damage Cooldown
- * have their own second line, since putting them back is not enough before
+ * Allow Noclip, Train Patch, Cutscene Actions, Reinforcements, the two ammo
+ * settings and Damage Cooldown have their own second line, since putting them back is not enough before
  * the next mission.
  * Returns 0, with both empty, for PORT_RA_FAIR_ACTIVE or a reason out of
  * range, or when a line does not fit. */
