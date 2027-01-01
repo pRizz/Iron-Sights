@@ -510,9 +510,9 @@ not mark a milestone done without it.
 delegate, and was installed beside the owner's app under a bundle identifier
 of its own, where the owner played a mission. It first skipped its weapon icons, since OpenGL ES
 cannot read HDR Output's half-float picture back as bytes; HDR Output now
-waits for them there. `main` has the same code since TV-006, and a fresh
-install on a television with HDR should skip them too (not tried). The
-milestones below describe `main`.
+waits for them there. `main` had the same fault since TV-006 and has the
+same fix since 2027-01-01 (FORK-019); its app has not been tried on a
+device with it. The milestones below describe `main`.
 [UPS-004's plan](upstream_1_1_0_ups_004.md) has the record.
 
 | Milestone | Status | Notes |

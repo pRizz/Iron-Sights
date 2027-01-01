@@ -847,6 +847,10 @@ the plan and its work in one go; their play is offered. The merge commit is
   stand-in of upstream's. This commit's own function puts it right. But for
   that, one player's game is identical before and after the merge in all 38
   play cases, in state, pictures and sound, and its frames cost the same.
+- Eight full matches of the new modes were then played by script, hidden,
+  with the owner's settings. All ended with their scores. Statue's three
+  shaders that were made during play are made ahead now (FORK-057 on the
+  branch).
 
 **Sources:** `scripts/port/upstream_1_1_0_ups_010.md`,
 `scripts/port/upstream_1_1_0_ups_009.md`,

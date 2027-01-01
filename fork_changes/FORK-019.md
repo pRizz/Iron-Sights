@@ -481,6 +481,31 @@ same place and was repaired in its own change the same day (FORK-042); it
 calls the helper too, with `titleFrames: 0`, since its recorded input
 passes the title itself.
 
+**The Apple TV makes its icons with HDR Output off (2027-01-01).** With HDR
+Output on, every render target has a half-float picture (`GL_RGBA16F`,
+FORK-082). The in-process stage reads each capture back as bytes, which
+OpenGL ES 3 refuses of a float target (error 0x0500), so every capture was
+blank, the log said "empty/clipped icon 1" and the stage gave up on all 38:
+the HUD kept names. HDR Output starts on in a new Apple TV install since
+2026-12-20, so a first launch on a television with HDR met it. The owner's
+installed game did not: it had made its icons before TV-006.
+`gl_hdr_sync` (`port/fast3d/gfx_hdr.inl`), in its tvOS branch only, now also
+asks that `portIconStageActive()` is false, so HDR Output waits until the
+last icon is made, or the stage gives up, and then comes on by itself. Every
+other target's code is unchanged: desktop OpenGL converts such a read.
+The fault and the fix were found on the `upstream-1.1.0` branch (FORK-148,
+`527cc01a`, the same lines), whose app the owner ran on their Apple TV on
+2026-12-30: its log has 38 of 38 icons made in 8.7 seconds and HDR Output
+coming on after them.
+On `main`, `test_tvos_guards.py` passes and the tvOS device tree with video
+compiles and links on the Mac. **Not tried:** `main`'s app was not installed
+on an Apple TV, before or after this change, so neither the fault nor the
+fix has been seen on a device from `main`. The simulator has no HDR Output
+and cannot show either. The switch to half-float targets, one frame of 350
+to 390 ms when FORK-082 measured it, now comes once, at the stage's end on
+a first launch, not in play. The change costs one atomic read a frame on
+tvOS and was not timed.
+
 **Sources:** [cache](../port/fast3d/weapon_cache.cpp), [worker](../port/fast3d/weapon_worker.cpp),
 [the browser's startup wait](../web/src/startup-wait.ts),
 [the browser audit](../web/tools/icon-stage-audit.mjs),
