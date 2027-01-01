@@ -258,6 +258,32 @@ before that merge, at both widths. The pool stress was run again; FORK-146 on
 the branch has its figures. The Mac, Apple TV and browser games were not built
 again after it, beyond CI's Mac tests.
 
+**Full matches by script, after the record** (2027-01-01). The
+owner asked for the step that was their play, and a session did what it can:
+eight matches of five minutes on a copy of the x64 play folder (`0f08d772`)
+with the owner's settings, hidden, every player driven by the harness, from
+the start to the score screen and on into a second match.
+
+| Match | Players | Arena |
+|---|---|---|
+| King of the Hill | 4 | Complex |
+| King of the Hill, two teams | 4 | Statue, mirrored |
+| Pad Intentions | 2 | Temple, mirrored |
+| Pad Intentions, three teams | 3 | Archives |
+| Capture the Flag, two teams | 2 | Facility |
+| Capture the Flag, four teams | 4 | Cradle |
+| Swop 'n' Pop | 4 | Stack |
+| Normal, with a switch of the Cheats page | 2 | Library, mirrored |
+
+None crashed, and each ended on time with its scores. Hills and pads gave
+points, a flag was taken and carried in both Capture the Flag matches, and
+bodies were swapped 16 times. The pictures show the teams' colours on
+radar, flag and hill, the names above players and the score screens as they
+should be. The harness steers badly: most players stood against walls for
+much of a match, and no flag was captured in these. One fault was found and
+mended on the branch (`9b4f7c33`): Statue stalled once for 85 ms on three
+shaders that the shipped list lacked (FORK-057).
+
 **Not checked:** how the modes feel with people, and two or more real
 controllers at once. The Linux packages were not rebuilt.
 
