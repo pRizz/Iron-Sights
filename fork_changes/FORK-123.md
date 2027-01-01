@@ -2378,7 +2378,7 @@ owner marked RA-TV done on 2026-12-24 (`build_steps` in
 with the one that pins it), so the job's installs on the owner's
 Apple TV have the client from the second install after that change.
 
-**On the `upstream-1.1.0` branch (FORK-148, UPS-002 Task 5):** upstream
+**Since upstream 1.1.0 (FORK-148, UPS-002 Task 5):** upstream
 1.1.0 moved the text of the shaders out of `gfx_opengl.cpp` into
 `gfx_cc_glsl.cpp`, which writes them for each of its renderers. The
 generator's choice between the browser's border sampler and the plain one
@@ -2389,7 +2389,7 @@ stays as upstream writes it; no check has compared the two texts yet. The
 text above still names the files as `main` has them; it is brought up to
 date when the branch lands.
 
-**On the `upstream-1.1.0` branch (FORK-148, UPS-004 Task 9, 2026-12-29):
+**Since upstream 1.1.0 (FORK-148, UPS-004 Task 9, 2026-12-29):
 the Apple TV build on SDL 3.4.18.** Built and run in the tvOS simulator on
 the owner's Mac (M4 Max, Xcode 27.3), from the Windows laptop over SSH.
 Nothing was installed on the Apple TV and nothing signed for it.
@@ -2402,7 +2402,7 @@ Nothing was installed on the Apple TV and nothing signed for it.
   `scripts/port/tvos/sdl3-menu.patch` whole or stops: one hunk in
   `SDL_uikitview.m`, written again for SDL3, which passes a press of the
   remote's Menu on to UIKit while the game asks for it (TV-003 Task 6).
-  SDL2's `sdl2-scene.patch` is unused and stays until the landing.
+  SDL2's `sdl2-scene.patch` is gone since the landing (FORK-150).
   `CMakeLists.txt` and `cmake/tvos.cmake` take `SDL3_TVOS_ROOT` and link
   `lib/libSDL3.a`; there is no `SDL2main`, `<SDL3/SDL_main.h>` giving the
   entry point.

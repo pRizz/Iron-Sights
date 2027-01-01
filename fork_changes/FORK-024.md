@@ -671,7 +671,7 @@ passed three runs (the known motion turned Bond 4.0 degrees with and
 without the 250 ms hitch, with raw capture requested) and the Start audit
 two. Each still fails when the page keeps that input from the game.
 
-**On the `upstream-1.1.0` branch (FORK-148, UPS-004 Tasks 1, 2 and 5):** the
+**Since upstream 1.1.0 (FORK-148, UPS-004 Tasks 1, 2 and 5):** the
 browser build links SDL 3.4.18, built from source by
 `scripts/port/web_build.py` with the pinned toolchain and no threads
 (`-DSDL_PTHREADS=OFF`), where it had taken the toolchain's SDL2 port

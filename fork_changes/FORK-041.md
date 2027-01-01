@@ -93,7 +93,7 @@ stall. With AudioWorklet hidden from the game but not declared to the
 audit, it failed on "Unexpected browser audio output", with replays in its
 report.
 
-**On the `upstream-1.1.0` branch (FORK-148, UPS-004 Tasks 2 and 3):** upstream
+**Since upstream 1.1.0 (FORK-148, UPS-004 Tasks 2 and 3):** upstream
 1.1.0 took the mixing of sound off the game's thread: a thread of its own,
 `ge-audio` (`portAudioThread` in `port/src/audio_pc.c`), mixes frames by the
 wall clock into an SDL3 audio stream. A page's runtime has no threads, so

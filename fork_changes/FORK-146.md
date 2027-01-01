@@ -92,7 +92,7 @@ level at every level, because it is made before a stage knows its
 Reinforcements share. The 256 blocks that say which props a room holds stay as
 they were: the same fights used at most 109. Their use is now in the pool
 report (`room prop blocks`), and running out of them, which the original
-leaves unsaid, is logged. On the `upstream-1.1.0` branch (FORK-148) upstream's
+leaves unsaid, is logged. Since upstream 1.1.0 (FORK-148) upstream's
 own `roomGetProps` also stops at the list's end and leaves the rest of the
 props out; both changes stay, so the list has a place for every prop and
 nothing is left out.
@@ -220,7 +220,7 @@ the sanitized and the plain `test_buffers.sh` both pass in the aarch64
 container (GCC 13, 64-bit); the 32-bit width and the rest of CI's harness
 job after that step were not run locally.
 
-On the `upstream-1.1.0` branch (FORK-148, UPS-003 Tasks 7 to 9, 2026-12-28)
+Since upstream 1.1.0 (FORK-148, UPS-003 Tasks 7 to 9, 2026-12-28)
 `portPoolSynthParamRefused` (`port/src/port_pools_synth.c`) logs nothing in
 a comparison build (`GE_COMPARE`). There the game thread mixes one frame a
 field, and bunker2's demo drops 34 synthesizer updates at either width by
@@ -234,7 +234,7 @@ way. Other builds log the refusal as before. Also found here and left for
 `main`: `lp64_play.py peaks --budget` fails on the four tables this entry
 added to the report, which `lp64_budgets.txt` does not list (FORK-089).
 
-On the `upstream-1.1.0` branch (FORK-148, UPS-009, 2026-12-31) a level is
+Since upstream 1.1.0 (FORK-148, UPS-009, 2026-12-31) a level is
 played a fourth way, `coop`: four Co-Op players, each with a whole frame of
 the mission drawn in their quarter, wander and fire with every stress setting
 on. All 86 runs end with no frame over its memory. One pool
@@ -243,7 +243,7 @@ at a time, the button-pressing hand or the watch laser, each at most 35,936
 of 45,008 bytes, in a solo mission as well, so `pool_stress_reviewed.txt`
 allows it 80%.
 
-On the `upstream-1.1.0` branch (FORK-148, UPS-010, 2027-01-01) each of the
+Since upstream 1.1.0 (FORK-148, UPS-010, 2027-01-01) each of the
 six multiplayer arenas is played three ways by four players, with names over
 their heads: `versus` as before, `flags` (Capture the Flag, four teams) and
 `hill` (King of the Hill). Of 98 runs none passed a limit, and the arenas'

@@ -100,9 +100,9 @@ ADS/HUD tests, both builds and full Windows audits with synchronous/threaded ren
 passed; captures checked manual-save, quicksave and loaded-slot toasts with
 gameplay visible. Linux was compile-checked; gameplay audits ran on Windows.
 
-On the `upstream-1.1.0` branch (FORK-148, UPS-002's driven play) two faults
+Since upstream 1.1.0 (FORK-148, UPS-002's driven play) two faults
 of the merge were found by `audit_states.ps1` and fixed; `main`'s game passes
-the same audit. The text above describes `main`.
+the same audit. The text above describes the game before it.
 
 - A point loaded in a newly started game crashed at the first room query
   (`chrpropUpdateRoomList`, a read through a stale pointer). Upstream 1.1.0

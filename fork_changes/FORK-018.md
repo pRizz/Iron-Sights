@@ -157,14 +157,14 @@ the workflow). After: 188 s on the first run (Sentry built and cached) and
 104 s alongside; then Windows 53 s, smoke 25 s and publish 21 s), all jobs
 passing.
 
-On the `upstream-1.1.0` branch (FORK-148, UPS-002 Task 10) the 32-bit Windows
+Since upstream 1.1.0 (FORK-148, UPS-002 Task 10) the 32-bit Windows
 package carries `SDL3.dll` and `SDL3-LICENSE.txt` where it carried SDL2's
 (`package_windows.py`, `test_distribution.py`), and `START-HERE.txt` and the
 README name `SDL3.dll`. The release workflow still fetches SDL2 and passes its
 licence; it is moved with the other platforms' builds in a later stage, so no
-package was built from the branch. The text above describes `main`.
+package was built from the branch. The text above describes the game before it.
 
-On the `upstream-1.1.0` branch (FORK-148, UPS-002's driven play) the
+Since upstream 1.1.0 (FORK-148, UPS-002's driven play) the
 converter no longer swaps the three menu models' inline pictures to the
 compiled layout (`port/src/romfile_model.c`). Upstream 1.1.0 repairs the same
 pictures in the game instead (`portSwapInlineTextures`' ROM arm in
@@ -176,7 +176,7 @@ kept. Checked by pictures of the legal screen, the three logos and the front
 end beside `main`'s game, and by a texture dump: the 128x32 logo picture is
 the same bytes in both.
 
-On the `upstream-1.1.0` branch (FORK-148, UPS-003 Tasks 4 to 6, 2026-12-28)
+Since upstream 1.1.0 (FORK-148, UPS-003 Tasks 4 to 6, 2026-12-28)
 the check that went out with the fork's swap is back in
 `port/src/romfile_model.c`: an inline picture whose depth is over 3, or
 that does not lie inside the file with its smaller levels, makes the
@@ -191,7 +191,7 @@ leaves the texels as the cart has them as well: it had written each word
 reversed, the compiled files' form, which the game's ROM arm would have
 reversed again.
 
-On the `upstream-1.1.0` branch (FORK-148, UPS-003 Task 10, 2026-12-29) the
+Since upstream 1.1.0 (FORK-148, UPS-003 Task 10, 2026-12-29) the
 release workflow fetches SDL's 3.4.18 MinGW package by its SHA-256
 (`SDL3_VERSION`, `SDL3_MINGW_SHA256`) where it fetched SDL2's, its caches
 are keyed by them, the packagers take SDL's licence from

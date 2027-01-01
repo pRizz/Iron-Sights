@@ -89,7 +89,7 @@ mouse-look cannot be played under WSL; the menus read absolute positions and
 are unaffected. Corrected 2026-11-25 from probes in LP64-007 Task 10's session
 (the first reading had the motion as one count an event).
 
-On the `upstream-1.1.0` branch (FORK-148, UPS-003 Tasks 4 to 6, 2026-12-28)
+Since upstream 1.1.0 (FORK-148, UPS-003 Tasks 4 to 6, 2026-12-28)
 `port/src/port_xwayland_pointer.c` is on SDL3, the last of the game's files
 that still included SDL2's header (only a Linux video build compiles it, so
 UPS-002's Windows build never met it): the cursor's state is asked with
@@ -97,4 +97,4 @@ UPS-002's Windows build never met it): the cursor's state is asked with
 where SDL2 had one call for all three. `test_xwayland_pointer.sh` writes
 its stand-in header as `SDL3/SDL.h` with those three calls, its driver
 defines them, and it passes at 32 and 64 bits in the branch's image. Not
-run under XWayland or WSLg. The text above describes `main`.
+run under XWayland or WSLg. The text above describes the game before it.

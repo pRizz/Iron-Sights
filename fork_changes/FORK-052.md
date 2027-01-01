@@ -507,7 +507,7 @@ bottoms of the 0 and the 1 within 0.06 of a mask row of each other.
   mask rows tall, the 1 86.2 and the 6 88.3, and the 0 stands about 4
   pixels taller than the 1 at 2160 lines. That is unchanged.
 
-**On the `upstream-1.1.0` branch (FORK-148, UPS-005 Task 3, 2026-12-30):**
+**Since upstream 1.1.0 (FORK-148, UPS-005 Task 3, 2026-12-30):**
 upstream's HD Font (Video > HD Font, `[display] hd_font`) draws the game's
 text from the player's own `.ttf` or `.otf` files, and Fonts stays beside it
 on Iron Sights > System.

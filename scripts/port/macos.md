@@ -347,7 +347,7 @@ software; give that run `--timeout-scale 4`.
   saved by the next ordinary save, not at exit, as on the other platforms,
   and the exit never writes Windowed over a chosen Exclusive
   (`portMacExitSavesDisplayMode`). **The code
-  that follows the system is in `port/fast3d/gfx_sdl2.cpp`, strict tier,
+  that follows the system is in `port/fast3d/gfx_sdl3.cpp`, strict tier,
   so it was on `macos/strict` until the laptop landed it on 2026-12-06;
   a `main` from before that does not see the green button (the Display
   Mode row may go on saying Windowed) and saves no Display Mode at

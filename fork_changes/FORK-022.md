@@ -305,7 +305,7 @@ zero changed image cells, and `verify` passed.
 Browser automation rejected the local file URL by policy, so interactive browser
 validation was not completed; the gallery can be opened manually offline.
 
-**On the `upstream-1.1.0` branch (FORK-148, UPS-004 Task 8):** a capture's
+**Since upstream 1.1.0 (FORK-148, UPS-004 Task 8):** a capture's
 frame cap (`GE_FRAMES`, which counts the pump's retraces, not the game's
 frames) is 100,000,000 where it was 1,000,000
 (`scripts/port/hand_gallery.py`). With upstream 1.1.0 merged the game

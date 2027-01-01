@@ -530,18 +530,14 @@ from there. A worktree's gallery run passes its own executable.
     and `lp64_overlays.py check --no-defects`;
     [The 64-bit diagnostics gate](scripts/port/native_64bit_rules.md#the-64-bit-diagnostics-gate)
     has the lines.
-- The merge of upstream's 1.1.0 release (UPS-000 to UPS-011, FORK-148)
-  follows the accepted
-  [upstream 1.1.0 merge plan](scripts/port/upstream_1_1_0_merge_plan.md).
-  Read it before resuming and do not reopen its recorded decisions or the
-  64-bit plan's. The merge is made on the `upstream-1.1.0` branch, one
-  upstream commit at a time, and never on `main`; do not merge, cherry-pick
-  or copy upstream 1.1.0 code into `main` outside it. Until that branch
-  lands, keep a change on `main` to a file the plan lists under "Files
-  upstream broke up" (`src/game/front.c`, `port/fast3d/gfx_pc.cpp`,
-  `port/src/input_pc.c`, `port/src/video.c`, `port/fast3d/gfx_sdl2.cpp` and
-  five more) as small as the work allows, since it is put back by hand on
-  the branch. Update its milestone status table before handing off.
+- Upstream's 1.1.0 release is merged (FORK-150; its
+  [plan](scripts/port/upstream_1_1_0_merge_plan.md) is FORK-148). Do not
+  reopen that plan's recorded decisions. Two of upstream's designs stay in the
+  tree switched off: its Vulkan renderer (`GE_GPU`), which is a plan of its
+  own if the owner wants it, and its 64-bit layer, whose place the fork's
+  takes. Where both sides have a feature, FORK-150 says which one answers.
+  Later upstream work is merged on a branch, one upstream commit at a time,
+  and never copied piecemeal into `main`.
 - The in-game updater (UPD-001 to UPD-004, and UPD-005 to UPD-008 for
   macOS) follows the accepted
   [in-game update plan](scripts/port/self_update_plan.md). Read it before

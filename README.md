@@ -58,10 +58,10 @@ Earlier video: [ADS Update — Hands, Better Sights & Sniper Scope Zoom (60 FPS)
 The game has the same list under Iron Sights > System > What's New, and after an update the
 file-select screen shows a What's New notice that opens the changes since your last build.
 
-This fork includes upstream **1.0.2b** and upstream's later Random Blood
-option (upstream `main` at `adfbbf817cda`), including its audio,
-high-tick aiming, collision and controller fixes. See the inherited
-[changelog](CHANGELOG.md). Optional Weapon FOV applies in hip fire and blends
+This fork includes upstream **1.1.0** (upstream `main` at `9930e8cc`): Co-Op
+in split screen, four new multiplayer modes, gyro aiming, License to Kill and
+Dark LTK, and the move to SDL3. Upstream's Vulkan renderer is left out. See the
+inherited [changelog](CHANGELOG.md). Optional Weapon FOV applies in hip fire and blends
 back to the calibrated scene projection for ADS; HUD Scale also scales our
 vector sights. Existing ADS, HUD and browser controls retain their defaults.
 
@@ -193,7 +193,8 @@ Files next to the executable:
 | --- | --- |
 | `midas.ini` | Settings. Written on first run; delete it to restore the defaults. See `midas_ini_help.txt`. |
 | `Data/` | Your cart image goes here. |
-| `Data/Saves/eeprom.bin` | Save file. |
+| `Data/Saves/midas.sav` | Save file. An `eeprom.bin` from an older build is read into it once and kept; an older build cannot read `midas.sav`. |
+| `Data/Textures/Base/Font/` | Font files of your own (`.ttf`, `.otf`) for **Video > HD > HD Font**: one with "zurich" in its name, one with "bank". Use only font files from someone you trust. |
 | `Data/SaveStates/` | Solo suspend points, quicksave, and undo-load, separated by campaign folder. |
 | `Data/Profiles/` | Player profiles (`.geprofile`) and lifetime multiplayer stats (`.gestats`). |
 | `Data/WeaponSets/` | Custom multiplayer weapon sets (`.gewset`). |
@@ -203,7 +204,7 @@ Files next to the executable:
 | `gamecontrollerdefault.txt` | Built-in controller layouts. |
 | `gamecontrolleruser.txt` | Your saved controller layouts. |
 | `Data/Logs/ge_direct.log` | The run log on Windows (the game opens no console window). |
-| `Data/Logs/crash.log` | Written if the game crashes. |
+| `Data/Logs/crash-<date>_<time>.log` | Written if the game crashes, a file each; the newest 30 are kept. |
 | `Data/CrashReports` | Windows/Linux crash-report queue under the writable data root. Reporting defaults ON; opt out in Iron Sights > System or `[diagnostics] crash_reporting=0` in `midas.ini`. [Payload and privacy details](scripts/port/crash_reporting.md). |
 | `Mods/` | Reserved for modded carts. This build loads the stock cart only. |
 

@@ -106,7 +106,7 @@ waits for a macOS runner and re-runs.
   attempt was still waiting for a runner when the next push superseded
   the run, so this use did not end in a release of its own.
 
-**On the `upstream-1.1.0` branch (FORK-148, UPS-004 Task 8):** the macOS job
+**Since upstream 1.1.0 (FORK-148, UPS-004 Task 8):** the macOS job
 of `windows-release.yml` runs on the branch again; UPS-003 had kept it off
 there while the Mac and Apple TV trees still named SDL2. It installs `bash`,
 `ninja` and `pkgconf` from Homebrew and no SDL. A new step, "Build the
@@ -119,5 +119,4 @@ it had been restored before the release tree. The first run on the branch
 cases for want of the library. The video tree's configure line names no SDL prefix,
 since `CMakeLists.txt` looks in `build/mac/deps/sdl`. The two tvOS SDL
 caches' keys hash `scripts/port/tvos/sdl3-menu.patch` where they hashed
-SDL2's patch. `main`'s workflows are not changed before the landing
-(UPS-004's decision 13).
+SDL2's patch. `main` has these workflows since the landing (FORK-150).

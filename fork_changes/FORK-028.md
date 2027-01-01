@@ -539,7 +539,7 @@ render gallery regenerated from it with zero changed images. Not yet run: the
 browser build with the real ROM, or a physical iPad, so the drop's look and the
 lift's size on a device are unreviewed.
 
-**On the `upstream-1.1.0` branch (FORK-148, UPS-004 Task 11):** a finger did
+**Since upstream 1.1.0 (FORK-148, UPS-004 Task 11):** a finger did
 not move the menu cursor at all, found by the owner on an iPad. The overlay
 gave SDL the finger's place as a `mousemove` event; SDL2 listened to that,
 and SDL3 listens to the canvas's pointer events alone. `touch-menu.tsx` now
@@ -561,7 +561,7 @@ steps of `touch-options-audit.mjs` pass too; that audit's Player Options step
 fails on the published game as well, whose seats no longer wait, and its bind
 and device steps were not run.
 
-On the `upstream-1.1.0` branch (FORK-148, UPS-007, 2026-12-31)
+Since upstream 1.1.0 (FORK-148, UPS-007, 2026-12-31)
 upstream's Options pages open a list for a number (Music, FX, sensitivities)
 where they opened the held-A slider; browser touch has that list's arrows and
 Cancel already. This fork's own pages (Iron Sights and below) keep the
@@ -569,7 +569,7 @@ slider, whose effect shows while it moves: `portSheetListCount` in
 `port/src/menu_sheet.c` asks which page is up. `touch-slider-audit.mjs` edits
 Iron Sights > Graphics > Clarity now (`MIDAS_SLIDER_Y=180`), not Music.
 
-On the `upstream-1.1.0` branch (FORK-148, UPS-009, 2026-12-31) the pause menu
+Since upstream 1.1.0 (FORK-148, UPS-009, 2026-12-31) the pause menu
 of a split screen, Co-Op's watch and multiplayer's own, shows the watch's
 touch arrows, Select and Back. Touch asked only whether the solo watch was up,
 so player 1 could open either menu by touch and had no control to move in it
@@ -580,7 +580,7 @@ it with the private ROM: in Chrome player 1 opens Co-Op's watch in a two-view
 Dam, turns to Inventory, equips the Covert Modem, and leaves with Start and
 with B. `main` has the same fault in multiplayer.
 
-On the `upstream-1.1.0` branch (FORK-148, UPS-010, 2027-01-01) upstream's new
+Since upstream 1.1.0 (FORK-148, UPS-010, 2027-01-01) upstream's new
 multiplayer set-up pages need nothing new from touch. Random Arenas, Music
 and Cheats take a tap on a row, and the character page, head row included,
 has the on-screen D-pad it had. `web/tools/touch-mpsetup-audit.mjs` plays all

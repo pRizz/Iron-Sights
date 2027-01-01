@@ -342,7 +342,7 @@ narrowing, 3 allowed unprototyped calls). FORK-136 has the timings and the
 reason the MinGW tree stays without the client; the rules are in
 [the 64-bit rules](../scripts/port/native_64bit_rules.md).
 
-On the `upstream-1.1.0` branch (FORK-148, UPS-003 Tasks 1 to 3, 2026-12-28)
+Since upstream 1.1.0 (FORK-148, UPS-003 Tasks 1 to 3, 2026-12-28)
 the address model and the display-list words above are back at 64 bits, on
 upstream 1.1.0's files. Upstream 1.1.0 has a 64-bit design of its own:
 pointers kept in 32-bit words, every mapping pinned in `[0x10000000,
@@ -352,8 +352,9 @@ pointers kept in 32-bit words, every mapping pinned in `[0x10000000,
 2026-12-28): memory below 4 GB cannot be had on an Apple Silicon Mac, and
 the fork's converters already do the work. Its files and lines stay as
 upstream wrote them, switched off by `PORT_UPSTREAM_LP64` in
-`include/platform_info.h`, which is 0 in every build; whether they are
-deleted is asked again at the landing. The text above describes `main`.
+`include/platform_info.h`, which is 0 in every build. They stay so
+(UPS-011, decision 3), since a later merge would stop wherever upstream
+changes a deleted line. The text above describes the game before it.
 
 - The switch is joined to ten of upstream's thirteen tests of the width
   (`UINTPTR_MAX > 0xFFFFFFFFu`): in `port_hostptr.h`, `port_widen.h`,
@@ -400,8 +401,8 @@ deleted is asked again at the landing. The text above describes `main`.
   `lp64_env.py` and its test, `lp64-i686-video.Dockerfile`,
   `worktree_build.py`, `hand_gallery.py`, `bench/stock.py`,
   `bench/bench_profile.py`, and `compare_win32.py`, which now configures
-  with the image's SDL3. The names go back at the landing; the guides
-  still say `goldeneye`. `CMakeLists.txt` gives the save transfer and the
+  with the image's SDL3. The names went back at the landing (UPS-011):
+  an image from before it has no SDL3 and is built again. `CMakeLists.txt` gives the save transfer and the
   ROM setup window SDL3's headers on Linux (`SDL3_LINUX_ROOT`), where they
   still named SDL2's.
 - Checked: `compare_win32.py commits HEAD WORKTREE` built the 32-bit
@@ -432,11 +433,11 @@ deleted is asked again at the landing. The text above describes `main`.
   branch they are in. `port/src/port_xwayland_pointer.c`, which only a
   Linux video build compiles, still includes SDL2's header.
 
-On the `upstream-1.1.0` branch (FORK-148, UPS-003 Tasks 4 to 6, 2026-12-28)
+Since upstream 1.1.0 (FORK-148, UPS-003 Tasks 4 to 6, 2026-12-28)
 the three 64-bit trees compile again on upstream 1.1.0's files, each asset
 class has one converter at 64 bits, and the 64-bit checks pass. Nothing
 has been linked or run at 64 bits yet (UPS-003 Task 7). The text above
-describes `main`.
+describes the game before it.
 
 - The types (Task 4). Where a type serves both widths it is used at both;
   where the 32-bit game's code would change, the fork's form is under
@@ -577,10 +578,10 @@ describes `main`.
   check. Not run under clang or on a Mac. CI was not started on the
   branch.
 
-On the `upstream-1.1.0` branch (FORK-148, UPS-003 Tasks 7 to 9, 2026-12-28)
+Since upstream 1.1.0 (FORK-148, UPS-003 Tasks 7 to 9, 2026-12-28)
 the 64-bit builds link and run on upstream 1.1.0's files, the missions and
 the pools are checked at 64 bits, and the comparison builds agree across
-widths as before the merge. The text above describes `main`.
+widths as before the merge. The text above describes the game before it.
 
 - Linked and run. The headless Linux x86_64 game, the Linux x86_64 game
   with video and the Windows x64 game (the worktree's `build_win64`) link.
@@ -726,13 +727,13 @@ widths as before the merge. The text above describes `main`.
 - Not checked: `GE_WATCH` at Win64 was not run. Nothing was built with
   clang or on a Mac. CI was not started on the branch.
 
-**On the `upstream-1.1.0` branch (FORK-148, UPS-004 Task 10):** the aarch64
+**Since upstream 1.1.0 (FORK-148, UPS-004 Task 10):** the aarch64
 image has SDL3. `scripts/port/lp64-arm64.Dockerfile` builds SDL 3.4.18 from
 the pinned source archive, checked against the SHA-256 the other builds
 pin, into `/home/dev/sdl3-linux-aarch64`, beside the SDL2 packages it had
-(the development images keep both until the landing). The branch's image
-is `midas-lp64-arm64-ups` (`lp64_env.py`'s `ARM64_IMAGE`), so that `main`'s
-checkouts on the same Mac go on building in `midas-lp64-arm64`.
+(the development images keep both, for the benchmark tools' builds of older
+commits). The image was `midas-lp64-arm64-ups` during the merge and is
+`midas-lp64-arm64` again.
 `harness_widths.sh` names the 64-bit SDL3 prefix by the machine
 (`sdl3-linux-x86_64` or `sdl3-linux-aarch64`) and, on a Mac, the checkout's
 `build/mac/deps/sdl`; [the 64-bit Linux guide](../scripts/port/linux_64bit.md)
@@ -840,7 +841,7 @@ The browser's linker refused a call that every other build accepted:
 `gunRequestHandWeaponChange` had no prototype in `menu_coopwatch.c`, and
 wasm-ld compares a call's signature with the definition's.
 
-On the `upstream-1.1.0` branch (FORK-148, UPS-010, 2027-01-01) upstream's
+Since upstream 1.1.0 (FORK-148, UPS-010, 2027-01-01) upstream's
 mirrored arenas (`port/src/level_mirror.c`) have two 64-bit forms.
 `portLevelMirrorGdl` counts a room's display list in `sizeof(Gfx)`, not
 eight bytes. And the mirror is undone at the next load from the portals'

@@ -31,7 +31,7 @@ The common CMake port-source glob picks up the sight module automatically.
 **Validation:** FORK-026 build, sight/projection, native render and browser
 lifecycle checks cover these boundaries. No unrelated game subsystem is split.
 
-**On the `upstream-1.1.0` branch (FORK-148, UPS-004 Task 6):** two edits in
+**Since upstream 1.1.0 (FORK-148, UPS-004 Task 6):** two edits in
 the original game's files let Apple clang compile upstream 1.1.0's code,
 each under `__APPLE__` so that no other build's text changes.
 `src/game/front.c`: `interface_menu05_fileselect` ends in `return 0;`,

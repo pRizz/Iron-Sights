@@ -47,7 +47,7 @@ and non-default display modes such as N64 AA or Classic Mode. A player's own
 **Sources:** [recorder](../scripts/port/record_shaders.sh),
 [list](../tools/shaders_base.txt), [prewarm](../port/fast3d/gfx_pc.cpp).
 
-On the `upstream-1.1.0` branch (FORK-148, UPS-002 Task 11) the list has 119
+Since upstream 1.1.0 (FORK-148, UPS-002 Task 11) the list has 119
 programs, 23 more. Upstream 1.1.0 gives its solid-core translucent pass an
 option bit (`SHADER_OPT_GE_XLU_CUT`, bit 27 on the branch, since the fork's
 open-font bit has upstream's 31), so the programs that pass uses had no line
@@ -55,9 +55,9 @@ and were compiled during play: the late-load audit counted 1 to 12 of them a
 mission, up to 6 ms each. Twenty came from that audit's own runs and three
 from `record_shaders.sh`, run hidden over every stage, screen and demo. The
 audit run again shows no shader compiled during play in any stage. The text
-above describes `main`.
+above describes the game before it.
 
-On the `upstream-1.1.0` branch (FORK-148, UPS-004 Task 11) that option bit
+Since upstream 1.1.0 (FORK-148, UPS-004 Task 11) that option bit
 is read back. Upstream's Core commit gives the fragment shader a discard on
 the pass's alpha window, `xlu_cut`, compiled in when the option is set, but
 the line of `gfx_cc_get_features` (`port/fast3d/gfx_cc.cpp`) that sets it
@@ -89,7 +89,7 @@ Cradle, Dam and Temple (one or two runs each, a day later) where Tasks 1
 to 5 measured 1.21 to 1.24, 0.82 and 1.04. Dam's late-load audit logs the
 same 1,545 events before and after.
 
-**On the `upstream-1.1.0` branch (FORK-148, UPS-005 Task 4, 2026-12-30):**
+**Since upstream 1.1.0 (FORK-148, UPS-005 Task 4, 2026-12-30):**
 upstream's Rendering commit draws cut-outs straight from the room cache and
 brackets a pane with its bullet holes so that they keep their order. The
 game from just before that merge and the merged one were pictured from ten
@@ -101,7 +101,7 @@ mesh is clear between its wires, without black boxes. So on OpenGL here the
 two changes alter no picture found; the flicker upstream mends was not seen
 in either build.
 
-**On the `upstream-1.1.0` branch (FORK-148, UPS-010, 2027-01-01):** Statue,
+**Since upstream 1.1.0 (FORK-148, UPS-010, 2027-01-01):** Statue,
 an arena since upstream's Multiplayer commit, made three cut-out shaders the
 first time they were drawn, a stall of 85 ms about 21 seconds into a hidden
 match with the owner's settings (a plain match and King of the Hill alike).

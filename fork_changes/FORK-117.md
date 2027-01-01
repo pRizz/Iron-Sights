@@ -257,10 +257,10 @@ for the owner, who tried the button, said it works and said to push it:**
   worktree's build with 0 changed image cells and `hand_gallery.py verify`
   passes.
 
-On the `upstream-1.1.0` branch (FORK-148, UPS-002 Task 8) the notice's
+Since upstream 1.1.0 (FORK-148, UPS-002 Task 8) the notice's
 drawing and click are back in upstream's file select (`src/game/front.c`),
 and `port_whats_new_ui.c` calls SDL3: it includes `SDL3/SDL.h` after the
 game's headers, since SDL3 brings `stdbool.h`, and `SDL_OpenURL` answers
 true when the link opened. A hidden run drew the file select; the notice
 itself was not seen in a run, and the page is in the carried menus. The
-text above describes `main`.
+text above describes the game before it.

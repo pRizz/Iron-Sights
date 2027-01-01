@@ -130,14 +130,12 @@ and of Achievements' move installed as the main game exe, said the new
 Options screen looks good and asked for both to be pushed. Which rows
 the owner pressed, and whether on the watch, was not said.
 
-**On the `upstream-1.1.0` branch (FORK-148, UPS-005 Task 2, 2026-12-30):**
+**Since upstream 1.1.0 (FORK-148, UPS-005 Task 2, 2026-12-30):**
 upstream's Rendering commit brings the option rows of all of 1.1.0. The 125
 keys that adds to the baseline are listed in
-[a second list](../scripts/port/settings_upstream_keys_1_1_0.txt), which
-`settings_placement.py` reads as upstream's, and through it the fair-play and
-pool-stress checks do too. `skip_intro` and `hdr_paper_white` are in 1.1.0's
-table as well and stay the fork's (`FORK_OWNED`). At the landing the baseline
-moves and the two lists become one. `settings_placement.py` also fails when
+`settings_upstream_keys.txt` since the baseline moved to 1.1.0 (FORK-150); a
+second list held them until then. `skip_intro` and `hdr_paper_white` are in 1.1.0's
+table as well and stay the fork's (`FORK_OWNED`). `settings_placement.py` also fails when
 a watch page that a row opens has no table: upstream's Tweaks and Fixes had
 none, so both opened empty, until its next commit but one (`01e739bd`); its
 four lines were taken from there early. The checks read the source as a build
@@ -146,7 +144,7 @@ greys three of upstream's settings, as N/A, whose code comes with later
 commits (`difficulty_presets`, `fix_body_height`, `mp_overhead_names`); the
 seven `mp_*` cheat rows that upstream drops here were kept until UPS-010.
 
-On the `upstream-1.1.0` branch (FORK-148, UPS-007, 2026-12-31) the
+Since upstream 1.1.0 (FORK-148, UPS-007, 2026-12-31) the
 Options folder's pages are in upstream's `port/src/menu_sheet.c`, which is
 the file `settings_placement.py` and `test_tvos_menu_rows.py` read. No
 finding is held back there any more. `skip_intro` is no longer an exception
@@ -154,7 +152,7 @@ in `FORK_OWNED`: its row is on upstream's page (FORK-121). Cheat Hints is
 greyed with the other three rows of `sOptNoCodeYet` until UPS-010 brought its
 code. `test_tvos_menu_rows.py` runs in CI on the branch again.
 
-On the `upstream-1.1.0` branch (FORK-148, UPS-010, 2027-01-01) every
+Since upstream 1.1.0 (FORK-148, UPS-010, 2027-01-01) every
 row of upstream's table has its code, so `sOptNoCodeYet` is gone. The seven
 saved `mp_*` cheat rows are gone too: upstream's Multiplayer Cheats page,
 `port/src/port_mpcheats.c`, holds its switches for the sitting only.

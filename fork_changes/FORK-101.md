@@ -89,7 +89,7 @@ intro on camera 0, which both widths change alike. No Dam line in
 `late_load_audit.py` was not run: the change loads nothing and adds no
 texture, shader, pass, file read or GL object.
 
-**On the `upstream-1.1.0` branch (FORK-148, UPS-005 Task 2, 2026-12-30):**
+**Since upstream 1.1.0 (FORK-148, UPS-005 Task 2, 2026-12-30):**
 upstream took the `#ifndef TARGET_N64` guard from around its new-view marker
 in `bgLevelRender`, and `portNearDepthTag`'s call after it went outside with
 it. Every build of the fork compiled the guarded lines already.

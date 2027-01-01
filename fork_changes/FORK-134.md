@@ -257,7 +257,7 @@ Guides: [late loads](../scripts/port/late_loads.md#pipelines-on-macos),
   which does not change a target's formats), HDR Output, Classic Mode,
   an HD texture pack, and Apple hardware other than this Mac.
 
-**On the `upstream-1.1.0` branch (FORK-148, UPS-004 Task 8):** upstream
+**Since upstream 1.1.0 (FORK-148, UPS-004 Task 8):** upstream
 1.1.0's solid-core pass (`port/fast3d/gfx_dxlu.inl`, the programs with
 `SHADER_OPT_GE_XLU_CUT`) draws a cut-out's opaque core with blending off
 through a program whose options say it blends. On a Mac that asks such a

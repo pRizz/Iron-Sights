@@ -1,6 +1,6 @@
 # FORK-149 — A made-up DualSense for harness runs
 
-**Status:** On the `upstream-1.1.0` branch since 2026-12-30 (FORK-148,
+**Status:** Implemented 2026-12-30 with upstream 1.1.0's merge (FORK-148,
 UPS-006). A harness tool, not a player's setting.
 
 **Inherited behaviour:** Upstream has `GE_PADFX=1`, which logs what it would

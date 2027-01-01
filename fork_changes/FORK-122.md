@@ -232,7 +232,7 @@ containers):**
 - The hand gallery was regenerated: 108 cases verified in each of two
   passes, `Changed image cells: 0`.
 
-On the `upstream-1.1.0` branch (FORK-148, UPS-003 Tasks 4 to 6, 2026-12-28)
+Since upstream 1.1.0 (FORK-148, UPS-003 Tasks 4 to 6, 2026-12-28)
 `test_start_input.sh` builds against SDL3 and upstream 1.1.0's files: the
 driver includes `port/src/video_kbm.c`, where upstream moved the key
 bindings out of `video.c`, the keyboard state is SDL3's `bool` array of
@@ -241,4 +241,4 @@ default. SDL 3.4.18 names 247 keys, each of which still reads back as its
 own key, `Return` is still the name of two of them, and Menu is still
 apart from Application, so every case holds as written. It passes at 32
 and 64 bits in the branch's image (GCC 13; not run under clang). The text
-above describes `main`.
+above describes the game before it.

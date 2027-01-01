@@ -174,7 +174,7 @@ until the hint above (the game's log line `controller '...' -> player 1
 (rumble N)` says 0 before it, 1 with it); with it, the owner felt both a
 reload's thuds and a hit's rumble over Bluetooth on Windows (2026-12-11).
 
-**Rumble Strength and the focus change (`upstream-1.1.0`, UPS-006
+**Rumble Strength and the focus change (upstream 1.1.0, UPS-006
 Task 2).** The thud follows upstream's new Rumble Strength
 (`padN_rumble_strength`): `portTrigThudMotor` scales the figures, which are
 as placed at the row's default, 75%, and 0% sends none. The thud also stays

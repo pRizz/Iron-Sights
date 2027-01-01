@@ -285,7 +285,7 @@ FORK-048's hit-map layout rearranges the debrief's counts.
   No render pass or per-frame work beyond the page's own text was added; the
   HUD BEST's lookup reads memory after the preload.
 
-On the `upstream-1.1.0` branch (FORK-148, UPS-002 Task 7) the records follow
+Since upstream 1.1.0 (FORK-148, UPS-002 Task 7) the records follow
 whichever save the game uses. Upstream 1.1.0's `midas.sav` keeps a best time
 up to 59:59 and marks "completed, no time kept" apart, where the stock save
 has one value for both, its cap of 1,023 seconds. `port_mission_stats.h`
@@ -301,9 +301,9 @@ headshot records keep their own cap. `port_mission_times.c`,
 `portMissionStatsPrintSeconds` and `portMissionStatsIsUntimed`.
 `test_mission_times.sh` has the new case (`testMidasSave`) and passes at
 both widths in the container; no mission was completed in a run of the
-game to see it. The text above describes `main`.
+game to see it. The text above describes the game before it.
 
-On the `upstream-1.1.0` branch (FORK-148, UPS-007, 2026-12-31) the
+Since upstream 1.1.0 (FORK-148, UPS-007, 2026-12-31) the
 difficulty page's times follow its rows, four or six. A License to Kill or
 Dark LTK row shows the best time upstream's save keeps for it, `--:--` in the
 headshot column, and opens no record card, as 007 does not. Upstream's own
@@ -311,7 +311,7 @@ times column is not drawn beside this one. `test_mission_times.c` checks both
 layouts: each row's place, which times open a card, and the settings line's
 place.
 
-On the `upstream-1.1.0` branch (FORK-148, UPS-009, 2026-12-31) Co-Op shows no
+Since upstream 1.1.0 (FORK-148, UPS-009, 2026-12-31) Co-Op shows no
 best times and opens no record card on the difficulty page, as upstream's page
 does, and writes no mission record. Upstream's save does keep a Co-Op win as a
 completed mission with its time and the number of players (`dam.00.coop=2`),

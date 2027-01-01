@@ -159,7 +159,7 @@ debrief render cleanly in both fonts. A glyph actually cut by a clipped list
 (a watch inventory item's scrolling description) was not captured; it was
 part of the owner's play-test, which passed.
 
-On the `upstream-1.1.0` branch (FORK-148, UPS-002 Task 9) the build takes this
+Since upstream 1.1.0 (FORK-148, UPS-002 Task 9) the build takes this
 entry's `puff.c` again and leaves upstream 1.1.0's `port/src/port_puff.c` out
 of a video build. Upstream's is the extractor's copy, with the lengths by
 value and a fifth argument for the output length, and has no caller in
@@ -168,4 +168,4 @@ upstream's built `png_decode.cpp`, `hd_texture_pack.cpp` and
 `port_update_archive.c` passed it four arguments, so the ROM setup window
 crashed reading its font atlas (`rom_setup_audit.py` found it). A later
 upstream caller of its `puff` must be given a name of its own first. The text
-above describes `main`.
+above describes the game before it.

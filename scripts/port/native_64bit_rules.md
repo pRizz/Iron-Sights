@@ -143,7 +143,7 @@ the x86_64 MinGW compiler too. On Windows, `lp64_play.py run --video`,
 `lp64_equiv.py run --video` and `audit_buffers.py --mission-smoke
 --video` run natively from Windows' Python on a `build_win64` or
 comparison exe: SDL's offscreen driver has no GL there, so each case opens
-a real 640x480 window (`SDL_VIDEODRIVER=windows`), and `SDL2.dll` is linked
+a real 640x480 window (`SDL_VIDEODRIVER=windows`), and `SDL3.dll` is linked
 beside each case's copy (`run_copies.py`). The 64-bit headless tree does
 not link on Windows, so Windows runs are video runs.
 
@@ -259,7 +259,7 @@ times its frames (the sanitizer video runs use 3). The 32-bit video
 reference runs in its own image, `midas-lp64-i686-video`:
 `python3 scripts/port/lp64_env.py run --arch i686 --video -- sh -c 'cmake
 -S . -B build/lp64/ref-i686-video -DCMAKE_BUILD_TYPE=Debug -DGE_VIDEO=ON
--DSDL2_LINUX_ROOT=/home/dev/sdl2-linux-i686
+-DSDL3_LINUX_ROOT=/home/dev/sdl3-linux-i686
 -DCMAKE_CXX_FLAGS=-D_scheduler_h_ && cmake --build
 build/lp64/ref-i686-video -j"$(nproc)"'` (the `-D_scheduler_h_` keeps
 `src/sched.h`'s game definitions out of GCC 13's C++ `<chrono>` at 32

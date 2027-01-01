@@ -325,7 +325,7 @@ SDL 2.32.10), every run hidden:
   copy-failure box. Open Data Folder logs nothing, so the logs cannot say
   whether it was pressed. The window itself is never fullscreen.
 
-On the `upstream-1.1.0` branch (FORK-148, UPS-002 Tasks 9 and 10) the window
+Since upstream 1.1.0 (FORK-148, UPS-002 Tasks 9 and 10) the window
 is on SDL3: window events are read as a range, a drop's text is no longer
 freed by the window, the display's content scale replaces the DPI query, and
 the surface is made with `SDL_CreateSurface`. On Windows SDL3 takes dropped
@@ -333,4 +333,4 @@ files through an OLE drop target, so `rom_setup_audit.py` accepts that window
 property or `WS_EX_ACCEPTFILES`; a posted `WM_DROPFILES` is still read. The
 audit passes in every case, hidden, on this machine. The Mac's and Linux's
 branches of `port_rom_setup_platform.cpp` were moved by reading and not
-compiled. The text above describes `main`.
+compiled. The text above describes the game before it.

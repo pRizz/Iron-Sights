@@ -76,7 +76,7 @@ same picture (5,600,000 copies compared both ways, 0 different).
 compares the two; the figures are in
 [FORK-130](FORK-130.md).
 
-**On the `upstream-1.1.0` branch (FORK-148, UPS-005 Task 2, 2026-12-30):**
+**Since upstream 1.1.0 (FORK-148, UPS-005 Task 2, 2026-12-30):**
 upstream's HD Font draws the outline of a letter from the player's own font
 file as a picture of its own. `textRenderGlyphOutlined` draws that picture in
 the pass that draws outlines, so it covers no letter before it, and leaves

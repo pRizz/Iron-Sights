@@ -88,7 +88,7 @@ manual formatter checks cover zero padding and a year boundary.
 Its gallery refresh matches all 72 views and 35 icons across two independent
 passes with zero changed image cells.
 
-On the `upstream-1.1.0` branch (FORK-148, UPS-002 Task 7) a backup also takes
+Since upstream 1.1.0 (FORK-148, UPS-002 Task 7) a backup also takes
 `Data/Saves/midas.sav`, upstream 1.1.0's text save, and a restore replaces
 it. `save_backup.cpp` accepts that file only when the game could read a
 folder from it (no NUL byte and a `[folder1]` to `[folder4]` heading, the
@@ -100,4 +100,4 @@ The save transfer's window code calls SDL3 since Task 9 (the parent
 window from SDL's window properties, message boxes returning true on
 success) and is built again, so the file select has Import and Export;
 the dialogs were not opened in a run. The browser's own list of names
-(`web/src/backup.ts`) is not changed yet. The text above describes `main`.
+(`web/src/backup.ts`) is not changed yet. The text above describes the game before it.

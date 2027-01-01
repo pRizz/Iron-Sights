@@ -182,7 +182,7 @@ of scope" call now notes that the owner lifted it for this plan.
   then one that never returns, which must; `test_sentry_windows.py` runs it as
   its twelfth case. That the players' own machines were only slow is inferred
   from the stacks, not shown.
-  On the `upstream-1.1.0` branch (FORK-148) the watchdog is in
+  Since upstream 1.1.0 (FORK-148) the watchdog is in
   `port/src/crash_handlers.c`; a slow step there also counts as progress of
   upstream's loader count.
 - *The stage in a report* (2027-01-01). Every crash and freeze report said
@@ -626,10 +626,10 @@ section of
 word for word; AGENTS.md keeps the plan's bullet and points there
 (FORK-012).
 
-On the `upstream-1.1.0` branch (FORK-148, UPS-003 Tasks 10 and 11,
+Since upstream 1.1.0 (FORK-148, UPS-003 Tasks 10 and 11,
 2026-12-29) the Windows x64 game is built from upstream 1.1.0's files with
 SDL3 (`-DSDL3_MINGW_ROOT=.../SDL3-3.4.18/x86_64-w64-mingw32`), in the
-worktree's `build_win64`, with no warning. The text above describes `main`,
+worktree's `build_win64`, with no warning. The text above describes the game before it,
 and still names `SDL2.dll` and `crash.log` where the branch has `SDL3.dll`
 and upstream's dated crash logs.
 

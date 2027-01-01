@@ -230,7 +230,7 @@ The final audit captured all 20 ADS weapons in wide/4:3 at 60 Hz and the five
 changed guns at wide FOV 110/120 Hz, with 11 transition captures each. Visual
 review, ADS regression tests, and Windows/Linux builds passed.
 
-**Gyro aiming (upstream 1.1.0, on the `upstream-1.1.0` branch since
+**Gyro aiming (upstream 1.1.0, since
 2026-12-30, FORK-148):** upstream's gyro has a While Aiming mode that asks
 for the game's own aim mode. Aim Down Sights never enters that mode, so the
 gyro did nothing with the sights up. `portGyroAddDeg` in

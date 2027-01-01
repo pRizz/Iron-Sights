@@ -232,7 +232,7 @@ built from `main` at `f2b92132`, the owner found each gun's pull and break,
 one shot a pull, the automatic rattle, the reload's thuds and tick, and
 the plain trigger in a pause and the watch all working (2026-12-11).
 
-On the `upstream-1.1.0` branch (FORK-148, UPS-002 Task 6)
+Since upstream 1.1.0 (FORK-148, UPS-002 Task 6)
 `port_trigger_sdl.c` and its header call SDL3: `SDL_Gamepad`,
 `SDL_GamepadAxis`, `SDL_SendGamepadEffect` and `SDL_RumbleGamepad` (both
 answer true when sent), `SDL_GetGamepadType` and
@@ -244,9 +244,9 @@ DualSense trigger effects and trigger rumble (`padN_adaptive_triggers`,
 `padN_trigger_rumble`), still stand-ins at this commit; which of the two
 drives a pad is settled when upstream's arrive (UPS-006). The build and
 `test_trigger_feel.sh` pass; no controller was used in a run. The text
-above describes `main`.
+above describes the game before it.
 
-**One owner for each trigger (`upstream-1.1.0`, UPS-006 Task 2).**
+**One owner for each trigger (upstream 1.1.0, UPS-006 Task 2).**
 Upstream's Input and sound commit brought its own trigger effects
 (`padN_adaptive_triggers`, `port/src/input_padfx.c`), so both would have
 written the same trigger. The owner's decisions of 2026-12-30: both are

@@ -1513,16 +1513,16 @@ at `5604d1b9`, 21 commits, was merged over the Apple TV commit `76806b50`;
   percentile 33.6, so some frames take two refreshes; about 51 frames a
   second against 59 with it off.
 
-On the `upstream-1.1.0` branch (FORK-148, UPS-002 Task 9) `port_baked_trace.c`
+Since upstream 1.1.0 (FORK-148, UPS-002 Task 9) `port_baked_trace.c`
 calls SDL3 (`SDL_AtomicInt`, `SDL_GetNumLogicalCPUCores`, `<SDL3/SDL.h>`; the
 CI shim is `scripts/port/sdl_shim/SDL3/SDL.h`). It sorts with the C library's
 `qsort` where it called `SDL_qsort`: SDL2's was the C library's on Windows and
 SDL3's is SDL's own code, which could order equal centroids otherwise and so
 change the picture. Facility's trace gave the same line from `main`'s game and
 the branch's: 25,493 vertices, 13,616 triangles, mean ratio 0.853, 395 below
-40%. The text above describes `main`.
+40%. The text above describes the game before it.
 
-**On the `upstream-1.1.0` branch (FORK-148, UPS-005 Task 1, 2026-12-30):**
+**Since upstream 1.1.0 (FORK-148, UPS-005 Task 1, 2026-12-30):**
 upstream 1.1.0 has an `hdr_paper_white` of its own, for its SDL_GPU renderer.
 Its reading of `midas.ini` came first, so from UPS-002 until this change the
 row changed HDR Paper White while the game ran, but a saved value was not

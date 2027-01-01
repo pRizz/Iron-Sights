@@ -4835,7 +4835,7 @@ change must keep. What it means for this entry's rules:
   at 50% since 2026-12-12, in `macos_platform_strict_cases.py`; 15 cases
   with the ROM.
 
-**On the `upstream-1.1.0` branch (FORK-148, UPS-004 Tasks 6 to 8,
+**Since upstream 1.1.0 (FORK-148, UPS-004 Tasks 6 to 8,
 2026-12-29): the Mac build on SDL 3.4.18.** Made from the Windows laptop
 over SSH, on a copy of the sources in a folder of its own on the Mac (M4
 Max, macOS 27.2.1, Xcode 27.3); every run hidden, out of the Dock and with

@@ -153,7 +153,7 @@ each build: no placement function reaches `bench_profile.py`'s differences
 table (its smallest row is 0.006 ms a frame), and `gfx_run` read 1.854 ms
 before and 1.763 after.
 
-On the `upstream-1.1.0` branch (FORK-148, UPS-009, 2026-12-31) a Co-Op
+Since upstream 1.1.0 (FORK-148, UPS-009, 2026-12-31) a Co-Op
 player's strip sits where solo's does. Each Co-Op view is a whole solo frame
 drawn into that player's part of the window, so `port_hud_strip.c` asks
 upstream's `portViewPlayerCount` (1 there) instead of the number playing.
@@ -162,7 +162,7 @@ with three or four players made room for an ammo counter at the wrong side.
 Matches keep their layout. `test_hud_strip.inl` holds a Co-Op view's strip
 equal to solo's.
 
-On the `upstream-1.1.0` branch (FORK-148, UPS-010, 2027-01-01) Capture
+Since upstream 1.1.0 (FORK-148, UPS-010, 2027-01-01) Capture
 the Flag's carrier holds the flag as the hunting knife, so the strip would
 have named it that. `portHudWeaponItemName` says "Flag" while
 `portModeCtfFlagSwing` (`port/src/game_modes.c`) says the knife in hand is

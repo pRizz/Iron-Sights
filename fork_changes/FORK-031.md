@@ -380,16 +380,16 @@ UPD-005 Task 6 (2026-12-26): `publish` also releases the Mac's update
 archive, so a release holds 26 files and `test_distribution.py`'s Linux
 publish test counts them. FORK-095 has the details.
 
-On the `upstream-1.1.0` branch (FORK-148, UPS-003 Tasks 1 to 3, 2026-12-28)
+Since upstream 1.1.0 (FORK-148, UPS-003 Tasks 1 to 3, 2026-12-28)
 the build image has SDL3 3.4.18 for Linux at both widths beside SDL2, built
 from source as upstream's own image builds it, under the image name
 `goldeneye-ups`, and `CMakeLists.txt` gives the save transfer and the ROM
 setup window SDL3's headers on Linux. FORK-089 has the recipe and the
 names. No Linux game was linked or packaged from the branch:
 `linux_build.py` and `package_linux.py` are still on SDL2 there (UPS-003
-Task 10). The text above describes `main`.
+Task 10). The text above describes the game before it.
 
-On the `upstream-1.1.0` branch (FORK-148, UPS-003 Task 10, 2026-12-29) the
+Since upstream 1.1.0 (FORK-148, UPS-003 Task 10, 2026-12-29) the
 Linux build and package tools name SDL3, as upstream 1.1.0's code needs.
 `scripts/port/linux_build.py` builds SDL 3.4.18 from the source archive
 upstream pins (SHA-256 `9c75cf16...34a3`, the one the root `Dockerfile`
@@ -411,9 +411,9 @@ the release images need the new package, none of which the stage's plan
 names as a download; CI's Linux jobs run on `main` alone. The Linux
 x86_64 game with video and the 32-bit comparison game were built and run
 in the branch's development images (FORK-089). The text above describes
-`main`.
+the game before it.
 
-On the `upstream-1.1.0` branch (FORK-148, UPS-003, the Linux packages,
+Since upstream 1.1.0 (FORK-148, UPS-003, the Linux packages,
 2026-12-29) both packages were built and checked on the owner's laptop at
 `f95d441f`, none published. `linux_build.py` built SDL 3.4.18, the Sentry
 SDK and the game for x86_64 and for i686, each in a release image made

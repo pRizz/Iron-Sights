@@ -527,7 +527,7 @@ would then have stopped at that refusal. `lab_options` in
 (`test_a_lab_never_has_the_retroachievements_client`). No lab was built
 for this change.
 
-On the `upstream-1.1.0` branch (FORK-148, UPS-002 Tasks 9 and 10) the lab is
+Since upstream 1.1.0 (FORK-148, UPS-002 Tasks 9 and 10) the lab is
 on SDL3. The vendored Dear ImGui's SDL2 backend is replaced by its SDL3 one
 from the same tag (`imgui_impl_sdl3.cpp`, `.h`; `VENDORED.md` has their
 hashes), `pose_lab_ui.cpp` uses SDL3's event names and float mouse
@@ -536,9 +536,9 @@ coordinates, and upstream's soft-reset table tool
 as port state, without which the lab's link failed. The lab was built in the
 worktree's own `build_win/pose-lab`; `test_pose_lab.sh`, `test_pose_lab.py`
 and `pose_lab.py selftest` pass, and the self-test's picture shows the panel,
-the orbit view and a handle. The text above describes `main`.
+the orbit view and a handle. The text above describes the game before it.
 
-**On the `upstream-1.1.0` branch (FORK-148, UPS-004 Task 6):** the Mac
+**Since upstream 1.1.0 (FORK-148, UPS-004 Task 6):** the Mac
 branch of `tools/pose_lab/pose_lab.cmake` names `SDL3_MACOS_ROOT`'s
 `include` where it named SDL2's, so that a Mac video tree still configures
 with the lab's rules read. Pose Lab is the Windows laptop's tool and was

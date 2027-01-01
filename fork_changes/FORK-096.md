@@ -64,7 +64,7 @@ The harnesses leg is now the critical path; the Windows and Sentry chain
 ends at 2.4 minutes. One run, so the runner's speed (about 1.5 times
 between runners) is not averaged out.
 
-On the `upstream-1.1.0` branch (FORK-148, UPS-003 Task 10, 2026-12-29) the
+Since upstream 1.1.0 (FORK-148, UPS-003 Task 10, 2026-12-29) the
 test job builds SDL3 for Linux x86_64 itself, since Ubuntu 24.04 has no
 `libsdl3-dev`: the 3.4.18 source archive by its SHA-256
 (`SDL3_SRC_SHA256`), with X11, OpenGL and ALSA only, cached by that

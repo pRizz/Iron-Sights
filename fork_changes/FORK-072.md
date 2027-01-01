@@ -88,8 +88,8 @@ every room while flying; `fogLoadCurrentEnvironment` (`bgfog.c`) loads with
 the view multiplier and keeps the unscaled record for `portFogReapply`,
 defined beside it. All game-side hooks are inside
 `#ifndef TARGET_N64`. The actions are appended as `PORTACT_NOCLIP` (28), `PORTACT_NOCLIP_UP`
-(29) and `PORTACT_NOCLIP_DOWN` (30; 33 to 35 on the `upstream-1.1.0` branch, where
-upstream 1.1.0's 28 actions come first, FORK-148) in `joy_port.c`, with
+(29) and `PORTACT_NOCLIP_DOWN` (30; 33 to 35 since upstream 1.1.0, whose
+actions come first, FORK-150) in `joy_port.c`, with
 `portJoyPortNoclipPressed` and `portJoyPortNoclipControls`, the pad-map names in
 `input_pc.c` (`PM_PORT_LAST` + 30) and Controls rows in
 `port_watchpages.c`'s shared `sBindsAllExtra`. The option registers in

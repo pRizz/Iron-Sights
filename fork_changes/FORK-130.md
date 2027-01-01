@@ -1060,7 +1060,7 @@ record.
 
 **Input idioms:** no menu, prompt or setting was added.
 
-**On the `upstream-1.1.0` branch (FORK-148, UPS-002 Task 5):** upstream
+**Since upstream 1.1.0 (FORK-148, UPS-002 Task 5):** upstream
 1.1.0 broke `gfx_pc.cpp` into `gfx_pc.cpp`, `gfx_pc_internal.h` and a set of
 `.inl` files, and replaced `gfx_sdl2.cpp` with `gfx_sdl3.cpp`. This entry's
 `PERF(FORK-130)` markers moved with their code and are the same in number:
@@ -1069,7 +1069,7 @@ record.
 `gfx_sdl3.cpp`. The text above still names the files as `main` has them; it
 is brought up to date when the branch lands.
 
-**On the `upstream-1.1.0` branch (FORK-148, UPS-004 Task 4):** SDL3 and
+**Since upstream 1.1.0 (FORK-148, UPS-004 Task 4):** SDL3 and
 upstream 1.1.0 each brought a new way to a pause, and the check found both
 (505 functions reaching a pause and 104 of them called through a pointer,
 on the first link).
@@ -1127,7 +1127,7 @@ are of the merge as a whole and not of SDL3 alone. Dam loads 80 ms longer,
 as the desktop game's does: upstream's work at load, before play. These
 are headless figures on one laptop; no phone or tablet was measured.
 
-**On the `upstream-1.1.0` branch (FORK-148, UPS-004 Task 11):** in the
+**Since upstream 1.1.0 (FORK-148, UPS-004 Task 11):** in the
 owner's sitting the browser build ran at 5 to 10 frames a second on an iPad,
 menus included, and well on the Windows laptop. Upstream 1.1.0's vertex ring
 (`GE_GLSTREAM`, `port/fast3d/gfx_opengl.cpp`) is the likely cause: a browser

@@ -89,7 +89,7 @@ lists the method, rerun commands, runs and gaps. The gallery fingerprint was
 regenerated for the stub change with zero changed image cells. The audit-tool
 tests cover the leak option and verdict.
 
-On the `upstream-1.1.0` branch (FORK-148, UPS-003 Task 10, 2026-12-29)
+Since upstream 1.1.0 (FORK-148, UPS-003 Task 10, 2026-12-29)
 `scripts/port/leak_audit_video.sh`'s header names `lib/libSDL3.so.0` as
 the library the executable's folder must hold. The mission smoke under the
 sanitizers passes 20 of 20 on the branch's headless Linux x86_64 game

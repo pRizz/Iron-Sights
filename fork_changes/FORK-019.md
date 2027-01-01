@@ -526,14 +526,14 @@ The contact sheet was visually reviewed; an isolated gameplay audit of the
 downloaded, attested ZIP also displayed the cached icons correctly. Codec/HUD tests cover malformed
 cache cases and text layout without a cache. Python exporter tests passed.
 
-On the `upstream-1.1.0` branch (FORK-148, UPS-002 Task 9) `weapon_cache.cpp`
+Since upstream 1.1.0 (FORK-148, UPS-002 Task 9) `weapon_cache.cpp`
 and `weapon_worker.cpp` call SDL3: `SDL_IOStream` for the cache file, with
 each read and write tested against the byte count, and the worker's copy of
 the game takes `SDL3.dll` beside it. A hidden run of Facility with an empty
 `GE_ICON_CACHE_DIR` and `GE_ICON_CACHE_FORCE=1` prepared all 38 icons, wrote
-the cache and drew the weapon strip from it. The text above describes `main`.
+the cache and drew the weapon strip from it. The text above describes the game before it.
 
-On the `upstream-1.1.0` branch (FORK-148, UPS-003, the Linux packages,
+Since upstream 1.1.0 (FORK-148, UPS-003, the Linux packages,
 2026-12-29) `port/fast3d/weapon_cache.cpp` and
 `port/fast3d/weapon_worker.cpp` include `<cstdio>` before SDL's header on
 Linux. The 32-bit Linux release build, made on the branch for the first
@@ -546,7 +546,7 @@ changed the 32-bit Windows program (48 bytes of code); with the guard
 `compare_win32.py commits` finds that program identical in loaded code and
 data. The x86_64 build did not need it.
 
-On the `upstream-1.1.0` branch (FORK-148, UPS-004 Task 11) the Apple TV
+Since upstream 1.1.0 (FORK-148, UPS-004 Task 11) the Apple TV
 makes its icons with HDR Output off. In the owner's sittings its icon screen
 stood at 0 and went away with no icons. The second time its log was kept:
 "empty/clipped icon 1", then OpenGL error 0x0500. HDR Output, on from the
