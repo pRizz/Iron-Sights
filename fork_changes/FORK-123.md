@@ -1960,6 +1960,13 @@ its baseline is still measured without it (a fourth new case in
 `test_tvos_device_bench.py`). The row's help line on tvOS says what to
 set when the picture looks blown out, which the owner saw with Match
 Dynamic Range off and an SDR Format.
+Since 2027-01-01 HDR Output waits while a first launch makes its weapon
+icons: OpenGL ES cannot read a half-float picture back as bytes, so with it
+on the icon stage gave up on all 38 and the HUD kept names
+([FORK-019](FORK-019.md)). `gl_hdr_sync`'s tvOS branch asks
+`portIconStageActive()`. The owner saw the same lines work on their Apple TV
+in the `upstream-1.1.0` branch's app (2026-12-30); from `main` the device
+tree compiles and links, and nothing was installed or run on a device.
 
 The guide for an AI agent (2026-12-19, owner's request): `tvos.md` now
 opens with a tip that recommends building with an AI coding agent,

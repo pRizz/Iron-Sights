@@ -41,6 +41,7 @@ extern "C" bool gfx_sdl_mac_frame_hidden(void);      /* gfx_sdl2.cpp (MAC-007, T
 extern "C" float gfx_sdl_mac_edr_scale(void);        /* gfx_sdl2.cpp (MAC-007, TV-006): HDR Brightness */
 #if TARGET_OS_TV
 #include "port_tvos_hdr.h"                           /* TV-006: the surfaces the frame goes out through */
+extern "C" int portIconStageActive(void);            /* weapon_cache.cpp (FORK-019) */
 extern "C" int gfx_sdl_tv_hdr_turn(void);            /* gfx_sdl2.cpp (TV-006): the surface this frame is drawn into */
 static GLuint gl_hdr_tv_tex[PORT_TVOS_HDR_SURFACES], gl_hdr_tv_fbo[PORT_TVOS_HDR_SURFACES];
 static bool gl_hdr_tv_failed = false; /* OpenGL ES would not draw into a surface: not tried again */
@@ -225,8 +226,11 @@ static void gl_hdr_sync(uint32_t w, uint32_t h) {
     }
     const bool flipped_off = flip > 0 && (frame_count / (unsigned)flip) % 2 == 1;
 #if defined(__APPLE__) && TARGET_OS_TV
-    /* TV-006: OpenGL ES 3 */
-    const bool want = g_PortGraphicsRender.hdr_output && gfx_framebuffers_enabled && !flipped_off;
+    /* TV-006: OpenGL ES 3. Not while the weapon icons are made (FORK-019): the
+     * stage reads its captures back as bytes, which OpenGL ES refuses of a
+     * float target, so every capture was blank and the stage gave up. */
+    const bool want = g_PortGraphicsRender.hdr_output && gfx_framebuffers_enabled && !flipped_off &&
+                      !portIconStageActive();
 #else
     const bool want = g_PortGraphicsRender.hdr_output && gfx_framebuffers_enabled && !gl_es && !flipped_off;
 #endif

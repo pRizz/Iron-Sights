@@ -1263,6 +1263,9 @@ here uses Metal.
   unavailable, and not tried again that run. A comparison build keeps the
   8-bit path and has no rows. None of the three was met on the owner's
   set-up, so they rest on reading, not on a run.
+  Since 2027-01-01 it also waits while a first launch makes its weapon
+  icons, which OpenGL ES cannot read back from a float target, and comes
+  on after them ([FORK-019](FORK-019.md)).
 - **The probe first (2026-12-12).** A throwaway SDL2 and OpenGL ES 3
   program, signed and installed as the check app, never committed, on the
   owner's Apple TV 4K (third generation, tvOS 27.2.1, 3840 x 2160 at
