@@ -18,9 +18,10 @@ Input and sound commit, done there with the owner's play (2026-12-30),
 UPS-007, upstream's Menus and options commit, done there with the owner's
 play (2026-12-31), UPS-008, upstream's Gameplay commit, done there with the
 owner's play (2026-12-31), UPS-009, upstream's Co-Op and split screen
-commit, done there with the owner's play waived (2027-01-01), and every
-other milestone at "Not started". `main` holds
-none of upstream's 1.1.0 code. One of the plan's first nine questions had
+commit, done there with the owner's play waived (2027-01-01), UPS-010,
+upstream's Multiplayer commit, in progress there by
+[its plan](../scripts/port/upstream_1_1_0_ups_010.md) (2027-01-01), and
+UPS-011 at "Not started". `main` holds none of upstream's 1.1.0 code. One of the plan's first nine questions had
 no recommendation and is still open (below); the owner's tenth decision
 came out of the probes.
 
