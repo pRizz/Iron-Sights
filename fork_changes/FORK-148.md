@@ -17,7 +17,8 @@ owner's play on Windows x64 (2026-12-30), UPS-006, upstream's
 Input and sound commit, done there with the owner's play (2026-12-30),
 UPS-007, upstream's Menus and options commit, done there with the owner's
 play (2026-12-31), UPS-008, upstream's Gameplay commit, done there with the
-owner's play (2026-12-31), UPS-009's plan drafted (2026-12-31), and every
+owner's play (2026-12-31), UPS-009, upstream's Co-Op and split screen
+commit, done there with the owner's play waived (2027-01-01), and every
 other milestone at "Not started". `main` holds
 none of upstream's 1.1.0 code. One of the plan's first nine questions had
 no recommendation and is still open (below); the owner's tenth decision
@@ -801,20 +802,28 @@ on the owner's play the same day.
 - `option_owners.py` no longer counts a value the achievements code reads
   back as a second owner of the key.
 
-**UPS-009 (upstream's Co-Op and split screen commit), plan drafted on
-2026-12-31** ([its plan](../scripts/port/upstream_1_1_0_ups_009.md)), waiting
-for the owner. A trial merge, since undone, conflicted in seven files and 19
-places, built for 32-bit Windows, and ran Co-Op missions with two, three and
-four players in hidden runs.
+**UPS-009 (upstream's Co-Op and split screen commit), done on the branch on
+2027-01-01** ([its plan](../scripts/port/upstream_1_1_0_ups_009.md)). Accepted
+on 2026-12-31 with its recommendations; the owner waived their play of it.
+The merge commit is `8740d4dc`, with `61c7ebff` after it.
 
-- The fork's hands, arms, weapon strip and Enemy Boxes draw in each player's
-  own view, and no memory pool came near its limit in a way Co-Op causes.
-- ADS Aim Assist (FORK-109) can pick a teammate as its target, and the
-  achievements client (FORK-136) has no test for Co-Op.
-- A Co-Op win writes the save's best time and the Headshots Only record
-  (FORK-083). The mission record (FORK-098) stays solo.
-- The plan recommends that achievements pause in Co-Op, that the save counts a
-  Co-Op win as upstream has it, and that the fork's own records stay solo.
+- Co-Op for two to four players can be picked in the scenario list. It was
+  started from the menus, won, lost and aborted by script, on copies of the
+  save.
+- Achievements pause in Co-Op (FORK-136), aim assist never picks a teammate
+  (FORK-109), Reinforcements keeps guards away from every living player
+  (FORK-081), and the weapon strip sits where it does for one player.
+- Touch had no control but Start in the split-screen pause menus. It has the
+  watch's arrows, Select and Back now (FORK-028). `main` has the fault in
+  multiplayer.
+- A Co-Op win counts in the save as upstream has it. The fork's own records
+  take no Co-Op run. The plan had said that Headshots Only's record does,
+  which was wrong.
+- One player's game is identical before and after the merge in all 38 play
+  cases, in state, pictures and sound, and its frames cost the same.
+- The hand gallery's repeat check refuses on the branch, before this merge
+  too: one view of 108 repeats with 58 pixels off by one step of 255. With
+  that let pass, 0 of 146 cells changed. The check is not mended.
 
 **Sources:** `scripts/port/upstream_1_1_0_ups_009.md`,
 `scripts/port/upstream_1_1_0_ups_008.md`,
