@@ -119,6 +119,9 @@ their sheet screenshots, and `MIDAS_ONLY=name,erase` runs those steps alone.
 two stand-in controllers and has player 1 open Co-Op's pause watch by touch,
 change its page, equip a weapon and leave it with Start and with B. Its pictures
 show whether there were two views: read them.
+`node tools/touch-mpsetup-audit.mjs ../baserom.u.z64` opens the multiplayer
+setup's pages by touch: Random Arenas, with what it saved read back, the Music
+and Cheats pages, and the character picker's head row by the on-screen D-pad.
 Set `MIDAS_TOUCH_WATCH_MAP=../build/web/video/ProjectMidas.map` for Chromium-only
 read-only verification that all four watch arrows move one item and never repeat
 while held. The map must match the locally assembled runtime under test.

@@ -161,10 +161,12 @@ def coop_case(stage: str, players: int) -> Case:
 # The modes of a match (FORK-148, UPS-010): name, arena, players, scenario and its switches. Between
 # them they mirror a level, tint a hill's room, place pads and flags, put a flag in a hand, name the
 # players overhead and give one player's body to another.
+# GE_CTFBASE names the flags' bases, which a match draws by the host's clock.
 MODE_CASES = (
     ('hill', 'complex', 3, 11, ()),
     ('pads', 'facility', 2, 12, (('GE_MPMIRROR', '1'),)),
-    ('flags', 'temple', 4, 13, (('GE_MPTEAMS', 'rbgy'), ('GE_MPTEAMCOUNT', '4'), ('GE_CTFGIVE', '1'))),
+    ('flags', 'temple', 4, 13, (('GE_MPTEAMS', 'rbgy'), ('GE_MPTEAMCOUNT', '4'), ('GE_CTFGIVE', '1'),
+                                ('GE_CTFBASE', '0'))),
     ('swop', 'temple', 4, 10, (('GE_SWOPSECS', '5'),)),
 )
 

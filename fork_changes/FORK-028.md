@@ -579,3 +579,9 @@ asks `portWebPauseMenuUp` (`port/web/runtime.c`) about player 1's menu.
 it with the private ROM: in Chrome player 1 opens Co-Op's watch in a two-view
 Dam, turns to Inventory, equips the Covert Modem, and leaves with Start and
 with B. `main` has the same fault in multiplayer.
+
+On the `upstream-1.1.0` branch (FORK-148, UPS-010, 2027-01-01) upstream's new
+multiplayer set-up pages need nothing new from touch. Random Arenas, Music
+and Cheats take a tap on a row, and the character page, head row included,
+has the on-screen D-pad it had. `web/tools/touch-mpsetup-audit.mjs` plays all
+four with the private ROM and reads back the arenas it left out.

@@ -17,6 +17,7 @@ Emscripten_ShowMessagebox | Emscripten_ShowMessagebox | SDL pauses only with SDL
 Emscripten_UpdateWindowFramebuffer | Emscripten_UpdateWindowFramebuffer | SDL pauses only with SDL_EMSCRIPTEN_ASYNCIFY on, and main turns it off before SDL's first call (portWebSwapYield, port/web/lifecycle.c)
 __scMain | __scMain > osRecvMesg; __scMain > osSendMesg; __scTaskComplete > osSendMesg; joyCheckStatus > osRecvMesg; joyPoll > osRecvMesg; joyPoll > osSendMesg | the port runs no game threads: osCreateThread keeps a thread's state and never calls its entry (libultra_shim.c)
 amMain | amMain > osRecvMesg; amMain > osSendMesg | the port runs no game threads: osCreateThread keeps a thread's state and never calls its entry (libultra_shim.c)
+arcSegment | romCopy > osRecvMesg | osPiStartDma posts the reply before romCopy or romWrite receives it (libultra_shim.c), so the receive finds a message and never pumps
 paGripArm | romCopy > osRecvMesg | osPiStartDma posts the reply before romCopy or romWrite receives it (libultra_shim.c), so the receive finds a message and never pumps
 paGripSurface | romCopy > osRecvMesg | osPiStartDma posts the reply before romCopy or romWrite receives it (libultra_shim.c), so the receive finds a message and never pumps
 paMemoPoint | romCopy > osRecvMesg | osPiStartDma posts the reply before romCopy or romWrite receives it (libultra_shim.c), so the receive finds a message and never pumps

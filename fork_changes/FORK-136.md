@@ -3591,3 +3591,9 @@ multiplayer game to the console's memory, which no achievement set describes,
 and teammates make a mission easier. The reason is `PORT_RA_FAIR_COOP`, with
 the notice "Co-Op mission" / "Play a mission alone to earn achievements."; it
 lasts as long as the Co-Op mission does. `test_ra_hold.c` covers it.
+
+On the `upstream-1.1.0` branch (FORK-148, UPS-010, 2027-01-01) the
+multiplayer setup's Cheats page does not pause achievements (decision 3 of
+UPS-010's plan). Its switches act only in a game of two or more players and
+are never saved, so none can reach a solo mission, and Co-Op, which plays
+the missions, is paused already.
