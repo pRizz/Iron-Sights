@@ -575,4 +575,7 @@ touch arrows, Select and Back. Touch asked only whether the solo watch was up,
 so player 1 could open either menu by touch and had no control to move in it
 or to leave it but Start. `portWebTouchContext` (`port/web/touch.c`) now also
 asks `portWebPauseMenuUp` (`port/web/runtime.c`) about player 1's menu.
-`test_web_touch.c` covers it. `main` has the same fault in multiplayer.
+`test_web_touch.c` covers it, and `web/tools/touch-coopwatch-audit.mjs` plays
+it with the private ROM: in Chrome player 1 opens Co-Op's watch in a two-view
+Dam, turns to Inventory, equips the Covert Modem, and leaves with Start and
+with B. `main` has the same fault in multiplayer.

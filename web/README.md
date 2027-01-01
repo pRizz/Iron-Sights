@@ -115,6 +115,10 @@ D-pad, types and saves a weapon set name through the phone-keyboard field
 (`MIDAS_SAVEAS_Y=160`), and answers the Erase prompt by tap. It reads native state
 through the matching `../build/web/video/ProjectMidas.map`; unset rows only save
 their sheet screenshots, and `MIDAS_ONLY=name,erase` runs those steps alone.
+`node tools/touch-coopwatch-audit.mjs ../baserom.u.z64` starts Dam in Co-Op with
+two stand-in controllers and has player 1 open Co-Op's pause watch by touch,
+change its page, equip a weapon and leave it with Start and with B. Its pictures
+show whether there were two views: read them.
 Set `MIDAS_TOUCH_WATCH_MAP=../build/web/video/ProjectMidas.map` for Chromium-only
 read-only verification that all four watch arrows move one item and never repeat
 while held. The map must match the locally assembled runtime under test.

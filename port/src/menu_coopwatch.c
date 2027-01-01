@@ -307,6 +307,7 @@ static s32 portCoopWatchUpDown(s32 pn)
  * dropped into the hand and then reloaded. */
 static void portCoopEquip(s32 index)
 {
+    extern void gunRequestHandWeaponChange(enum GUNHAND hand, s32 nextWeapon, s32 cycleDirection); /* gun.c; the browser's linker refuses a call without it */
     InvItem *item = bondinvGetItemByIndex(index);
     s32 right = bondinvGetTextbyInvIndex(index);
     s32 left = ITEM_UNARMED;
