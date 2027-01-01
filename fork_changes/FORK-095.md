@@ -3821,3 +3821,13 @@ upstream split off `front.c`, so on that branch Iron Sights > System had no
 Updates row in the Options folder from UPS-002 until this change. The watch's
 page, the startup check and the install were on the list and were not
 affected.
+
+Since upstream 1.1.0 (FORK-148, UPS-011 Task 2, 2027-01-01) `update_e2e.py`
+can update one game to another: `--to-exe EXE` makes build 200 that game, with
+the SDL library beside it, and `--eeprom FILE` puts an old save in the
+install. It then also checks that SDL3's library is in, that SDL2's is gone,
+that `eeprom.bin` is byte for byte as it was, and that `midas.sav` holds its
+first folder's missions. `--work` may be a relative folder; the game restarts
+by the path it was started with, so a relative one had made the restart fail
+in the harness. UPS-011's plan has the results of updating the published
+SDL2 game to the merged one.
