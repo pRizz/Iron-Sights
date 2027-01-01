@@ -221,6 +221,12 @@ OBJECTIVESTATUS get_status_of_objective(s32 objectiveNum) //#MATCH
     OBJECTIVESTATUS         currentstatus;
     OBJECTIVESTATUS         status = OBJECTIVESTATUS_COMPLETE;
 
+    if (s_PortEndValid && portCoopActive() && bossGetStageNum() == LEVELID_TITLE
+        && objectiveNum >= 0 && objectiveNum < OBJECTIVES_MAX)
+    {
+        return s_PortEndStatus[objectiveNum];
+    }
+
     if (objectiveNum < 10)
     {
         /* `id` is struct objective_entry's first member (offset 0), so
@@ -375,7 +381,17 @@ bool objectiveIsAllComplete(void)
     DIFFICULTY objdiff;
     DIFFICULTY curdiff;
     int objective;
-    
+
+    {   /* GE_OBJALLDONE=1 (harness): every objective counts as done, so an
+         * exit script takes its cinematic branch (netplay-coop.md) */
+        static s32 alldone = -1;
+
+        portEnvSet("GE_OBJALLDONE", &alldone);
+        if (alldone)
+        {
+            return TRUE;
+        }
+    }
     for (objective = 0; objective < objectiveGetCount(); objective++)
     {
         objdiff = get_difficulty_for_objective(objective);
@@ -441,6 +457,19 @@ void display_objective_status_text_on_status_change(void)
                 if (!portHudObjective(i, availableindex, status, (const char *)get_text_for_objective(i)))
                 {
 #endif
+                if (portCoopActive())
+                {   /* Co-Op: the whole team hears it */
+                    const s32 self = get_cur_playernum();
+                    s32 p;
+
+                    for (p = 0; p < getPlayerCount(); p++)
+                    {
+                        set_cur_player(p);
+                        hudmsgBottomShow(&buffer);
+                    }
+                    set_cur_player(self);
+                }
+                else
 #ifdef VERSION_US
                 hudmsgBottomShow(&buffer);
 #else

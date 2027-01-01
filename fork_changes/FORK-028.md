@@ -568,3 +568,11 @@ Cancel already. This fork's own pages (Iron Sights and below) keep the
 slider, whose effect shows while it moves: `portSheetListCount` in
 `port/src/menu_sheet.c` asks which page is up. `touch-slider-audit.mjs` edits
 Iron Sights > Graphics > Clarity now (`MIDAS_SLIDER_Y=180`), not Music.
+
+On the `upstream-1.1.0` branch (FORK-148, UPS-009, 2026-12-31) the pause menu
+of a split screen, Co-Op's watch and multiplayer's own, shows the watch's
+touch arrows, Select and Back. Touch asked only whether the solo watch was up,
+so player 1 could open either menu by touch and had no control to move in it
+or to leave it but Start. `portWebTouchContext` (`port/web/touch.c`) now also
+asks `portWebPauseMenuUp` (`port/web/runtime.c`) about player 1's menu.
+`test_web_touch.c` covers it. `main` has the same fault in multiplayer.

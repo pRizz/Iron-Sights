@@ -661,6 +661,12 @@ struct mp_stage_playercount mp_player_counts[] = {
     {getStringID(LTITLE, TITLE_STR_58_2V2), 4, 4}, //"Team: 2 vs 2"
     {getStringID(LTITLE, TITLE_STR_59_3V1), 4, 4}, //"Team: 3 vs 1"
     {getStringID(LTITLE, TITLE_STR_60_2V1), 3, 3}  //"Team: 2 vs 1"
+    ,{0, 2, 4}  // SCENARIO_COOP: no lang string, portScenarioName draws "Co-Operative Mission"
+    ,{0, 2, 4}  // SCENARIO_HOTSEAT: no lang string, portScenarioName draws "Hotseat"
+    ,{0, 2, 4}  // SCENARIO_SWOPNPOP: no lang string, portScenarioName draws "Swop 'n' Pop"
+    ,{0, 2, 4}  // SCENARIO_KOTH: "King of the Hill"
+    ,{0, 2, 4}  // SCENARIO_PADS: "Pad Intentions"
+    ,{0, 2, 4}  // SCENARIO_CTF: "Capture the Flag"
 };
 
 /* PORT: room for a cart's longer arena list (Tournament Edition: 73 rows, read
@@ -4302,16 +4308,16 @@ void interface_menu08_difficulty(void)
     {
         port_reinforcements_highlight = TRUE;   /* Reinforcements (FORK-081) */
     }
-    else if (portHeadshotsMenuHit(cursor_h_pos, cursor_v_pos))
+    else if (!portCoopActive() && portHeadshotsMenuHit(cursor_h_pos, cursor_v_pos))
     {
         port_headshots_highlight = TRUE;   /* Headshots Only (FORK-083) */
     }
-    else if (portMissionTimesCellHit(cursor_h_pos, cursor_v_pos, mission_folder_setup_entries[briefingpage].mission_num,
+    else if (!portCoopActive() && portMissionTimesCellHit(cursor_h_pos, cursor_v_pos, mission_folder_setup_entries[briefingpage].mission_num,
                  selected_folder_num, unlockedDifficulty, &port_record_cell_difficulty, &port_record_cell_record))
     {
         /* a best time opens its record card (FORK-098) */
     }
-    else if (portMissionTimesColumnsHit(cursor_h_pos, cursor_v_pos, unlockedDifficulty))
+    else if (!portCoopActive() && portMissionTimesColumnsHit(cursor_h_pos, cursor_v_pos, unlockedDifficulty))
     {
         /* over the time columns but off a shown time: nothing (FORK-098) */
     }
@@ -4778,14 +4784,17 @@ Gfx *constructor_menu08_difficulty(Gfx *DL)
 #endif
 
 #ifndef TARGET_N64
-    DL = portMissionBestTimesDraw(DL, mission_folder_setup_entries[briefingpage].mission_num, selected_folder_num, unlockedDifficulty,
-        port_record_cell_difficulty, port_record_cell_record);   /* FORK-098: the cell under the cursor */
+    /* Co-Op shows no times, as upstream's page above, and no Headshots Only, which is solo's (UPS-009) */
+    if (!portCoopActive())
+        DL = portMissionBestTimesDraw(DL, mission_folder_setup_entries[briefingpage].mission_num, selected_folder_num, unlockedDifficulty,
+            port_record_cell_difficulty, port_record_cell_record);   /* FORK-098: the cell under the cursor */
     /* The cheat footer only when its target row is locked: otherwise that
      * row's own badge says the same (FORK-083). */
     if (hasCheatInfo && cheatInfo.difficulty > DIFFICULTY_AGENT && unlockedDifficulty < cheatInfo.difficulty)
         DL = portFrontMissionCheatSummary(DL, mission_folder_setup_entries[briefingpage].mission_num);
     DL = portReinforcementsMenuDraw(DL, port_reinforcements_highlight);   /* FORK-081 */
-    DL = portHeadshotsMenuDraw(DL, port_headshots_highlight);   /* FORK-083 */
+    if (!portCoopActive())
+        DL = portHeadshotsMenuDraw(DL, port_headshots_highlight);   /* FORK-083 */
 #endif
     DL = frontDrawCursor(DL);
 

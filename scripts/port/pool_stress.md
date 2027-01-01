@@ -23,13 +23,15 @@ failed runs beside it (`--keep` for all of them).
 
 ## What is played
 
-A level is played three ways, an arena once with four players:
+A level is played four ways, an arena once with four players:
 
 - **tour**: Bond visits every room, which loads and draws the whole level.
 - **fight**: he stands and fires for 90 seconds, so the guards come to him.
 - **bodies**: a fight with 500 dead bodies kept and the grenade launcher in
-  hand, whose arc is drawn. Kept bodies make some pools larger, so the other
-  two keep none.
+  hand, whose arc is drawn. Kept bodies make some pools larger, so the others
+  keep none.
+- **coop**: four players fight the mission together in Co-Op, each with a
+  whole frame of it drawn in their quarter of the window (FORK-148).
 - **versus**: four players wander and fire for 90 seconds.
 
 The settings are the script's `STRESS` list: 10x Reinforcements, Enemy X-Ray

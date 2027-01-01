@@ -21,8 +21,9 @@
 extern "C" {
 #endif
 
-/* The settings that pause achievements, as the game holds them now. */
+/* What pauses achievements, as the game holds it now: a Co-Op mission, then the settings. */
 typedef struct PortRaFairInput {
+    int coop;             /* a Co-Op mission is loaded: teammates who come back after a death */
     int allow_noclip;     /* Allow Noclip: the Noclip bind flies through walls; now or earlier in this mission */
     int unlock_all;       /* Unlock All: every mission, difficulty and cheat without earning it */
     int enemy_boxes;      /* Enemy Boxes: a box around each guard, through walls */
@@ -41,6 +42,7 @@ typedef struct PortRaFairInput {
 
 enum {
     PORT_RA_FAIR_ACTIVE = 0, /* achievements are active */
+    PORT_RA_FAIR_COOP,       /* not a setting: the mission is played in Co-Op */
     PORT_RA_FAIR_NOCLIP,
     PORT_RA_FAIR_UNLOCK_ALL,
     PORT_RA_FAIR_ENEMY_BOXES,
@@ -67,8 +69,9 @@ enum {
 const char *portRaFairDebugSwitch(const char *(*get)(const char *name));
 
 /* Why achievements are paused, or PORT_RA_FAIR_ACTIVE. A debug switch comes
- * first, since nothing in the menus can lift it; then the settings in the
- * order above. Explosive Rounds pauses only at Explosive: Visual draws the
+ * first, since nothing in the menus can lift it; then Co-Op, which pauses for
+ * the whole mission (owner decision, 2026-12-31) and which no setting lifts;
+ * then the settings in the order above. Explosive Rounds pauses only at Explosive: Visual draws the
  * blasts and changes nothing a guard feels. Reinforcements pauses above
  * Original (owner decision, 2026-12-23): it sends guards the mission does not
  * have, and a mission loaded with it numbers its props differently, which
@@ -86,7 +89,7 @@ int portRaFairPlay(const PortRaFairInput *input, const char *maybe_switch);
  * Cooldown's 0 is None. 1 is Original and a negative value is a divisor. */
 int portRaFairRaised(int value, int zero_is_most);
 
-/* The setting's name as the menus show it ("Enemy X-Ray"), the switch's own
+/* The setting's name as the menus show it ("Enemy X-Ray"), "Co-Op", the switch's own
  * name for PORT_RA_FAIR_DEBUG_SWITCH, "" for PORT_RA_FAIR_ACTIVE. */
 const char *portRaFairName(int reason, const char *maybe_switch);
 

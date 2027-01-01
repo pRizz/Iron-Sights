@@ -458,6 +458,15 @@ static void testAimAssistParts(void)
     assert(aimAssistWithin(sight.freeSideDeg, sideDeg * PORT_AIM_ASSIST_SIDE_SHARE, 0.001f));
 }
 
+/* Another player is a target in a match, and never one in Co-Op. */
+static void testAimAssistTeammates(void)
+{
+    assert(portAimAssistPlayerAllowed(FALSE, FALSE));
+    assert(!portAimAssistPlayerAllowed(FALSE, TRUE));
+    assert(!portAimAssistPlayerAllowed(TRUE, FALSE));
+    assert(!portAimAssistPlayerAllowed(TRUE, TRUE));
+}
+
 static void testAdsAimAssist(void)
 {
     const f32 savedDelta = g_GlobalTimerDelta;
@@ -466,6 +475,7 @@ static void testAdsAimAssist(void)
     testAimAssistSetting();
     testAimAssistTunings();
     testAimAssistGate();
+    testAimAssistTeammates();
     testAimAssistAngles();
     testAimAssistSnapStep();
     testAimAssistPullStep();

@@ -177,3 +177,8 @@ and the Mission Status Mark's. Its shade and padding are the pop-ups'
 (`0x10171a` at 230 of 255, 7 units), and its two lines of text are cut 19
 units short of its right end, where that mark is drawn while a card is up.
 Its text sizes, lifetime, fade and queue are unchanged.
+
+On the `upstream-1.1.0` branch (FORK-148, UPS-009, 2026-12-31) upstream's
+Co-Op plays a mission with two to four players. This entry's toasts, messages
+held for reading and objective card stay solo's, as in multiplayer, and Co-Op
+shows upstream's own objective lines and its watch's Objectives page.

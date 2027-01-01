@@ -11,7 +11,8 @@ by their fullest moment. It fails when a pool passes 75% of its size, turns a re
 pool nears the blocks it may add, a drawn thing writes more than room is kept for, or a run crashes
 or ends early. A pool that is meant to be fuller has a line in pool_stress_reviewed.txt.
 
-Each level is played three ways (CASES): a tour of every room, a fight, and a fight whose dead stay.
+Each level is played four ways (CASES): a tour of every room, a fight, a fight whose dead stay, and
+a fight by four players in Co-Op, whose four views are each a whole frame.
 Runs are hidden and silent, several at once, each in its own folder with its own copy of the game.
 It needs the ROM, so CI runs only its tests (test_pool_stress.py). scripts/port/pool_stress.md is
 the guide.
@@ -55,7 +56,7 @@ STRESS = {
     'dead_bodies_shootable': 1,
     'dead_bodies_kept': 0,       # Original gives the shared pools the least room; `bodies` keeps 500
 }
-WEAPONS = {'fight': '14', 'bodies': '24'}  # the RC-P90; the grenade launcher, whose arc is drawn
+WEAPONS = {'fight': '14', 'bodies': '24', 'coop': '14'}  # the RC-P90; the grenade launcher, whose arc is drawn
 
 
 @dataclasses.dataclass(frozen=True)
@@ -97,7 +98,7 @@ GROWING = ('graphics buffer', 'vertex pool')  # judged by the blocks they add, n
 def cases(levels):
     found = []
     for level in levels:
-        ways = ('versus',) if level in audit.ARENAS else ('tour', 'fight', 'bodies')
+        ways = ('versus',) if level in audit.ARENAS else ('tour', 'fight', 'bodies', 'coop')
         found += [Case(level, way) for way in ways]
     return found
 
@@ -182,6 +183,8 @@ def run_env(case, rom, options):
         env.update(GE_LOADTOUR='24,60')
     else:  # Bond stands and fires, so the guards come to him and die in view
         env.update(GE_DRIVE='3', GE_BENCH_WEAPON=WEAPONS[case.way], GE_BENCH_END=str(FIGHT_TICKS))
+    if case.way == 'coop':
+        env.update(GE_COOP='4', GE_MPDRIVE='1')
     return env
 
 

@@ -73,7 +73,7 @@ class CaseTests(unittest.TestCase):
 
     def test_a_level_is_played_three_ways_and_an_arena_by_four_players(self):
         self.assertEqual([case.name for case in stress.cases(['dam', 'temple'])],
-                         ['dam-tour', 'dam-fight', 'dam-bodies', 'temple-versus'])
+                         ['dam-tour', 'dam-fight', 'dam-bodies', 'dam-coop', 'temple-versus'])
 
     def test_every_run_is_hidden_silent_and_ends_itself(self):
         for case in stress.cases(['dam', 'temple']):

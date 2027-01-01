@@ -191,6 +191,21 @@ typedef struct Start
     s32 hops;
 } Start;
 
+/* Co-Op: a living teammate nearer the pad than a guard may come to Bond. The
+ * sight tests are the current player's alone, so a pad beside another player
+ * is refused by distance. */
+static s32 besideTeammate(coord3d *pos)
+{
+    s32 i;
+    for (i = 0; i < getPlayerCount(); i++)
+    {
+        struct player *other = g_playerPointers[i];
+        if (other == NULL || other == g_CurrentPlayer || other->prop == NULL || other->bonddead) continue;
+        if (flatDistSq(pos, &other->prop->pos) < PORT_DIRECTOR_MIN_DIST * PORT_DIRECTOR_MIN_DIST) return TRUE;
+    }
+    return FALSE;
+}
+
 /* The best pad for the next guard and a free spot at it; FALSE for none. */
 static s32 chooseStart(coord3d *bond, Start *best)
 {
@@ -204,7 +219,7 @@ static s32 chooseStart(coord3d *bond, Start *best)
     for (node = g_CurrentSetup.pathwaypoints; node->padID >= 0 && count < CANDIDATE_MAX; node++)
     {
         PadRecord *pad = &g_CurrentSetup.pads[node->padID];
-        if (pad->stan == NULL) continue;
+        if (pad->stan == NULL || besideTeammate(&pad->pos)) continue;
         if (portDirectorPadInRange(pad->pos.f[0] - bond->f[0], pad->pos.f[1] - bond->f[1], pad->pos.f[2] - bond->f[2]))
         {
             candidates[count++] = node;

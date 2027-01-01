@@ -152,3 +152,12 @@ counts are the same (245, 122, 187). One profiled four-player Temple run of
 each build: no placement function reaches `bench_profile.py`'s differences
 table (its smallest row is 0.006 ms a frame), and `gfx_run` read 1.854 ms
 before and 1.763 after.
+
+On the `upstream-1.1.0` branch (FORK-148, UPS-009, 2026-12-31) a Co-Op
+player's strip sits where solo's does. Each Co-Op view is a whole solo frame
+drawn into that player's part of the window, so `port_hud_strip.c` asks
+upstream's `portViewPlayerCount` (1 there) instead of the number playing.
+Before this the strip took a split match's place, low behind the hand, and
+with three or four players made room for an ammo counter at the wrong side.
+Matches keep their layout. `test_hud_strip.inl` holds a Co-Op view's strip
+equal to solo's.

@@ -12,6 +12,8 @@
     saves   `saves-depot` (Task 13): from a campaign folder (`run --saves DIR`) through the front end
             to Depot, which only that folder's twelve completed missions offer, in lockstep; outside
             the 38
+    coop    a Co-Op mission with two players and with four, in lockstep, the same route for pad 0
+            (FORK-148, UPS-009); outside the 38
 
 Every case but a demo requires `ge: lockstep: on`. A case with the generated route requires
 SHOT_FLOOR shots or more and `moved` (player 0's own counters, port/src/port_playlog.c,
@@ -138,6 +140,20 @@ def mp_case() -> Case:
     required = (LOCKSTEP_ON,) + launched_arena(4) + fired('temple-4p') + (frame_limit(ROUTE_TICKS),)
     return Case('temple-4p', 'mp', env, ROUTE_TICKS, required, route=Route(presses=route_presses()),
                 lockstep=True)
+
+
+# Co-Op missions (FORK-148, UPS-009): each player's pass is a whole frame of the mission, so the
+# openings, the guards' choice of player and the split views are drawn and compared.
+COOP_CASES = (('dam', 2), ('silo', 4))
+
+
+def coop_case(stage: str, players: int) -> Case:
+    env = (('GE_STAGE', stage), ('GE_STAGE_AFTER', '1'), ('GE_COOP', str(players))) + PLAY_ENV
+    line = f'ge: GE_COOP: {players} players'
+    required = ((LOCKSTEP_ON, Required(line, re.compile(rf'{line}$'))) + LAUNCHED_STAGE
+                + (MOVED, frame_limit(ROUTE_TICKS)))
+    return Case(f'coop-{stage}-{players}p', 'coop', env, ROUTE_TICKS, required,
+                route=Route(presses=route_presses()), lockstep=True)
 
 
 # ---- walk: the front end, the watch and the abort ------------------------------------------------
@@ -279,6 +295,7 @@ SETS = {
     'menus': lambda: [walk_case()],
     'reload': lambda: [dam_twice_case()],
     'saves': lambda: [saves_depot_case()],
+    'coop': lambda: [coop_case(stage, players) for stage, players in COOP_CASES],
 }
 # The sets whose cases start from `run --saves DIR` (Task 13).
 SAVES_SETS = ('saves',)

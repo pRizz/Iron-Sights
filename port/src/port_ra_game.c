@@ -30,6 +30,7 @@
 extern enum CAMERAMODE g_CameraMode;     /* bondview.c */
 extern s32 portOptFind(const char *key); /* port_options.c */
 extern s32 portOptGet(s32 i);
+extern s32 portCoopActive(void);         /* front.c: the game set up or played is Co-Op */
 extern s32 portUnlockAll(void);          /* video.c: the setting, or GE_UNLOCKALL over it */
 extern s32 portJoyPortRaChallengesPressed(void); /* joy_port.c: the Achievement Challenges action */
 extern s32 portInputP1PromptDevice(void);        /* input_pc.c: player 1's controller while it is the one in use */
@@ -97,6 +98,7 @@ void portRaGameFairInput(PortRaFairInput *out)
 {
     static s32 rows[12] = { -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2 };
 
+    out->coop = portRaGameStage() >= 0 && portCoopActive();
     out->allow_noclip = raOption("allow_noclip", &rows[0]);
     out->unlock_all = portUnlockAll();
     out->enemy_boxes = raOption("enemy_boxes", &rows[1]);

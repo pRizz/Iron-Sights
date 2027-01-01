@@ -204,3 +204,8 @@ video comparison build at 6ad60551, built to check, fails bunker2 the same
 way. Other builds log the refusal as before. Also found here and left for
 `main`: `lp64_play.py peaks --budget` fails on the four tables this entry
 added to the report, which `lp64_budgets.txt` does not list (FORK-089).
+
+On the `upstream-1.1.0` branch (FORK-148, UPS-009, 2026-12-31) a level is
+played a fourth way, `coop`: four Co-Op players, each with a whole frame of
+the mission drawn in their quarter, wander and fire with every stress setting
+on.

@@ -3584,3 +3584,10 @@ was on in, as Allow Noclip does, since what it gave is kept, and has Allow
 Noclip's notice. None of upstream's other Tweaks and Fixes pauses; its
 Shoot-Through Fix stops a fault on both sides. `test_ra_hold.c` covers the
 order, the notices and the hold, and `ra_stub_server.py` has a run for each.
+
+On the `upstream-1.1.0` branch (FORK-148, UPS-009, 2026-12-31) achievements
+pause in Co-Op (accepted with UPS-009's plan). A Co-Op mission is a
+multiplayer game to the console's memory, which no achievement set describes,
+and teammates make a mission easier. The reason is `PORT_RA_FAIR_COOP`, with
+the notice "Co-Op mission" / "Play a mission alone to earn achievements."; it
+lasts as long as the Co-Op mission does. `test_ra_hold.c` covers it.

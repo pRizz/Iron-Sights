@@ -60,21 +60,10 @@
 #include "model.h"
 #include "port_mpstats.h"
 #include "menu_internal.h"
-#include <memp.h>
-#include "unk_092E50.h"
-#include "boss.h"
-#include <bondinv.h>
-#include "frametiming.h"
-#include "mpmenu.h"
-#include "mp_music.h"
-#include "file.h"
-#include "assets/obseg/text/LmpmenuE.h"
-#include "fr.h"
-#include "assets/obseg/text/LoptionE.h"
-#include "assets/obseg/text/LmiscE.h"
 #include <bondtypes.h>
 #include "snd.h"
 #include "music.h"
+#include "fr.h"
 #include "vi.h"
 #include "loadobjectmodel.h"
 #include "bondinv.h"
@@ -110,11 +99,11 @@ void portModeStageDraw(void) { }
 void portModeStageStart(void) { }
 void portModeTick(void) { }
 
-/* UPS-008 (FORK-148), the fork's own stand-in: 1 for a scenario whose code a later commit brings, Co-Op
- * and the four modes above. front.c's scenario list draws such a row gray and never picks it, and asks
- * before it reads mp_player_counts, which has no rows for them yet. UPS-009 takes Co-Op out of it;
- * UPS-010 deletes it with its two calls. */
-s32 portScenPending(s32 scen) { return scen == SCENARIO_COOP || scen >= SCENARIO_SWOPNPOP; }
+/* UPS-008 (FORK-148), the fork's own stand-in: 1 for a scenario whose code a later commit brings, the
+ * four modes above. front.c's scenario list draws such a row gray and never picks it, and asks before it
+ * reads mp_player_counts, which has no rows for them yet. UPS-009 took Co-Op out of it; UPS-010 deletes
+ * it with its two calls. */
+s32 portScenPending(s32 scen) { return scen >= SCENARIO_SWOPNPOP; }
 
 /* port/src/game_overhead_names.c */
 Gfx * portOverheadNamesRender(Gfx *gdl) { return gdl; }
@@ -122,27 +111,6 @@ Gfx * portOverheadNamesRender(Gfx *gdl) { return gdl; }
 /* port/src/game_swop.c */
 void portSwopStageStart(void) { }
 void portSwopTick(void) { }
-
-/* port/src/game_viewlayout.c */
-/* UPS-002 (FORK-148): 1, not upstream's 0. video.c portWideFactor multiplies the 3D's width by it, and
- * 0 drew every 3D scene as horizontal bands (the cast intro and each mission). 1 is what the finished
- * function gives outside Co-Op. */
-f32 portCoopPartShape(void) { return 1.0f; }
-s32 portCoopFullViews(void) { return 0; }
-s32 portCoopHudPivotX(s32 right) { return 0; }
-s32 portCoopHudScaleOn(void) { return 0; }
-/* UPS-002 (FORK-148): upstream's stand-ins for these four returned 0, so its Core commit draws no
- * mission at all (lv.c loops over portPassPlayerCount()). Until its Co-Op commit brings the real ones
- * they give what the baseline asked at these places, getPlayerCount() and get_cur_playernum(), so
- * that a mission can be drawn and checked on the branch. Upstream's commit deletes these lines. */
-s32 portPassPlayerCount(void) { return getPlayerCount(); }
-s32 portSplitCell(s32 player, s32 *x, s32 *y, s32 *w, s32 *h) { return 0; }
-s32 portSplitRect(s32 player, f32 r[4]) { return 0; }
-s32 portViewPlayerCount(void) { return getPlayerCount(); }
-s32 portViewSlot(void) { return get_cur_playernum(); }
-s32 portViewSlotCount(void) { return getPlayerCount(); }
-void portCoopCutsceneOwnerFirst(void) { }
-void portSplitAnimTick(void) { }
 
 /* port/src/level_mirror.c */
 s32 g_portLevelMirror;
@@ -154,20 +122,6 @@ void portLevelMirrorCheck(void) { }
 void portLevelMirrorPads(void) { }
 void portLevelMirrorStan(void *prefix) { }
 void portLevelMirrorVtx(u8 *vtx, s32 nvtx) { }
-
-/* port/src/menu_coopwatch.c */
-Gfx * portCoopPausedBanner(Gfx *gdl) { return gdl; }
-Gfx * portCoopWatchDraw(Gfx *gdl) { return gdl; }
-s32 portCoopWatchUp(void) { return 0; }
-s32 portModernWatchActive(void) { return 0; }
-void portCoopMissionLost(void) { }
-/* Iron Sights (FORK-148): upstream's stand-ins leave this one out, and its Windows build drops the
- * read in bondview2.c as dead code; a build that keeps it (the headless sanitizer one) did not link.
- * It goes with this file at upstream's Co-Op commit, which defines it in menu_coopwatch.c. */
-f32 g_portCoopWatchArm[MAX_PLAYER_COUNT];
-void portCoopWatchArmStep(s32 pn) { }
-void portCoopWatchOpen(f32 *sx, f32 *sy) { }
-void portCoopWatchTick(s32 pn) { }
 
 /* port/src/menu_mpcheats.c */
 Gfx * portMpCheatsDraw(Gfx *DL) { return DL; }

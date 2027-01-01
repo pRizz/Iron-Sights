@@ -38,6 +38,8 @@ static void caseFairRaised(void)
         { PORT_RA_FAIR_TRAIN_PATCH, "Train Patch is on", "Turn it off and start a mission to earn achievements." },
         { PORT_RA_FAIR_CUTSCENE_ACTIONS, "Cutscene Actions is on",
           "Turn it off and start a mission to earn achievements." },
+        /* not a setting (owner decision, 2026-12-31) */
+        { PORT_RA_FAIR_COOP, "Co-Op mission", "Play a mission alone to earn achievements." },
     };
     PortRaFairInput input;
     char title[PORT_RA_TOAST_TITLE], text[PORT_RA_TOAST_TEXT];
@@ -47,6 +49,10 @@ static void caseFairRaised(void)
     memset(&input, 0, sizeof(input));
     input.reinforcements = input.aimbot = input.fast_reload = input.ammo_capacity = input.ammo_pickups = 1;
     input.damage_cooldown = input.train_patch = input.cutscene_actions = 1;
+    input.coop = 1;
+    CHECK(portRaFairPlay(&input, NULL) == PORT_RA_FAIR_COOP); /* before any setting, after a switch */
+    CHECK(portRaFairPlay(&input, "GE_INVIS") == PORT_RA_FAIR_DEBUG_SWITCH);
+    input.coop = 0;
     CHECK(portRaFairPlay(&input, NULL) == PORT_RA_FAIR_REINFORCEMENTS);
     input.reinforcements = 0;
     CHECK(portRaFairPlay(&input, NULL) == PORT_RA_FAIR_AIMBOT);

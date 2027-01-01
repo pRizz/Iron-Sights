@@ -310,3 +310,10 @@ headshot column, and opens no record card, as 007 does not. Upstream's own
 times column is not drawn beside this one. `test_mission_times.c` checks both
 layouts: each row's place, which times open a card, and the settings line's
 place.
+
+On the `upstream-1.1.0` branch (FORK-148, UPS-009, 2026-12-31) Co-Op shows no
+best times and opens no record card on the difficulty page, as upstream's page
+does, and writes no mission record. Upstream's save does keep a Co-Op win as a
+completed mission with its time and the number of players (`dam.00.coop=2`),
+so a faster Co-Op time is the best time the solo page then shows. Its record
+card stays shut, since the card opens only for a time this entry recorded.

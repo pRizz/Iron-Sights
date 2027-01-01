@@ -99,6 +99,13 @@ static inline s32 portAimAssistLive(s32 level, s32 demo, s32 blockedForAll, s32 
     return portAimAssistClamp(level) != PORT_AIM_ASSIST_OFF && !demo && !blockedForAll && assistWeapon;
 }
 
+/* Whether another player may be a target: never oneself, nor a teammate in
+ * Co-Op, as with Auto-Aim there (chrprop.c). */
+static inline s32 portAimAssistPlayerAllowed(s32 coop, s32 isSelf)
+{
+    return !coop && !isSelf;
+}
+
 /* The angle, in degrees, of a point `offset` to the side of (or above) the
  * view centre at `depth` in front of the eye. */
 static inline f32 portAimAssistAngleDeg(f32 offset, f32 depth)

@@ -31,6 +31,8 @@ s32 g_bondviewBondDeathAnimations[1];
 s32 g_bondviewBondDeathAnimationsCount;
 struct player *g_playerPointers[4];
 s32 g_GlobalTickCount;
+s32 g_GlobalTimer;
+f32 g_portCoopWatchArm[MAX_PLAYER_COUNT];
 static u8 animTable[64];
 struct animation_table_data *ptr_animation_table = (struct animation_table_data *) animTable;
 
@@ -76,6 +78,16 @@ void chrlvUpdateAimendbackShoulders(ChrRecord *arg0, void *arg1, s32 same, s32 s
 void getsuboffset(Model *objinst, coord3d *offset) {}
 void setsuboffset(Model *objinst, coord3d *offset) {}
 void setsubroty(Model *model, f32 angle) {}
+/* a match without the Modern Watch: the watch arm's own functions are never reached,
+ * and the body's root is only read for the height it stands at */
+s32 portModernWatchActive(void) { return 0; }
+s32 portMultiRegime(void) { return 1; }
+void modelSetAnimFrame(Model *model, f32 frame) { abort(); }
+union ModelRwData *modelGetNodeRwData(Model *model, ModelNode *root)
+{
+    static union ModelRwData rootData;
+    return &rootData;
+}
 void modelSetAnimLooping(Model *model, f32 loopframe, f32 loopmerge) {}
 void modelSetAnimEndFrame(Model *model, f32 endframe) {}
 void modelSetAnimSpeed(Model *model, f32 speed, f32 startframe) {}
@@ -102,6 +114,7 @@ static void testSidestepAnimationIsTheTablesAddress(void)
     static ChrRecord chr;
     static PropRecord prop;
     static Model bodyModel;
+    static ModelFileHeader bodyHeader;
     static struct player *players[2];
     ModelAnimation *animation = (ModelAnimation *) (uintptr_t) 0x0000123456789AB0ull;
     table.anim.anim = animation;
@@ -115,6 +128,8 @@ static void testSidestepAnimationIsTheTablesAddress(void)
     players[REMOTE_PLAYER]->cameramode = 0;
     players[REMOTE_PLAYER]->speedsideways = 0.5f;
     g_playerPointers[REMOTE_PLAYER] = players[REMOTE_PLAYER];
+    bodyModel.obj = &bodyHeader;
+    chr.model = &bodyModel;
     prop.chr = &chr;
 
     // Act

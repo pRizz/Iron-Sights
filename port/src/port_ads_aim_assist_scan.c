@@ -18,6 +18,7 @@
 #include "port_projectile_arc.h"
 
 extern s32 get_cur_playernum(void);
+extern s32 portCoopActive(void); /* front.c */
 extern s32 portVideoOptionGet(const char *key, s32 *out);
 
 s32 portAimAssistBlockedForAll(void)
@@ -39,7 +40,8 @@ static s32 aimAssistCandidate(PropRecord *maybeProp)
     if (maybeProp == NULL) return FALSE;
     if (maybeProp->type == PROP_TYPE_VIEWER)
     {
-        if (maybeProp->obj == NULL || getPlayerPointerIndex(maybeProp) == get_cur_playernum()) return FALSE;
+        if (maybeProp->obj == NULL) return FALSE;
+        if (!portAimAssistPlayerAllowed(portCoopActive(), getPlayerPointerIndex(maybeProp) == get_cur_playernum())) return FALSE;
     }
     else if (maybeProp->type != PROP_TYPE_CHR)
     {
