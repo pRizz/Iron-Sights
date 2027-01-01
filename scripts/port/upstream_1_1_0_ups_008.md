@@ -6,8 +6,8 @@ upstream's commit `01e739bd`, "Gameplay: difficulty options, tweaks and
 fixes", on the `upstream-1.1.0` branch. It follows
 [UPS-007](upstream_1_1_0_ups_007.md).
 
-**Status:** accepted on 2026-12-31 with its recommendations, and its tasks are
-done on the branch but for the owner's play. The plan was measured with a
+**Status:** done on the branch (2026-12-31), the owner's play included. It was
+accepted the same day with its recommendations. The plan was measured with a
 trial merge in a throwaway worktree, since removed.
 
 **What the measuring found** ([What was measured](#what-was-measured)): this
@@ -260,10 +260,15 @@ replaced; the 217 files of the owner's saves, settings and controller
 records there are untouched. A copy of the folder starts and runs Dam
 hidden.
 
-**The owner's play** is still to come.
+**The owner played it** on 2026-12-31: "I basically felt fine; I am good with
+these changes". The game's log has one mission, Dam on 00 Agent with a
+DualSense, ended after about 99 seconds with 12 kills and the mission not
+completed, using the PP7, the silenced PP7 and the KF7. It shows no crash and
+no error. No multiplayer match was played, so the scenario list rests on the
+hidden runs.
 
 **Not checked:** how hard the guards and how slow the automatic weapons
-feel, which is what the owner's play is for. A guard's shot stopped by the
+feel, beyond the owner's one mission. A guard's shot stopped by the
 Shoot-Through Fix was never seen: in crowded fights on five levels no guard
 fired with a wall between, so the check was asked about guards and Bond
 directly, and it answered as the walls stand. KF7 and Klobb's slower fire is

@@ -16,8 +16,9 @@ aarch64 container on SDL3, done there with the owner's sittings
 owner's play on Windows x64 (2026-12-30), UPS-006, upstream's
 Input and sound commit, done there with the owner's play (2026-12-30),
 UPS-007, upstream's Menus and options commit, done there with the owner's
-play (2026-12-31), UPS-008 merged and checked, waiting for the owner's play
-(2026-12-31), and every other milestone at "Not started". `main` holds
+play (2026-12-31), UPS-008, upstream's Gameplay commit, done there with the
+owner's play (2026-12-31), UPS-009's plan drafted (2026-12-31), and every
+other milestone at "Not started". `main` holds
 none of upstream's 1.1.0 code. One of the plan's first nine questions had
 no recommendation and is still open (below); the owner's tenth decision
 came out of the probes.
@@ -781,8 +782,8 @@ changed files compile for 32-bit Windows; it was not linked or run. Found on the
 
 **UPS-008 (upstream's Gameplay commit), accepted on 2026-12-31** with its
 recommendations ([its plan](../scripts/port/upstream_1_1_0_ups_008.md)).
-Merged on the branch and checked on every platform at `11274764`; the
-owner's play is still to come.
+Merged on the branch and checked on every platform at `11274764`, and closed
+on the owner's play the same day.
 
 - **Guards' scripts run half as often,** at the N64's pace. The governor for
   it looked guards up in the wrong array, on `main` as on the branch, so it
@@ -800,7 +801,23 @@ owner's play is still to come.
 - `option_owners.py` no longer counts a value the achievements code reads
   back as a second owner of the key.
 
-**Sources:** `scripts/port/upstream_1_1_0_ups_008.md`,
+**UPS-009 (upstream's Co-Op and split screen commit), plan drafted on
+2026-12-31** ([its plan](../scripts/port/upstream_1_1_0_ups_009.md)), waiting
+for the owner. A trial merge, since undone, conflicted in seven files and 19
+places, built for 32-bit Windows, and ran Co-Op missions with two, three and
+four players in hidden runs.
+
+- The fork's hands, arms, weapon strip and Enemy Boxes draw in each player's
+  own view, and no memory pool came near its limit in a way Co-Op causes.
+- ADS Aim Assist (FORK-109) can pick a teammate as its target, and the
+  achievements client (FORK-136) has no test for Co-Op.
+- A Co-Op win writes the save's best time and the Headshots Only record
+  (FORK-083). The mission record (FORK-098) stays solo.
+- The plan recommends that achievements pause in Co-Op, that the save counts a
+  Co-Op win as upstream has it, and that the fork's own records stay solo.
+
+**Sources:** `scripts/port/upstream_1_1_0_ups_009.md`,
+`scripts/port/upstream_1_1_0_ups_008.md`,
 `scripts/port/upstream_1_1_0_ups_007.md`,
 `scripts/port/upstream_1_1_0_ups_006.md`,
 `scripts/port/upstream_1_1_0_ups_005.md`,
