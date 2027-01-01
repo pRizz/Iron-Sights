@@ -15,6 +15,7 @@
 
 extern s32 bondinvGetTextbyInvIndex(s32 index);
 extern u16 *bondinvGetNameByIndex(s32 index);
+extern s32 portModeCtfFlagSwing(void);   /* game_modes.c: the knife in hand is the carried flag */
 
 static s32 phwStripItem(s32 item)
 {
@@ -113,6 +114,8 @@ void portHudWeaponItemName(const HudWeapon *cards, s32 count, s32 item, char *ou
 {
     const s32 single = phwFind(cards, count, item, ITEM_UNARMED);
     const char *name = NULL;
+    /* Capture the Flag holds the flag as the hunting knife (game_modes.c). */
+    if (item == ITEM_KNIFE && portModeCtfFlagSwing()) { phwCopy(out, size, "Flag"); return; }
     if ((item == ITEM_UNARMED || item == ITEM_FIST) && portHudRifleButt()) { phwCopy(out, size, "Buttstroke"); return; }
     if (single >= 0 && cards[single].inventory >= 0)
         name = (const char *)bondinvGetNameByIndex(cards[single].inventory);

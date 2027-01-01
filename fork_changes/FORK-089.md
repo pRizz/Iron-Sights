@@ -839,3 +839,12 @@ libm pair differs only as recorded.
 The browser's linker refused a call that every other build accepted:
 `gunRequestHandWeaponChange` had no prototype in `menu_coopwatch.c`, and
 wasm-ld compares a call's signature with the definition's.
+
+On the `upstream-1.1.0` branch (FORK-148, UPS-010, 2027-01-01) upstream's
+mirrored arenas (`port/src/level_mirror.c`) have two 64-bit forms.
+`portLevelMirrorGdl` counts a room's display list in `sizeof(Gfx)`, not
+eight bytes. And the mirror is undone at the next load from the portals'
+corners, which are kept in a list of their own (`sCorners`): the room and
+portal tables are made anew in the stage's memory at each load here
+(`portBgTablesLoad`), so the last level's are gone by then, and upstream's
+undo would have written through them. The corners are the level file's own.

@@ -97,6 +97,17 @@ static void testAmmoPickups(void)
     assert(portAmmoPickupsScale(AMMO_SHOTGUN, 5) == 3);
     assert(portAmmoPickupsScale(AMMO_DARTS, 4) == 4);
 
+    /* Swop 'n' Pop: what is owed goes with the body. */
+    assert(portAmmoPickupsOptionSet("ammo_pickups", PORT_AMMO_PICKUPS_DEFAULT));
+    assert(portAmmoPickupsOptionSet("ammo_pickups", -2));
+    currentPlayer = 0;
+    assert(portAmmoPickupsScale(AMMO_GRENADE, 1) == 0);
+    portAmmoPickupsSwap(0, 1);
+    assert(portAmmoPickupsScale(AMMO_GRENADE, 1) == 0);
+    currentPlayer = 1;
+    assert(portAmmoPickupsScale(AMMO_GRENADE, 1) == 1);
+    portAmmoPickupsSwap(1, PORT_AMMO_PICKUPS_PLAYERS);
+
     /* Each choice is reachable from the options list, in order. */
     assert(portOptSetIndex(opt, 0));
     assert(portJoyPortOptionGet("ammo_pickups", &setting) && setting == PORT_AMMO_PICKUPS_NONE);

@@ -59,6 +59,7 @@ SECTION_ROW = re.compile(r'\[(PORT_RESET_\w+)\]\s*=\s*\{[^\n]*?RESET_KEYS\((\w+)
 HELP_KEY = re.compile(r'"(@reset_\w+)"')
 FOLDER_XHAIR = re.compile(r'\{\s*SHROW_XHAIR\b')
 WATCH_XHAIR = re.compile(r'\{\s*PWROW_XHAIR\b')
+SESSION_ROW = re.compile(r'\b[A-Z_]+\("(\w+)",\s*"\[session\]"')
 
 
 def key_lists(source):
@@ -88,8 +89,17 @@ def page_keys(source, table, key, xhair):
     return pages
 
 
-def reset_errors(options, lists, folder, watch, help_source, reset_source):
-    """Every disagreement, as readable lines; empty when the sections fit the menus."""
+def session_keys(source):
+    """Option keys kept for the sitting only ("[session]", never written to midas.ini)."""
+    return set(SESSION_ROW.findall(placement.without_gpu(source)))
+
+
+def reset_errors(options, lists, folder, watch, help_source, reset_source, session=frozenset()):
+    """Every disagreement, as readable lines; empty when the sections fit the menus.
+
+    A page of nothing but SESSION keys needs no section: closing the game clears it, as it does
+    the original's Cheats page.
+    """
     never = set(lists.get('sResetNever', []))
     sections = {name: keys for name, keys in lists.items() if name != 'sResetNever'}
     known = options | {XHAIR}
@@ -128,40 +138,25 @@ def reset_errors(options, lists, folder, watch, help_source, reset_source):
             errors.append(f'{name} names {key}, which is never reset')
     for pages in (folder, watch):
         for table, keys in sorted(pages.items()):
-            if table not in mapped and keys - never:
-                errors.append(f'{table} shows {", ".join(sorted(keys - never))} but no reset section covers it')
+            if table not in mapped and keys - never - session:
+                errors.append(f'{table} shows {", ".join(sorted(keys - never - session))} but no reset section covers it')
     for key in sorted(set(HELP_KEY.findall(reset_source)) - set(HELP_KEY.findall(help_source))):
         errors.append(f'{key}: reset help line missing from {HELP}')
     return errors
 
 
-# Findings held while upstream 1.1.0 is merged on its branch (FORK-148), as in
-# settings_placement.py (MERGE_HELD there says how the list is kept honest).
-MERGE_HELD = {
-    'port_sheet_rows_mpcheats shows mpcheat_10x_health, mpcheat_2x_armor, mpcheat_2x_grenade, '
-    'mpcheat_2x_health, mpcheat_2x_hunt_knife, mpcheat_2x_laser, mpcheat_2x_rcp90, mpcheat_2x_rocket, '
-    'mpcheat_2x_throw_knife, mpcheat_all_guns, mpcheat_dk_mode, mpcheat_enemy_ff, mpcheat_enemy_rockets, '
-    'mpcheat_extra_weapons, mpcheat_fast_anim, mpcheat_gold_pp7, mpcheat_golden_gun, mpcheat_infinite_ammo, '
-    'mpcheat_invincibility, mpcheat_invisibility, mpcheat_laser, mpcheat_line_mode, mpcheat_magnum, '
-    'mpcheat_max_ammo, mpcheat_no_radar, mpcheat_paintball, mpcheat_silver_pp7, mpcheat_slot_1, '
-    'mpcheat_slot_22, mpcheat_slot_25, mpcheat_slot_5, mpcheat_slot_6, mpcheat_slow_anim, '
-    'mpcheat_sniper_rocket, mpcheat_tiny, mpcheat_turbo, mpcheat_unlock_doors but no reset section covers it':
-        "upstream 1.1.0's multiplayer Cheats page. Nothing in the fork opens it yet: it comes with the multiplayer "
-        "set-up (UPS-010), which gives it a reset section and its row",
-}
-
-
 def check(root=ROOT):
-    return placement.without_held(found(root), MERGE_HELD if root == ROOT else {})
+    return found(root)
 
 
 def found(root=ROOT):
     read = lambda name: (root / name).read_text(encoding='utf-8')
     reset_source = read(RESET)
-    return reset_errors(placement.option_keys(read(placement.OPTIONS)), key_lists(reset_source),
+    options = read(placement.OPTIONS)
+    return reset_errors(placement.option_keys(options), key_lists(reset_source),
                         page_keys(placement.folder_source(root), placement.FOLDER_TABLE, placement.FOLDER_KEY, FOLDER_XHAIR),
                         page_keys(read(placement.WATCH), placement.WATCH_TABLE, placement.WATCH_KEY, WATCH_XHAIR),
-                        read(HELP), reset_source)
+                        read(HELP), reset_source, session_keys(options))
 
 
 def main(argv):
@@ -169,8 +164,6 @@ def main(argv):
         print(__doc__, file=sys.stderr)
         return 2
     errors = check()
-    for finding, reason in MERGE_HELD.items():
-        print(f'settings reset: held for the upstream 1.1.0 merge: {finding}: {reason}')
     for error in errors:
         print('settings reset: ' + error, file=sys.stderr)
     if errors:

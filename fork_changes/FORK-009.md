@@ -161,3 +161,11 @@ Before this the strip took a split match's place, low behind the hand, and
 with three or four players made room for an ammo counter at the wrong side.
 Matches keep their layout. `test_hud_strip.inl` holds a Co-Op view's strip
 equal to solo's.
+
+On the `upstream-1.1.0` branch (FORK-148, UPS-010, 2027-01-01) Capture
+the Flag's carrier holds the flag as the hunting knife, so the strip would
+have named it that. `portHudWeaponItemName` says "Flag" while
+`portModeCtfFlagSwing` (`port/src/game_modes.c`) says the knife in hand is
+the flag. The carrier cannot change weapon from the strip's keys: every
+change goes through the function upstream locks. `test_hud_weapons.c` covers
+the name.

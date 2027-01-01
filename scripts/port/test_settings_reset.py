@@ -116,6 +116,13 @@ class ResetSectionsTest(unittest.TestCase):
     def test_repository_sections_match_the_menus(self):
         self.assertEqual(reset.check(), [])
 
+    def test_a_page_kept_for_the_sitting_needs_no_section(self):
+        keys = reset.session_keys('TOGGLE("mpcheat_a", "[session]", "A\\n", X), TOGGLE("saved", "[display]", "S\\n", X)')
+        self.assertEqual(keys, {'mpcheat_a'})
+        for page, wanted in (({'mpcheat_a'}, 0), ({'mpcheat_a', 'saved'}, 1)):
+            found = reset.reset_errors({'mpcheat_a', 'saved'}, {}, {'cheats': page}, {}, '', '', keys)
+            self.assertEqual(len([e for e in found if 'no reset section covers' in e]), wanted)
+
 
 if __name__ == '__main__':
     unittest.main()

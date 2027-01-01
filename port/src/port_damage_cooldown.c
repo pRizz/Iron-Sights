@@ -11,7 +11,8 @@ static s32 damageCooldown = PORT_DAMAGE_COOLDOWN_DEFAULT;
 /* Ticks since the player's last hit that counted, -1 when not protected, and
  * the game's own length for that hit. Kept at Original too, so that a change
  * of the setting takes effect at once. */
-static struct { s32 elapsed; s32 base; } cooldownTimers[PORT_DAMAGE_COOLDOWN_PLAYERS] = {
+typedef struct CooldownTimer { s32 elapsed; s32 base; } CooldownTimer;
+static CooldownTimer cooldownTimers[PORT_DAMAGE_COOLDOWN_PLAYERS] = {
     { -1, 0 }, { -1, 0 }, { -1, 0 }, { -1, 0 },
 };
 
@@ -75,4 +76,14 @@ void portDamageCooldownTick(s32 player, s32 base, s32 delta)
 void portDamageCooldownReset(s32 player)
 {
     cooldownTimers[player].elapsed = -1;
+}
+
+void portDamageCooldownSwap(s32 a, s32 b)
+{
+    CooldownTimer kept;
+
+    if (a < 0 || b < 0 || a >= PORT_DAMAGE_COOLDOWN_PLAYERS || b >= PORT_DAMAGE_COOLDOWN_PLAYERS) return;
+    kept = cooldownTimers[a];
+    cooldownTimers[a] = cooldownTimers[b];
+    cooldownTimers[b] = kept;
 }

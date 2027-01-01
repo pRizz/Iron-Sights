@@ -205,13 +205,6 @@ static const struct PortOptHelp sHelp[] = {
     { "mp_pillarbox",       "Plays in 4:3 with black side bars." },
     { "mp_player_windows",  "P2 to P4 each get their own window." },
     { "mp_friendly_fire",   "Teammates can hurt each other." },
-    { "mp_invisibility",    "Everyone is invisible." },
-    { "mp_dk_mode",         "Big heads and long arms for everyone." },
-    { "mp_tiny_players",    "Everyone is tiny." },
-    { "mp_paintball",       "Shots leave paint splats." },
-    { "mp_no_radar",        "Hides the radar." },
-    { "mp_turbo_mode",      "Everyone moves much faster." },
-    { "mp_unlimited_ammo",  "Unlimited ammo for everyone." },
 
     /* MOUSE AND KEYBOARD */
     { "mouse",              "Look around with the mouse." },

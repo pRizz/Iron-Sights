@@ -1117,9 +1117,6 @@ padN_stickmode.
   p1_ends_match       | 1          | 1 = P1's Start on the end screen
                       |            | returns everyone to the menu; 0 = all
                       |            | players must confirm
-  Multiplayer cheats (1 = on for every player of a 2+ player match)
-  mp_invisibility, mp_dk_mode, mp_tiny_players, mp_paintball, mp_no_radar,
-  mp_turbo_mode, mp_unlimited_ammo      all default 0
   mp_ltk_health       | 0          | Licence to Kill one-hit kills, any mode
   mp_no_armor         | 0          | No body armor pickups on the maps
   mp_friendly_fire    | 1          | 0 = team-mates can't hurt each other in

@@ -159,7 +159,13 @@ Settings page. A section can take in the pages it opens: Port Options resets
 Tweaks and Fixes with it, Video resets HD and Renderer, and Controller
 resets Haptics and Gyro, for its own pad. A build lists only the pages it
 has: no HD on Apple TV or in the browser, no Achievements without the
-client. The folder's lists are read from `port/src/menu_sheet.c` now;
-`settings_reset.py` holds one finding back, the multiplayer Cheats page,
-whose code comes at UPS-010. `test_settings_reset.py` has a case for a page
-under a section.
+client. The folder's lists are read from `port/src/menu_sheet.c` now.
+`test_settings_reset.py` has a case for a page under a section.
+
+On the `upstream-1.1.0` branch (FORK-148, UPS-010, 2027-01-01) the
+Multiplayer Options page's section lists upstream's rows, and the
+multiplayer Cheats page has no section: its switches are `[session]` keys,
+never saved and cleared when the game is closed, as the original's Cheats
+page is. `settings_reset.py` lets a page of nothing but such keys go without
+one (`session_keys`), and no finding is held back any more.
+`test_settings_reset.py` covers it.

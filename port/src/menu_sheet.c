@@ -820,32 +820,34 @@ static const struct PortSheetRow port_sheet_rows_hud[] = {
  * multiplayer's own copy (mp_*, video.c), and the solo keys of the same name
  * are never read with two or more players (the first two split Rare's four-way
  * "Aim" row). */
-/* FORK-148: the page as the fork has it, one list of options with
- * multiplayer's own cheats in its right column. Upstream 1.1.0 sorts it under
- * Rules and Display and gives the cheats and the music pages of their own,
- * opened from its top and middle tabs; those come with the multiplayer set-up
- * (UPS-010), and the two tabs with them (portSheetInput, portSheetDraw). */
 const struct PortSheetRow port_sheet_rows_mpopts[] = {
-    { SHROW_OPT, "mp_sight_on_screen" }, { SHROW_OPT, "mp_no_auto_aim" }, { SHROW_OPT, "mp_aim_lock" },
-    /* each player's name in the corner of their own viewport (gunfire.c) */
-    { SHROW_OPT, "mp_show_names" },
-    /* multiplayer's own copies of two solo options */
-    { SHROW_OPT, "mp_always_crosshair" }, { SHROW_OPT, "mp_fix_shootthrough" },
-    /* match rules */
+    /* SORTED (Murk 2026-12-09): the left column is the match's rules, the right
+     * one what a player sees; each under its heading. The .gemp writer
+     * (menu_mpsetup.c) stores by key, so the order is free. */
+    { SHROW_HEADING, NULL, "Rules\n" },
+    { SHROW_OPT, "mp_no_auto_aim" }, { SHROW_OPT, "mp_aim_lock" }, { SHROW_OPT, "mp_fix_shootthrough" },
     { SHROW_OPT, "mp_spawn_weapon" }, { SHROW_OPT, "mp_random_spawns" }, { SHROW_OPT, "mp_head_roll" },
     { SHROW_OPT, "mp_unlimited_explosions" }, { SHROW_OPT, "mp_ltk_health" }, { SHROW_OPT, "mp_no_armor" },
+    { SHROW_OPT, "mp_friendly_fire" },
+    { SHROW_OPT, "mpcheat_highlight" },   /* Highlight Teams (chr.c portHighlightShade) */
+    { SHROW_OPT, "mpcheat_fix_body_height" },   /* Body Height Fix (bondview2.c "REAL BODY HEIGHT"); the match's Fixes row is Co-Op's */
+    { SHROW_COLBREAK, NULL },
+    { SHROW_HEADING, NULL, "Display\n" },   /* was "Screen" (2026-12-17: online's Screen row sits below it) */
+    { SHROW_OPT, "mp_sight_on_screen" }, { SHROW_OPT, "mp_always_crosshair" },
+    /* each player's name in the corner of their own viewport (gunfire.c) */
+    { SHROW_OPT, "mp_show_names" },
+    /* Murk: "a gameplay option, put it onto the right side, show names" (overhead_names.c) */
+    { SHROW_OPT, "mp_overhead_names" },
+    /* Murk: "show height on the Radar ... Make this a MP option" (radar.c) */
+    { SHROW_OPT, "mp_radar_height" },
     /* MP's own HUD Layout (the watch's "hud" row is solo's) */
     { SHROW_OPT, "mp_hud_wide" },
     /* a centred 4:3 with black side bars, any window (video.c portPillarboxFrame) */
     { SHROW_OPT, "mp_pillarbox" },
-    /* ...and its own cheats, unlocked from the start, never solo (lv.c), in
-     * the RIGHT column */
-    { SHROW_COLBREAK, NULL },
-    /* the left column is full: team damage heads the right one */
-    { SHROW_OPT, "mp_friendly_fire" },
-    { SHROW_OPT, "mp_invisibility" }, { SHROW_OPT, "mp_dk_mode" }, { SHROW_OPT, "mp_tiny_players" },
-    { SHROW_OPT, "mp_paintball" }, { SHROW_OPT, "mp_no_radar" }, { SHROW_OPT, "mp_turbo_mode" },
-    { SHROW_OPT, "mp_unlimited_ammo" },   /* MP-only unlimited ammo */
+    /* a window of their own for players 2..N (video.c portPlayerWindowsTick) */
+    { SHROW_OPT, "mp_player_windows" },
+    /* Murk: "player 1 takes up the top two slots and players 2 and 3 get the bottom two" (player.c portSplitCell) */
+    { SHROW_OPT, "mp_3p_wide_top" },
 };
 const s32 port_sheet_rows_mpopts_count = (s32) (sizeof(port_sheet_rows_mpopts) / sizeof(port_sheet_rows_mpopts[0]));
 /* MULTIPLAYER CHEATS: every solo cheat, for 2+ players (lv.c, port_mpcheats.c).
@@ -5220,6 +5222,26 @@ void interface_menu1C_portsheet(void)
             return;
         }
     }
+    else if (port_sheet_kind == PORT_SHEET_MPOPTS && frontCheckCursorOnStartTab())
+    {   /* SOUNDTRACK: a deathmatch's music (Murk 2026-12-07) */
+        tab_start_highlight = TRUE;
+        if (press)
+        {
+            sndPlaySfx((struct ALBankAlt_s *) g_musicSfxBufferPtr, DOOR_METAL_CLOSE_SFX, NULL);
+            portSheetOpen(PORT_SHEET_SOUNDTRACK);
+            return;
+        }
+    }
+    else if (port_sheet_kind == PORT_SHEET_MPOPTS && frontCheckCursorOnNextTab())
+    {   /* the CHEATS tab (middle): every solo cheat for this match */
+        tab_next_highlight = TRUE;
+        if (press)
+        {
+            sndPlaySfx((struct ALBankAlt_s *) g_musicSfxBufferPtr, DOOR_METAL_CLOSE_SFX, NULL);
+            portSheetOpen(PORT_SHEET_MPCHEATS);
+            return;
+        }
+    }
     else if (!port_sheet_twocol && port_sheet_kind != PORT_SHEET_CREDITS && !PORT_SHEET_IS_NET(port_sheet_kind)
              && frontCheckCursorOnStartTab())
     {   /* the OPTIONS tab: straight back to the folder from any page (Gameplay Options and ONLINE have none) */
@@ -6092,7 +6114,11 @@ Gfx *constructor_menu1C_portsheet(Gfx *DL)
         DL = portDlgDraw(DL);   /* over the keyboard too, if one is somehow up */
     }
 
-    if (port_sheet_kind == PORT_SHEET_MPRANDOM)
+    if (port_sheet_kind == PORT_SHEET_MPOPTS)
+    {   /* the SOUNDTRACK tab (top) */
+        DL = portAddTopTabText(DL, "MUSIC\n");
+    }
+    else if (port_sheet_kind == PORT_SHEET_MPRANDOM)
     {   /* OK picks Random; PREVIOUS is the arena grid */
         DL = portAddTopTabText(DL, "OK\n");
     }
@@ -6108,7 +6134,11 @@ Gfx *constructor_menu1C_portsheet(Gfx *DL)
     {   /* no OPTIONS tab on Gameplay Options, nor on ONLINE (not the folder's) */
         DL = portAddTopTabText(DL, "OPTIONS\n");
     }
-    if (port_sheet_page < port_sheet_pages - 1)
+    if (port_sheet_kind == PORT_SHEET_MPOPTS)
+    {   /* the CHEATS tab (middle): the Multiplayer Cheats page */
+        DL = portAddMiddleTabText(DL, "CHEATS\n");
+    }
+    else if (port_sheet_page < port_sheet_pages - 1)
     {
         DL = frontAddNextTabText(DL);
     }

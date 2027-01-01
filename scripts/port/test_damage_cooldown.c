@@ -106,6 +106,21 @@ static void testDamageCooldownHooks(void)
     portDamageCooldownReset(1);
 }
 
+/* Swop 'n' Pop: the protection goes with the body, and a seat that is none is refused. */
+static void testDamageCooldownSwap(void)
+{
+    portDamageCooldownOptionSet("damage_cooldown", 2);
+    portDamageCooldownReset(0);
+    portDamageCooldownReset(1);
+    portDamageCooldownHit(0);
+    portDamageCooldownSwap(0, 1);
+    assert(!portDamageCooldownRunning(0, 5) && portDamageCooldownRunning(1, -1));
+    portDamageCooldownSwap(1, PORT_DAMAGE_COOLDOWN_PLAYERS);
+    portDamageCooldownSwap(-1, 1);
+    assert(portDamageCooldownRunning(1, -1));
+    portDamageCooldownReset(1);
+}
+
 static void testDamageCooldown(void)
 {
     static const s32 choices[] = { 0, -2, 1, 2, 3 };
@@ -132,6 +147,7 @@ static void testDamageCooldown(void)
     ramromFlag = 0;
     testDamageCooldownRules();
     testDamageCooldownHooks();
+    testDamageCooldownSwap();
     portDamageCooldownOptionSet("damage_cooldown", PORT_DAMAGE_COOLDOWN_DEFAULT);
     ramromFlag = savedRamrom;
 }

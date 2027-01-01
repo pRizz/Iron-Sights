@@ -139,6 +139,7 @@ file-lengths	port/src/menu_ppo.c	New in upstream 1.1.0, 1637 lines at d3a70df8, 
 file-lengths	port/src/menu_sheet.c	New in upstream 1.1.0, 4936 lines at d3a70df8, with the fork's changes to the menus put back on it (FORK-148, UPS-007): 6117 lines. Inherited; preserve upstream correspondence.
 file-lengths	port/src/menu_watch.c	New in upstream 1.1.0, 1830 lines at d3a70df8, with the fork's changes to the menus put back on it (FORK-148, UPS-007): 1861 lines. Inherited; preserve upstream correspondence.
 file-lengths	port/src/menu_watchmouse.c	New in upstream 1.1.0, 1135 lines at d3a70df8, with the fork's changes to the menus put back on it (FORK-148, UPS-007): 1160 lines. Inherited; preserve upstream correspondence.
-file-lengths	src/game/ups_menus_mpsetup.c	The fork's multiplayer set-up, cut from front.c and carried while upstream 1.1.0's is not merged (FORK-148, UPS-007 decision 6); removed at UPS-010.
 file-lengths	port/src/menu_coopwatch.c	New in upstream 1.1.0, 1129 lines at c3b6d65f (FORK-148, UPS-009). Inherited; preserve upstream correspondence.
+file-lengths	port/src/game_modes.c	New in upstream 1.1.0, 2219 lines at 3263c03d (FORK-148, UPS-010). Inherited; preserve upstream correspondence.
+file-lengths	port/src/menu_mpsetup.c	New in upstream 1.1.0, 2775 lines at 3263c03d, with the fork's touch scrolling put back on it (FORK-148, UPS-010). Inherited; preserve upstream correspondence.
 file-lengths	src/game/objective_status.c	Upstream 1.1.0's Co-Op objectives (c3b6d65f) put it over the limit (FORK-148, UPS-009): 629 lines. Inherited; preserve upstream correspondence.

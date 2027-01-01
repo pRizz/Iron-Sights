@@ -89,7 +89,6 @@ StandFileTile
 StandTile
 StandTileHeaderMid
 StandTileHeaderTail
-StandTilePoint
 TagObjectRecord
 TankRecord
 TintedGlassRecord

@@ -105,3 +105,8 @@ Not checked: multiplayer and the browser build.
 RetroAchievements, achievements pause while this setting is above Original,
 and until the next mission once it has been so in one, since the ammo is still
 carried.
+
+On the `upstream-1.1.0` branch (FORK-148, UPS-010, 2027-01-01) the
+share below one round goes with the body when two players trade bodies in
+Swop 'n' Pop (`portAmmoPickupsSwap`, called by `port/src/game_swop.c`), as
+the ammo itself does. `test_ammo_pickups.c` covers it.

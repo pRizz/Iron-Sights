@@ -12,7 +12,7 @@ import lp64_overlays as overlays  # noqa: E402
 # harness_level.c's Apple-only strchr of unsigned char; 351 since UPS-006: input_devrec.c's reader of
 # the saved pad layouts; 358 since UPS-009: seven text strings on Co-Op's watch (menu_coopwatch.c),
 # with one more record (bondinv.c's walk of a teammate's keys) and one index fewer (sky.c)
-PINNED_COUNTS = {'index': 87, 'offset': 186, 'opaque': 52, 'record': 1069, 'run': 26, 'stored': 358}
+PINNED_COUNTS = {'index': 87, 'offset': 188, 'opaque': 52, 'record': 1078, 'run': 26, 'stored': 363}
 
 HEADER = """
 typedef struct ChrRecord { struct { u8 padding[160]; } act_bytes; } ChrRecord;

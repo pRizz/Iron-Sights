@@ -1365,6 +1365,11 @@ s32 mpwatchShouldDisplayRank(s32 param_1)
     switch(get_scenario())
     {
         case SCENARIO_NORMAL:
+        case SCENARIO_HOTSEAT:   /* PORT */
+        case SCENARIO_SWOPNPOP:  /* PORT */
+        case SCENARIO_KOTH:      /* PORT (game_modes.c) */
+        case SCENARIO_PADS:
+        case SCENARIO_CTF:       /* PORT (game_modes.c) */
         case SCENARIO_TLD:
         case SCENARIO_MWTGG:
         case SCENARIO_LTK:
@@ -1389,11 +1394,17 @@ s32 mpwatchShouldDisplayScore(s32 param_1)
     switch(get_scenario())
     {
         case SCENARIO_NORMAL:
+        case SCENARIO_HOTSEAT:   /* PORT */
+        case SCENARIO_SWOPNPOP:  /* PORT */
+        case SCENARIO_KOTH:      /* PORT (game_modes.c) */
+        case SCENARIO_PADS:
+        case SCENARIO_CTF:       /* PORT (game_modes.c) */
         case SCENARIO_MWTGG:
         case SCENARIO_LTK:
         case SCENARIO_2v2:
         case SCENARIO_3v1:
         case SCENARIO_2v1:
+        case SCENARIO_TLD:   /* PORT: the time the token was held (portFlagTimeText); Rare showed nothing */
             return 1;
         break;
         case SCENARIO_YOLT:

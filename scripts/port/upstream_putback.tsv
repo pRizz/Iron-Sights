@@ -220,7 +220,7 @@ front.c#217	src/game/front.c	17070	3	0	init_menu0D_missioncomplete	src/game/fron
 front.c#218	src/game/front.c	17115	8	0	interface_menu0D_missioncomplete	src/game/front.c	FORK-048	back	UPS-002 Task 8: placed by the tool in src/game/front.c
 front.c#219	src/game/front.c	17138	4	0	interface_menu0D_missioncomplete	src/game/front.c	FORK-048	back	UPS-002 Task 8: placed by the tool in src/game/front.c
 front.c#220	src/game/front.c	17139	1	0	interface_menu0D_missioncomplete	src/game/front.c		back	UPS-007 Task 2: a removal; upstream's menu files do not have the removed lines, or the fork's form of them stands
-front.c#221	src/game/front.c	17203	7	0	interface_menu0D_missioncomplete	src/game/front.c	FORK-048	carried	UPS-007 Task 1: in ups_menus_mpsetup.c with the multiplayer set-up, until upstream's Multiplayer commit (UPS-010)
+front.c#221	src/game/front.c	17203	7	0	interface_menu0D_missioncomplete	port/src/menu_mpsetup.c	FORK-048	back	UPS-010: in port/src/menu_mpsetup.c, portWsetListTakesInput and the touch scrolling of portWsetListTick
 front.c#222	src/game/front.c	17252	9	0	constructor_menu0D_missioncomplete	src/game/front.c	FORK-048	back	UPS-002 Task 8: placed by the tool in src/game/front.c
 front.c#223	src/game/front.c	17261	4	0	constructor_menu0D_missioncomplete	src/game/front.c	FORK-083 FORK-098	back	UPS-002 Task 8: placed by the tool in src/game/front.c
 front.c#224	src/game/front.c	17300	1	0	constructor_menu0D_missioncomplete	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c

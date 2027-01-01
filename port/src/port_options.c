@@ -582,15 +582,6 @@ static const struct PortOpt sOpts[] = {
                                                                                               * body armour pickup, as on XBLA */
     /* multiplayer-only cheats, unlocked from the start and never applied in solo (lv.c);
      * renamed from Bond Invisible / Tiny Bond to Invisibility / Tiny Players */
-    /* Kept until port_mpcheats.c comes with the Multiplayer commit (UPS-010, FORK-148): upstream
-     * dropped these seven here for the mpcheat_* rows below, which nothing answers yet. */
-    TOGGLE("mp_invisibility", "[display]", "Invisibility\n", PORTOPT_CAT_GAMEPLAY),
-    TOGGLE("mp_dk_mode", "[display]", "DK Mode\n", PORTOPT_CAT_GAMEPLAY),
-    TOGGLE("mp_tiny_players", "[display]", "Tiny Players\n", PORTOPT_CAT_GAMEPLAY),
-    TOGGLE("mp_paintball", "[display]", "Paintball Mode\n", PORTOPT_CAT_GAMEPLAY),
-    TOGGLE("mp_no_radar", "[display]", "No Radar\n", PORTOPT_CAT_GAMEPLAY),
-    TOGGLE("mp_turbo_mode", "[display]", "Turbo Mode\n", PORTOPT_CAT_GAMEPLAY),
-    TOGGLE("mp_unlimited_ammo", "[display]", "Unlimited Ammo\n", PORTOPT_CAT_GAMEPLAY),
     /* MULTIPLAYER CHEATS (port_mpcheats.c): every solo cheat, session only
      * like the solo cheat menu - "[session]" is not in sSections, so
      * portOptSave never writes them. The old mp_* cheat keys are gone. */
@@ -846,6 +837,10 @@ void portOptSave(void);
 
 /* ---- bridges ------------------------------------------------------------ */
 
+/* port_mpcheats.c: the Multiplayer Cheats page ("[session]": never saved) */
+extern s32 portMpCheatOptionGet(const char *key, s32 *out);
+extern s32 portMpCheatOptionSet(const char *key, s32 v);
+
 static s32 optGet(const char *key, s32 *out)
 {
 #if defined(_WIN32) || defined(MIDAS_POSIX_CRASH)
@@ -854,7 +849,8 @@ static s32 optGet(const char *key, s32 *out)
 #ifdef GE_UPDATER
     if (portUpdateOptionGet(key, out)) return 1;
 #endif
-    return portVideoOptionGet(key, out) || portInputOptionGet(key, out) || portJoyPortOptionGet(key, out);
+    return portVideoOptionGet(key, out) || portInputOptionGet(key, out) || portJoyPortOptionGet(key, out)
+        || portMpCheatOptionGet(key, out);
 }
 
 static void classicPartChanged(const char *key, s32 on);   /* "classic mode" below */
@@ -867,7 +863,8 @@ static s32 optSet(const char *key, s32 v)
 #ifdef GE_UPDATER
     if (portUpdateOptionSet(key, v)) return 1;
 #endif
-    if (portVideoOptionSet(key, v) || portInputOptionSet(key, v) || portJoyPortOptionSet(key, v))
+    if (portVideoOptionSet(key, v) || portInputOptionSet(key, v) || portJoyPortOptionSet(key, v)
+        || portMpCheatOptionSet(key, v))
     {
         classicPartChanged(key, v != 0);
         return 1;
@@ -988,15 +985,6 @@ const char *portOptLabel(s32 i)
     return sOpts[i].label;
 }
 
-/* FORK-148: upstream 1.1.0's settings whose code comes with a later commit of the merge
- * (UPS-008 to UPS-010). video.c keeps their values, but nothing acts on them yet, so
- * they read N/A and cannot be changed; a key leaves this list with the commit that brings its code. */
-static const char *const sOptNoCodeYet[] = {
-    "cheat_hints",          /* menu_mpcheats.c: which level opens a cheat, and the list's rows */
-    "fix_body_height",      /* portFixBodyHeightCoop has no caller */
-    "mp_overhead_names",    /* overhead_names.c */
-};
-
 /** 1 when the owning side answers for this key (a renderer is linked). The
  *  HDR rows also need an HDR display (gfx_sdl3.cpp portVideoHdrDisplay). */
 s32 portOptAvailable(s32 i)
@@ -1007,13 +995,6 @@ s32 portOptAvailable(s32 i)
     if (i < 0 || i >= PORTOPT_COUNT)
     {
         return 0;
-    }
-    for (v = 0; v < (s32)(sizeof(sOptNoCodeYet) / sizeof(sOptNoCodeYet[0])); v++)
-    {
-        if (strcmp(sOpts[i].key, sOptNoCodeYet[v]) == 0)
-        {
-            return 0;
-        }
     }
 #ifdef GE_GPU   /* FORK-082's row of the same key is shown on any display, as its HDR Output is */
     if ((strcmp(sOpts[i].key, "hdr") == 0 || strcmp(sOpts[i].key, "hdr_paper_white") == 0)

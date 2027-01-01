@@ -59,10 +59,10 @@ static const char *const sResetFixes[] = {
     "fix_shootthrough", "true_enemy_rockets", "fix_xenia_time", "fix_cradle_trevelyan", "fix_body_height",
 };
 static const char *const sResetMpOpts[] = {
-    "mp_sight_on_screen", "mp_no_auto_aim", "mp_aim_lock", "mp_show_names", "mp_always_crosshair",
-    "mp_fix_shootthrough", "mp_spawn_weapon", "mp_random_spawns", "mp_head_roll", "mp_unlimited_explosions",
-    "mp_ltk_health", "mp_no_armor", "mp_hud_wide", "mp_pillarbox", "mp_friendly_fire", "mp_invisibility",
-    "mp_dk_mode", "mp_tiny_players", "mp_paintball", "mp_no_radar", "mp_turbo_mode", "mp_unlimited_ammo",
+    "mp_no_auto_aim", "mp_aim_lock", "mp_fix_shootthrough", "mp_spawn_weapon", "mp_random_spawns", "mp_head_roll",
+    "mp_unlimited_explosions", "mp_ltk_health", "mp_no_armor", "mp_friendly_fire", "mpcheat_highlight",
+    "mpcheat_fix_body_height", "mp_sight_on_screen", "mp_always_crosshair", "mp_show_names", "mp_overhead_names",
+    "mp_radar_height", "mp_hud_wide", "mp_pillarbox", "mp_player_windows", "mp_3p_wide_top",
 };
 static const char *const sResetIsAim[] = {
     "aim_mode", "dual_ads", "knife_ads", "hip_arms", "ads_spread", "weapon_kick", "ads_recoil",

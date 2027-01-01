@@ -1,11 +1,7 @@
-/* The multiplayer set-up's lists: Game Length, Weapons and its editor, Game Limits, Load and Save
- * Settings, and the teams (FORK-148).
- *
- * The fork's own, cut from its front.c when upstream 1.1.0's Core commit was merged (UPS-002
- * decision 1). Every other menu it had there is in upstream's files since UPS-007
- * (port/src/menu_*.c); these stay until upstream's menu_mpsetup.c and menu_mpcheats.c arrive
- * (UPS-010), which this file goes with. It shares upstream's menu state (menu_internal.h) and
- * keeps none of its own beside it. */
+/* Multiplayer setup: the Limits values, and the Scenario screen's pick modes
+ * (Game Length, Weapons and custom weapon sets, Limits, Load / Save Settings).
+ * Moved out of src/game/front.c. */
+
 #include <os_extension.h>
 #include "port_util.h" /* portEnv*: cached environment switches */
 #include <stdio.h> /* frontDrawCursor GE_DUMP_BOND probe */
@@ -36,6 +32,7 @@
 #include "gun.h"
 #include "propobj.h"
 #include <string.h>
+#include <time.h> /* portMpTeamsRoll's seed */
 extern int atoi(const char *);     /* libc; the hosted <stdlib.h> clashes with game headers */
 #include "romdata_cdata.h"  /* cast parade served from the cart */
 #include "front.h"
@@ -66,18 +63,11 @@ extern int atoi(const char *);     /* libc; the hosted <stdlib.h> clashes with g
 #include "gbi_extension.h"
 #include "model.h"
 #include "port_game.h"
-#include "port_mpstats.h" /* the Player Options Stats page */
 #include "port_options.h"
+#include "port_mpstats.h" /* the Player Options Stats page */
 #include "menu_internal.h"
 
-#ifndef TARGET_N64
-/* LIMITS (the MP setup's Limits screen, which replaced the Character row): the
- * time limit in minutes, the kill limit and the lives, 0 = none for each.
- * Game Length's presets write the first two. YOLT keeps Rare's two lives and
- * no limits, and flag tag has no kill limit. Demo playback uses Rare's
- * game_length, which the demo records. */
 s32 port_mp_lim[PORT_LIM_COUNT] = { 10, 0, 0 };   /* Rare's default, LEN_10MIN */
-extern s32 get_is_ramrom_flag(void);
 
 /* Game Length's preset i into the time and kill limits */
 void portMpLimFromLength(s32 i)
@@ -102,18 +92,265 @@ s32 portMpTeamScenario(void)
  * array of their own. Demos (and GE_MPSCENARIO) still play Rare's team
  * scenarios, with Rare's sides. */
 s32 port_mp_teams_on;
-s32 port_mp_team[MAX_PLAYER_COUNT] = { 0, 1, 0, 1 };
+s32 port_mp_team[MAX_PLAYER_COUNT] = { 0, 1, 0, 1,
+#if MAX_PLAYER_COUNT > 4
+                                                0, 1, 0, 1   /* PORT: online seats 4-7 */
+#endif
+};
+
+/* FOUR TEAMS (Murk 2026-12-08: "Add two more teams and their colours. Green and Gold").
+ * port_mp_team[] holds 0 red, 1 blue, 2 green, 3 gold on Game Limits' player rows. Rare's
+ * team scenarios (2 v 2, 3 v 1, 2 v 1) keep their two sides. Everything that asked "blue?"
+ * now asks portMpTeamOf / compares two seats; every color comes from portMpTeamRGB. */
+const char *portMpTeamName(s32 team)
+{
+    static const char *const name[PORT_MP_TEAMS] = { "Red", "Blue", "Green", "Gold" };
+
+    return name[team & (PORT_MP_TEAMS - 1)];
+}
+
+/** a team's color, 0xRRGGBB. kind 0 = light (text: the radar's own marker, kill feed, chat),
+ * 1 = strong (the radar's blips, the menu's side names), 2 = pure (body highlight, pad light) */
+u32 portMpTeamRGB(s32 team, s32 kind)
+{
+    static const u32 rgb[PORT_MP_TEAMS][3] = {
+        { 0xFF7777, 0xFF0000, 0xFF0000 },
+        { 0x8888FF, 0x2828FF, 0x0000FF },
+        { 0x77FF77, 0x00D000, 0x00FF00 },
+        { 0xFFD860, 0xFFC000, 0xFFC000 },
+    };
+
+    return rgb[team & (PORT_MP_TEAMS - 1)][(kind < 0 || kind > 2) ? 0 : kind];
+}
+
+/* THE NUMBER OF TEAMS, AND RANDOM (Murk 2026-12-14: "player names are shown for the teams, with
+ * Random being an option and the host can set the Teams counter manually. So we can have random
+ * teams that shuffle every round"). Game Limits' Teams row is Off or a number of teams, 2 to 4
+ * (port_mp_team_count); a player's row is one of those teams or Random (port_mp_team_random[]).
+ * The Random players are dealt at every match's start (portMpTeamsRoll): shuffled, each to the
+ * smallest team. port_mp_team[] of a Random player is only the last deal. The deal is the
+ * host's: the manifest's teams word carries the sides as it always did; a leader's count and
+ * Random picks reach a dedicated host in CLC_LAUNCH's tail (protocol 103). */
+s32 port_mp_team_count = 2;
+s32 port_mp_team_random[MAX_PLAYER_COUNT];
+
+s32 portMpTeamCount(void)
+{
+    return (port_mp_team_count < 2) ? 2 : (port_mp_team_count > PORT_MP_TEAMS) ? PORT_MP_TEAMS : port_mp_team_count;
+}
+
+/* a player dealt at the start: Random picked, or a pick the number of teams no longer has */
+static s32 portMpTeamIsRandom(s32 i)
+{
+    return port_mp_team_random[i] || (port_mp_team[i] & (PORT_MP_TEAMS - 1)) >= portMpTeamCount();
+}
+
+/* the picks as a count of teams and a mask of Random players (CLC_LAUNCH, netfront.c) */
+void portMpTeamPicksGet(s32 *count, u32 *random)
+{
+    s32 i;
+
+    *count = portMpTeamCount();
+    *random = 0;
+    for (i = 0; i < MAX_PLAYER_COUNT && i < 8; i++)
+    {
+        *random |= portMpTeamIsRandom(i) ? 1u << i : 0u;
+    }
+}
+
+void portMpTeamPicksSet(s32 count, u32 random)
+{
+    s32 i;
+
+    port_mp_team_count = (count < 2) ? 2 : (count > PORT_MP_TEAMS) ? PORT_MP_TEAMS : count;
+    for (i = 0; i < MAX_PLAYER_COUNT; i++)
+    {
+        port_mp_team_random[i] = (i < 8) ? (s32) ((random >> i) & 1u) : 0;
+    }
+}
+
+/* picks from before there was a count (an older settings file, GE_MPTEAMS): nobody Random, as
+ * many teams as the highest pick asks for */
+void portMpTeamPicksFromSides(void)
+{
+    s32 i, top = 1;
+
+    for (i = 0; i < MAX_PLAYER_COUNT; i++)
+    {
+        top = ((port_mp_team[i] & (PORT_MP_TEAMS - 1)) > top) ? (port_mp_team[i] & (PORT_MP_TEAMS - 1)) : top;
+    }
+    portMpTeamPicksSet(top + 1, 0);
+}
+
+/** a match's start: the first `present` players' Random picks dealt - in a shuffled order,
+ * each to the team with the fewest players so far (a tie: any of them) */
+void portMpTeamsRoll(s32 present)
+{
+    static u32 seed;
+    const s32 count = portMpTeamCount();
+    s32 got[PORT_MP_TEAMS] = { 0, 0, 0, 0 };
+    s32 order[MAX_PLAYER_COUNT];
+    s32 n = 0, i, k;
+
+    if (seed == 0)
+    {
+        seed = (u32) osGetCount() ^ ((u32) time(NULL) * 2654435761u) ^ 0x9E3779B9u;
+        seed = seed ? seed : 1;
+    }
+#define PORT_TEAM_RAND(m) (seed ^= seed << 13, seed ^= seed >> 17, seed ^= seed << 5, (s32) ((seed >> 8) % (u32) (m)))
+    for (i = 0; i < present && i < MAX_PLAYER_COUNT; i++)
+    {
+        if (portMpTeamIsRandom(i))
+        {
+            order[n++] = i;
+        }
+        else
+        {
+            got[port_mp_team[i] & (PORT_MP_TEAMS - 1)]++;
+        }
+    }
+    if (n == 0)
+    {
+        return;
+    }
+    for (i = n - 1; i > 0; i--)
+    {
+        const s32 j = PORT_TEAM_RAND(i + 1);
+        const s32 t = order[i];
+
+        order[i] = order[j];
+        order[j] = t;
+    }
+    for (i = 0; i < n; i++)
+    {
+        s32 least = got[0], ties = 0, pick;
+
+        for (k = 1; k < count; k++)
+        {
+            least = (got[k] < least) ? got[k] : least;
+        }
+        for (k = 0; k < count; k++)
+        {
+            ties += (got[k] == least);
+        }
+        pick = PORT_TEAM_RAND(ties);
+        for (k = 0; k < count; k++)
+        {
+            if (got[k] == least && pick-- == 0)
+            {
+                break;
+            }
+        }
+        port_mp_team[order[i]] = k;
+        got[k]++;
+    }
+#undef PORT_TEAM_RAND
+    fprintf(stderr, "ge: teams: %d Random player(s) of %d dealt into %d teams: red %d blue %d green %d gold %d (sides", (int) n, (int) present,
+            (int) count, (int) got[0], (int) got[1], (int) got[2], (int) got[3]);
+    for (i = 0; i < present && i < MAX_PLAYER_COUNT; i++)
+    {
+        fprintf(stderr, " %d", (int) port_mp_team[i]);
+    }
+    fprintf(stderr, ")\n");
+}
+
+/* the number of different teams among the first n players (a Random one is dealt to an empty
+ * or smallest team: with one of those there are two at least) */
+static s32 portMpTeamsUsed(s32 n)
+{
+    s32 seen = 0, used = 0, random = 0, i;
+
+    for (i = 0; i < n && i < MAX_PLAYER_COUNT; i++)
+    {
+        if (portMpTeamIsRandom(i))
+        {
+            random++;
+            continue;
+        }
+        seen |= 1 << (port_mp_team[i] & (PORT_MP_TEAMS - 1));
+    }
+    for (i = 0; i < PORT_MP_TEAMS; i++)
+    {
+        used += (seen >> i) & 1;
+    }
+    return (random > 0 && n >= 2 && used < 2) ? 2 : used;
+}
+
+/* a launch's sides: the first `present` players keep the team they picked or were dealt -
+ * Murk 2026-12-20: "teams are getting auto balanced, what if I want to do a 2v6". (Before, a
+ * pick stood only until its team had its even share, and the rest were moved: 4 v 4, 4 v 3.)
+ * Who wants even sides picks Random: the deal fills the smallest teams (portMpTeamsRoll). The
+ * seats present..total-1 (spare: late joiners) still go to the smallest team in use, in turn;
+ * with every player on one team the spares get red and blue. got[]: each team's seats. */
+static void portMpTeamsEven(s32 present, s32 total, s32 got[PORT_MP_TEAMS])
+{
+    s32 inuse[PORT_MP_TEAMS] = { 0, 0, 0, 0 };
+    s32 i, k;
+
+    for (i = 0; i < PORT_MP_TEAMS; i++)
+    {
+        got[i] = 0;
+    }
+    for (i = 0; i < present && i < MAX_PLAYER_COUNT; i++)
+    {
+        inuse[port_mp_team[i] & (PORT_MP_TEAMS - 1)] = 1;
+    }
+    if (inuse[0] + inuse[1] + inuse[2] + inuse[3] < 2)
+    {
+        inuse[0] = inuse[1] = 1;
+    }
+    for (i = 0; i < total && i < MAX_PLAYER_COUNT; i++)
+    {
+        s32 t = port_mp_team[i] & (PORT_MP_TEAMS - 1);
+
+        if (i >= present)
+        {
+            s32 best = -1;
+
+            for (k = 0; k < PORT_MP_TEAMS; k++)
+            {
+                if (inuse[k] && (best < 0 || got[k] < got[best]))
+                {
+                    best = k;
+                }
+            }
+            t = best;
+        }
+        port_mp_team[i] = t;
+        got[t]++;
+    }
+}
+
+/* THE PLAYERS THE TEAMS ARE FOR. Offline, and in a running netgame, the
+ * setup's own count. In an online LOBBY that count is stale until a match has
+ * been launched (netfront.c sets selected_num_players at the launch only): a
+ * host with eight in its lobby had the Teams row greyed, or rows for the last
+ * match's players, until it had played one and come back (Murk 2026-12-06).
+ * There it is the people who will play - the host's count, or the one a leader
+ * client has from SVC_LOBBY. */
+static s32 portMpTeamPlayers(void)
+{
+    return get_selected_num_players();
+}
+
+/* Murk 2026-12-13: "Force KOTH, Pad and CTF as team games" */
+static s32 portMpModeScenario(s32 scen)
+{
+    return scen == SCENARIO_KOTH || scen == SCENARIO_PADS || scen == SCENARIO_CTF;
+}
 
 /* Flag Tag and the Golden Gun keep their holder's colours: no teams there */
 static s32 portMpTeamsAllowed(void)
 {
-    return get_selected_num_players() >= 3 && scenario != SCENARIO_TLD && scenario != SCENARIO_MWTGG;
+    return (portMpTeamPlayers() >= 3 || (portMpModeScenario(scenario) && portMpTeamPlayers() >= 2))   /* the modes are team games, from two */
+        && scenario != SCENARIO_TLD && scenario != SCENARIO_MWTGG
+        && scenario != SCENARIO_COOP;   /* Co-Op: everyone on Bond's side */
 }
 
 /* Teams set on Game Limits, with the players and a scenario for it */
 static s32 portMpTeamsPicked(void)
 {
-    return port_mp_teams_on && portMpTeamsAllowed();
+    return (port_mp_teams_on || portMpModeScenario(scenario)) && portMpTeamsAllowed();   /* the modes are always teams */
 }
 
 s32 portMpTeamsOn(void)
@@ -127,7 +364,7 @@ s32 portMpTeamOf(s32 player)
     {
         return 0;
     }
-    return portMpTeamScenario() ? (get_players_team_or_scenario_item_flag(player) != 0) : port_mp_team[player];
+    return portMpTeamScenario() ? (get_players_team_or_scenario_item_flag(player) != 0) : (port_mp_team[player] & (PORT_MP_TEAMS - 1));
 }
 
 /* the radar's and score screen's colours: red 0 / blue 1 by team, else Flag
@@ -155,18 +392,17 @@ s32 portMpColourSide(s32 player)
  * 2v2 = players 1 and 4 v 2 and 3; the lone player is 4, or 3 in 2v1). */
 void portMpTeamsEnsure(void)
 {
-    const s32 n = get_selected_num_players();
+    const s32 n = portMpTeamPlayers();
     const s32 lone = (scenario == SCENARIO_2v1) ? 2 : 3;
-    s32 count[2] = { 0, 0 };
+    s32 count[PORT_MP_TEAMS] = { 0, 0, 0, 0 };
     s32 i;
 
     if (!portMpTeamScenario())
-    {   /* Game Limits' sides: each side needs a player, else the first split */
-        for (i = 0; i < n; i++)
-        {
-            count[port_mp_team[i] != 0]++;
-        }
-        if (portMpTeamsPicked() && (count[0] == 0 || count[1] == 0))
+    {   /* Game Limits' sides: two teams at least need a player, else the first split. (Online
+         * the page also evened the picks every tick until 2026-12-20: it put a tapped row
+         * straight back - "some players are stuck on colours" - and no 2 v 6 could be set.
+         * The picks stand now, here and at the launch: portMpTeamsEven.) */
+        if (portMpTeamsPicked() && portMpTeamsUsed(n) < 2)
         {
             for (i = 0; i < MAX_PLAYER_COUNT; i++)
             {
@@ -196,6 +432,7 @@ void portMpTeamsEnsure(void)
     }
 }
 
+
 s32 portMpLives(void)
 {
     if (scenario == SCENARIO_YOLT)
@@ -205,8 +442,11 @@ s32 portMpLives(void)
     return (get_is_ramrom_flag() == 0) ? port_mp_lim[PORT_LIM_LIVES] : 0;
 }
 
-extern s32 portMpWeaponIsPortSet(void);   /* mp_weapon.c: custom / random / random set, 14 and up */
-#define portMpWeaponIsCustomSet portMpWeaponIsPortSet
+
+
+
+
+
 
 /* Game Length and Weapons open this screen (Scenario's list, menu 13) in a pick
  * mode, so all three look and behave the same and a pick returns to setup. 0 =
@@ -261,38 +501,53 @@ static void portMpPickPos(s32 i, s32 *x, s32 *y)
  * index, PORT_MP_PICK_CUSTOM_CELL for Custom, one of the two random cells, or
  * -1 for nothing. */
 #define PORT_MP_WPN_PITCH        0x12
+#define PORT_MP_WPN_RULE_GAP     5       /* the rule under the two rows of special cells (Murk 2026-12-08) */
 #define PORT_MP_WPN_COL1         7       /* sets in the first column, under Custom - Rare's seven */
 #define PORT_MP_PICK_CUSTOM_CELL 100
 #define PORT_MP_PICK_RANDOM_CELL 101     /* set 15, mp_weapon.c */
 #define PORT_MP_PICK_RANDSET_CELL 102    /* set 16 */
 #define PORT_MP_WPN_LASTROW      (PORT_MP_WPN_COL1 + 1)
 
+/* The special cells lead - Custom | Random Set, then Random - and Rare's fourteen
+ * follow, seven a column. */
 static s32 portMpWpnAt(s32 col, s32 row, s32 nsets)
 {
-    if (row == PORT_MP_WPN_LASTROW)
+    if (row == 0)
     {
-        return (col == 0) ? PORT_MP_PICK_RANDOM_CELL : PORT_MP_PICK_RANDSET_CELL;
+        return (col == 0) ? PORT_MP_PICK_CUSTOM_CELL : PORT_MP_PICK_RANDSET_CELL;
     }
+    if (row == 1)
+    {
+        return (col == 0) ? PORT_MP_PICK_RANDOM_CELL : -1;
+    }
+    if (row > PORT_MP_WPN_LASTROW)
+    {
+        return -1;
+    }
+    row -= 2;
     if (col == 0)
     {
-        return (row == 0) ? PORT_MP_PICK_CUSTOM_CELL : (row <= PORT_MP_WPN_COL1) ? row - 1 : -1;
+        return (row < nsets) ? row : -1;
     }
-    return (row >= 1 && PORT_MP_WPN_COL1 + row - 1 < nsets) ? PORT_MP_WPN_COL1 + row - 1 : -1;
+    return (PORT_MP_WPN_COL1 + row < nsets) ? PORT_MP_WPN_COL1 + row : -1;
 }
 
 static void portMpWpnPos(s32 cell, s32 *x, s32 *y)
 {
-    if (cell == PORT_MP_PICK_RANDOM_CELL || cell == PORT_MP_PICK_RANDSET_CELL)
-    {
-        *x = 0x39 + ((cell == PORT_MP_PICK_RANDSET_CELL) ? PORT_MP_PICK_COLW : 0);
-        *y = PORT_MP_PICK_Y0 + PORT_MP_WPN_LASTROW * PORT_MP_WPN_PITCH;
-        return;
-    }
-    const s32 col = (cell != PORT_MP_PICK_CUSTOM_CELL && cell >= PORT_MP_WPN_COL1) ? 1 : 0;
-    const s32 row = (cell == PORT_MP_PICK_CUSTOM_CELL) ? 0 : col ? cell - PORT_MP_WPN_COL1 + 1 : cell + 1;
+    s32 col, row;
 
+    if (cell >= PORT_MP_PICK_CUSTOM_CELL)
+    {
+        col = (cell == PORT_MP_PICK_RANDSET_CELL) ? 1 : 0;
+        row = (cell == PORT_MP_PICK_CUSTOM_CELL || cell == PORT_MP_PICK_RANDSET_CELL) ? 0 : 1;
+    }
+    else
+    {
+        col = (cell >= PORT_MP_WPN_COL1) ? 1 : 0;
+        row = 2 + cell - col * PORT_MP_WPN_COL1;
+    }
     *x = 0x39 + col * PORT_MP_PICK_COLW;
-    *y = PORT_MP_PICK_Y0 + row * PORT_MP_WPN_PITCH;
+    *y = PORT_MP_PICK_Y0 + row * PORT_MP_WPN_PITCH + ((row >= 2) ? PORT_MP_WPN_RULE_GAP : 0);
 }
 
 /** menu0E: open the list for one of the two rows. */
@@ -332,16 +587,10 @@ extern s32 portMpWeaponCatalogCount(void);           /* mp_weapon.c */
 extern s32 portMpWeaponCatalogItem(s32 k);
 extern s32 portMpWeaponCatalogIndex(s32 item);
 extern void portMpWeaponSetItems(s32 set, s32 items[8]);
-extern void portMpWeaponCustomApply(const s32 items[8]);
-extern s32 portMpWeaponIsCustom(void);
-extern s32 portWsetCount(void);                      /* port_wsets.c */
-extern const char *portWsetName(s32 i);
 extern void portWsetRescan(void);
 extern s32 portWsetFull(void);
 extern const char *portWsetCurrent(void);
-extern void portWsetSetCurrent(const char *name);
 extern s32 portWsetCleanName(const char *in, char *out, s32 n);
-extern s32 portWsetLoad(const char *name, s32 items[8]);
 extern s32 portWsetSave(const char *name, const s32 items[8]);
 extern s32 portWsetDelete(const char *name);
 
@@ -354,20 +603,19 @@ static s32 port_wset_del_armed;     /* Delete Set was pressed once */
 static s32 port_wset_list_slot = -1; /* the slot whose weapon list is up, -1 = none (portWsetList*) */
 extern s32 portMpSetCount(void);        /* port_mpsettings.c */
 extern const char *portMpSetName(s32 i);
-extern void portMpSetRescan(void);
 extern s32 portMpSetFull(void);
 extern const char *portMpSetCurrent(void);
 extern void portMpSetSetCurrent(const char *name);
 extern s32 portMpSetRead(const char *name, char *buf, s32 size);
 extern s32 portMpSetWrite(const char *name, const char *text);
 extern s32 portMpSetDelete(const char *name);
-s32 portMpSetApply(const char *name);
+extern s32 portMpSetBuiltIn(const char *name);
 
 static const char *portWsetWeaponName(s32 item)
 {
     switch (item)
     {
-        case ITEM_UNARMED:       return "Slappers";
+        case ITEM_UNARMED:       return "Nothing";   /* Murk 2026-12-17: an empty slot plays the slappers anyway */
         case ITEM_TT33:          return "DD44 Dostovei";
         case ITEM_WPPK:          return "PP7";
         case ITEM_WPPKSIL:       return "PP7 Silenced";
@@ -389,6 +637,15 @@ static const char *portWsetWeaponName(s32 item)
         case ITEM_PROXIMITYMINE: return "Proximity Mine";
         case ITEM_LASER:         return "Moonraker Laser";
         case ITEM_GOLDENGUN:     return "Golden Gun";
+        case ITEM_KNIFE:         return "Hunting Knife";
+        case ITEM_MP5KSIL:       return "D5K Silenced";
+        case ITEM_SPECTRE:       return "Phantom";
+        case ITEM_SHOTGUN:       return "Shotgun";
+        case ITEM_SILVERWPPK:    return "Silver PP7";
+        case ITEM_GOLDWPPK:      return "Gold PP7";
+        case ITEM_WATCHLASER:    return "Watch Laser";
+        case ITEM_TASER:         return "Taser";
+        case ITEM_TANKSHELLS:    return "Tank";
         default:                 return "?";
     }
 }
@@ -489,7 +746,6 @@ static void portWsetStep(s32 slot, s32 dir)
 #define PORT_LOOK_DEAD 24
 s32 portMenuLookActive(void)
 {
-    extern s32 portInputPadLookYP1(void);   /* input_pc.c; weak 0 headless */
     const s32 y = portInputPadLookYP1();
 
     return y > PORT_LOOK_DEAD || y < -PORT_LOOK_DEAD;
@@ -497,7 +753,6 @@ s32 portMenuLookActive(void)
 
 s32 portMenuLookSteps(void)
 {
-    extern s32 portInputPadLookYP1(void);
     static f32 acc;
     static s32 wasdir;
     const s32 y = portInputPadLookYP1();
@@ -538,7 +793,7 @@ static s32 port_wset_list_vis;
 static f32 port_wset_list_anim;
 static s32 port_wset_list_closing;
 
-/** 1 while a list of the set-up's is up and taking input: not while it animates shut. */
+/** 1 while a list of the set-up's is up and taking input: not while it animates shut (FORK-028). */
 s32 portWsetListTakesInput(void)
 {
     return port_wset_list_slot >= 0 && !port_wset_list_closing;
@@ -681,28 +936,11 @@ static void portWsetListAnimTick(void)
     {
         return;
     }
-    field += portTickDelta;
-    if (field > 4.0f) field = 4.0f;
-    while (field >= 1.0f)
+    if (portListAnimStep(&field, &port_wset_list_anim, port_wset_list_closing))
     {
-        field -= 1.0f;
-        if (!port_wset_list_closing)
-        {
-            port_wset_list_anim += (port_wset_list_anim < 1.0f) ? PORT_SHEET_ANIM_W : PORT_SHEET_ANIM_H;
-            if (port_wset_list_anim > 2.0f) port_wset_list_anim = 2.0f;
-        }
-        else
-        {
-            port_wset_list_anim -= (port_wset_list_anim > 1.0f) ? PORT_SHEET_ANIM_H : PORT_SHEET_ANIM_W;
-            if (port_wset_list_anim <= 0.0f)
-            {
-                port_wset_list_slot = -1;
-                port_wset_list_closing = FALSE;
-                port_wset_list_anim = 0.0f;
-                field = 0.0f;
-                return;
-            }
-        }
+        port_wset_list_slot = -1;
+        port_wset_list_closing = FALSE;
+        port_wset_list_anim = 0.0f;
     }
 }
 
@@ -790,11 +1028,9 @@ static s32 portWsetListTick(void)
             step[a] = dir[a] && !prev[a];
             if (dir[a] && prev[a])
             {
-                held[a] += portTickDelta;
-                if (held[a] >= 24.0f)
+                if (portHoldRepeatStep(&held[a], portTickDelta))
                 {
                     step[a] = TRUE;
-                    held[a] -= 6.0f;
                 }
             }
             else
@@ -835,7 +1071,7 @@ static s32 portWsetListTick(void)
         if (port_wset_list_scroll < 0) port_wset_list_scroll = 0;
     }
 #if defined(__EMSCRIPTEN__) && defined(GE_VIDEO)
-    {   /* the touch overlay's scroll buttons, as on the Options folder's list */
+    {   /* the touch overlay's scroll buttons, as on the Options folder's list (FORK-028) */
         extern s32 portWebTouchTakeSteps(void);
         const s32 touch = portWebTouchTakeSteps();
 
@@ -1004,9 +1240,6 @@ static void portWsetInterface(void)
 
     if (port_osk_open)
     {   /* Save As: the keyboard owns the input, as on the sheet */
-        const f32 hx = cursor_h_pos;
-        const f32 hy = cursor_v_pos;
-
         if (portOskTick() && port_osk_done > 0)
         {
             char clean[24];
@@ -1029,11 +1262,7 @@ static void portWsetInterface(void)
             }
         }
         frontUpdateControlStickPosition();
-        if (!port_osk_typing)
-        {
-            cursor_h_pos = hx;
-            cursor_v_pos = hy;
-        }
+        portOskCursorFollow();
         return;
     }
 
@@ -1216,7 +1445,7 @@ static Gfx *portWsetConstruct(Gfx *DL)
 }
 
 /* GAME LIMITS AND MATCH SETTINGS. Game Limits (the MP setup row that was Game
- * Length) is this screen's PORT_MP_PICK_LIMITS: Time Limit, Kill Limit, Lives
+ * Length) is this screen's PORT_MP_PICK_LIMITS: Time Limit, Point Limit, Lives
  * and Teams, one per row. A on a limit opens its values in the CRT drop-down;
  * D-pad left / right steps it. Teams (three or four players, any scenario)
  * turns sides on, and then each player has a row of their own whose A or
@@ -1250,17 +1479,25 @@ static s32 port_mpset_del_armed;      /* Delete Settings was pressed once */
 
 static s32 portScenValid(s32 base)
 {
-    return base >= 0 && base < PORT_SCEN_LISTED
-        && mp_player_counts[base].min <= get_selected_num_players()
+    if (base < 0 || base == SCENARIO_YOLT   /* off the list: Load Settings' built-in You Only Live Twice (port_mpsettings.c) */
+        || !(base < PORT_SCEN_LISTED || base == SCENARIO_COOP || base == SCENARIO_SWOPNPOP || base == SCENARIO_KOTH || base == SCENARIO_PADS
+             || base == SCENARIO_CTF))
+    {
+        return FALSE;
+    }
+    return mp_player_counts[base].min <= get_selected_num_players()
         && get_selected_num_players() <= mp_player_counts[base].max;
 }
 
 /* a field Rare's scenario rules leave fixed: YOLT has two lives and no
- * limits, flag tag has no kill limit */
+ * limits, flag tag has no kill limit. Co-Op has neither a time nor a kill
+ * limit (Murk: "grey out the limits menu and allow the player to set a number
+ * of lives per player"): only Lives is left to set (lv.c CO-OP LIVES). */
 static s32 portLimFixed(s32 base, s32 field)
 {
     return (base == SCENARIO_YOLT && field != PORT_SCEN_BASE)
-        || (base == SCENARIO_TLD && field == PORT_SCEN_KILLS);
+        || (base == SCENARIO_TLD && field == PORT_SCEN_KILLS)
+        || (base == SCENARIO_COOP && (field == PORT_SCEN_TIME || field == PORT_SCEN_KILLS));
 }
 
 /* step a field to the next / previous value in its list, wrapping */
@@ -1350,6 +1587,18 @@ u8 *portMpLengthText(void)
     const s32 k = (scenario == SCENARIO_TLD) ? 0 : port_mp_lim[PORT_LIM_KILLS];
     const s32 lives = (scenario == SCENARIO_YOLT) ? 0 : port_mp_lim[PORT_LIM_LIVES];
 
+    if (scenario == SCENARIO_COOP)
+    {   /* Co-Op: lives are its only limit */
+        if (lives > 0)
+        {
+            snprintf(text, sizeof(text), "%d %s\n", (int) lives, (lives == 1) ? "Life" : "Lives");
+        }
+        else
+        {
+            snprintf(text, sizeof(text), "Unlimited Lives\n");
+        }
+        return (u8 *) text;
+    }
     if (lives > 0)
     {
         char limits[40];
@@ -1401,41 +1650,338 @@ u8 *portMpLengthText(void)
 /* the Teams row: Off, else the sides, red v blue */
 static const char *portLimTeamsText(void)
 {
-    static char text[16];
-    s32 count[2] = { 0, 0 };
-    s32 i;
+    static char text[32];
+    s32 count[PORT_MP_TEAMS] = { 0, 0, 0, 0 };
+    s32 i, len = 0;
 
     if (!portMpTeamsPicked())
     {
         return "Off\n";
     }
-    for (i = 0; i < get_selected_num_players(); i++)
+    for (i = 0; i < portMpTeamPlayers() && i < MAX_PLAYER_COUNT; i++)
     {
-        count[port_mp_team[i] != 0]++;
+        if (!portMpTeamIsRandom(i))
+        {
+            count[port_mp_team[i] & (PORT_MP_TEAMS - 1)]++;
+        }
     }
-    snprintf(text, sizeof(text), "%d v %d\n", (int) count[0], (int) count[1]);
+    for (i = 0; i < portMpTeamPlayers() && i < MAX_PLAYER_COUNT; i++)
+    {   /* Murk 2026-12-14: "2 teams, 3 teams or 4 teams and we divide the best we can. But only do
+         * that when on Random" - with a Random player the row is the number of teams (the deal
+         * shares them out: portMpTeamsRoll); with every side picked it is the sizes, as it was */
+        if (portMpTeamIsRandom(i))
+        {
+            snprintf(text, sizeof(text), "%d Teams\n", (int) portMpTeamCount());
+            return text;
+        }
+    }
+    text[0] = '\0';
+    for (i = 0; i < portMpTeamCount(); i++)
+    {   /* the number of teams the row is set to, in color order: "4 v 4", "2 v 2 v 2 v 2" */
+        len += snprintf(text + len, sizeof(text) - (size_t) len, len ? " v %d" : "%d", (int) count[i]);
+    }
+    snprintf(text + len, sizeof(text) - (size_t) len, "\n");
     return text;
 }
 
-/* a player's row: swap sides, unless they are the last on theirs */
+/* the Teams row: Off, 2, 3, 4 teams (no more than there are players), round; the modes are
+ * always teams, so no Off there. A pick the new number has no team for becomes Random. */
+static void portLimTeamsStep(s32 dir)
+{
+    const s32 top = (portMpTeamPlayers() < PORT_MP_TEAMS) ? ((portMpTeamPlayers() < 2) ? 2 : portMpTeamPlayers()) : PORT_MP_TEAMS;
+    const s32 off = !portMpModeScenario(scenario);
+    s32 at = port_mp_teams_on || !off ? portMpTeamCount() : 1;   /* 1 = Off */
+    s32 i;
+
+    at = (at > top) ? top : at;
+    at += (dir < 0) ? -1 : 1;
+    at = (at > top) ? (off ? 1 : 2) : (at < (off ? 1 : 2)) ? top : at;
+    port_mp_teams_on = (at >= 2);
+    if (at >= 2)
+    {
+        port_mp_team_count = at;
+        for (i = 0; i < MAX_PLAYER_COUNT; i++)
+        {
+            port_mp_team_random[i] = portMpTeamIsRandom(i);
+        }
+    }
+    portMpTeamsEnsure();
+}
+
+/* a player's row: the next of the Teams row's teams (2 = red, blue; 3 = + green; 4 = + gold),
+ * then Random, passing over a pick that would leave every player on one team. Murk 2026-12-20:
+ * "the Teams Number is independent of the colours. So I can set teams to three, and we cycle Red
+ * Blue Green, set it to two and we cycle Red Blue. Instead of the player colours changing the #
+ * of teams." (It replaces 2026-12-18's rule, where a tap past the last team grew the number.)
+ * Only the Teams row changes the number (portLimTeamsStep); with a team nobody picked the row
+ * reads its 0 ("2 v 1 v 0"), and the match plays the teams that have players. */
 static void portLimTeamSwap(s32 player)
 {
-    s32 i, mates = 0;
+    const s32 most = (portMpTeamPlayers() < PORT_MP_TEAMS) ? ((portMpTeamPlayers() < 2) ? 2 : portMpTeamPlayers()) : PORT_MP_TEAMS;
+    const s32 top = (portMpTeamCount() < most) ? portMpTeamCount() : most;
+    const s32 wasteam = port_mp_team[player];
+    const s32 wasrandom = port_mp_team_random[player];
+    const s32 was = portMpTeamIsRandom(player) ? top : (port_mp_team[player] & (PORT_MP_TEAMS - 1));
+    s32 k;
 
-    for (i = 0; i < get_selected_num_players(); i++)
+    for (k = 1; k <= top; k++)
     {
-        mates += (i != player && port_mp_team[i] == port_mp_team[player]);
+        const s32 t = (((was > top) ? top : was) + k) % (top + 1);
+
+        port_mp_team_random[player] = (t == top);
+        port_mp_team[player] = (t == top) ? (wasteam & (PORT_MP_TEAMS - 1)) : t;
+        if (portMpTeamsUsed(portMpTeamPlayers()) >= 2)
+        {
+            return;
+        }
     }
-    if (mates > 0)
+    port_mp_team[player] = wasteam;
+    port_mp_team_random[player] = wasrandom;
+}
+
+/* a player's row is headed by the player's name (Murk 2026-12-14): in an online lobby the
+ * row's seat is the p-th person who plays, in id order (as the launch seats them: netfront.c);
+ * else the profile's name, else PN. Cut to the name column's width. */
+#define PORT_LIM_GRID_NAMEW  0x34
+static void portLimPlayerName(s32 p, char *out, s32 size)
+{
+    const char *name = NULL;
+    s32 h, w, k, len;
+
     {
-        port_mp_team[player] = !port_mp_team[player];
+        name = portProfilePlayerLabel(p);
     }
+    if (name == NULL || name[0] == '\0')
+    {
+        snprintf(out, (size_t) size, "P%d\n", (int) p + 1);
+        return;
+    }
+    for (len = 0; name[len] != '\0' && name[len] != '\n' && len < size - 2; len++)
+    {
+        out[len] = ((u8) name[len] >= 0x80 || (u8) name[len] < 0x20) ? '?' : name[len];   /* textMeasure reads a high byte as half a glyph */
+    }
+    for (;;)
+    {
+        out[len] = '\n';
+        out[len + 1] = '\0';
+        textMeasure(&h, &w, (u8 *) out, ptrFontZurichBoldChars, ptrFontZurichBold, 0);
+        if (w <= PORT_LIM_GRID_NAMEW || len <= 1)
+        {
+            return;
+        }
+        len--;
+    }
+}
+
+/* Hotseat (online): its Players In Game is a row here, between Lives and Teams
+ * (Murk 2026-12-06: "move it to limits") - [net] hotseat_players, netfront.c */
+/* ...and King of the Hill's / Pad Intentions' Capture Time (Murk 2026-12-14: "add the Capture
+ * length to the Limits menu"): seconds alone in the hill, or a pad kept, for a point. 0 =
+ * Standard (15 / 25, game_modes.c). On the wire: CLC_LAUNCH's and the manifest's tails (protocol 103). */
+s32 port_mp_capture;
+void portMpCaptureSet(s32 v);
+static const s32 port_lim_capture[] = { 0, 5, 10, 15, 20, 25, 30, 45, 60, 90, 120 };
+
+s32 portMpCaptureGet(void)
+{
+    static s32 read;
+
+    if (!read)
+    {   /* GE_MPCAPTURE=n (harness): the Capture Time a run starts with */
+        const char *e = getenv("GE_MPCAPTURE");
+
+        read = 1;
+        if (e != NULL)
+        {
+            portMpCaptureSet(atoi(e));
+        }
+    }
+    return port_mp_capture;
+}
+
+void portMpCaptureSet(s32 v)
+{
+    port_mp_capture = (v < 0) ? 0 : (v > 255) ? 255 : v;
+}
+
+static s32 portLimCapture(void)
+{
+    return scenario == SCENARIO_KOTH || scenario == SCENARIO_PADS;
+}
+
+
+/* ...and Allow Weapons (Murk 2026-12-15: "a Weapon with Flag option for those game types with
+ * flags ... Off by default"): Capture the Flag's and Flag Tag's row, after Random Flag where the
+ * cart has that. [session] mpcheat_flag_weapon, on the wire with the Cheats page (protocol 106). */
+static s32 portLimFlagWeapon(void)
+{
+    return scenario == SCENARIO_CTF || scenario == SCENARIO_TLD;
+}
+
+/* ...and Flag Drop (Murk 2026-12-17): Capture the Flag's, after Weapon Use. On = a dead carrier's flag
+ * lies where it fell; Off = straight home. [session] mpcheat_flag_home, the other way round (so the
+ * default, off, is the drop), protocol 108. */
+static s32 portLimFlagDrop(void)
+{
+    return scenario == SCENARIO_CTF;
+}
+
+/* the rows between Lives and Teams: how many */
+static s32 portLimHot(void)
+{
+    return portLimCapture() + portLimFlagWeapon() + portLimFlagDrop();
+}
+
+/* is row k of them (0-based) Weapon Use? ...Flag Drop? */
+static s32 portLimHotIsWeapon(s32 k)
+{
+    return portLimFlagWeapon() && k == portLimHot() - 1 - portLimFlagDrop();
+}
+
+static s32 portLimHotIsDrop(s32 k)
+{
+    return portLimFlagDrop() && k == portLimHot() - 1;
+}
+
+static void portLimHotStep(s32 k, s32 dir)
+{
+    if (portLimHotIsDrop(k))
+    {
+        extern s32 portMpCheatOptionGet(const char *key, s32 *out);
+        extern s32 portMpCheatOptionSet(const char *key, s32 v);
+        s32 on = 0;
+
+        portMpCheatOptionGet("mpcheat_flag_home", &on);
+        portMpCheatOptionSet("mpcheat_flag_home", !on);
+        return;
+    }
+    if (portLimHotIsWeapon(k))
+    {
+        extern s32 portMpCheatOptionGet(const char *key, s32 *out);
+        extern s32 portMpCheatOptionSet(const char *key, s32 v);
+        s32 on = 0;
+
+        portMpCheatOptionGet("mpcheat_flag_weapon", &on);
+        portMpCheatOptionSet("mpcheat_flag_weapon", !on);
+        return;
+    }
+    if (portLimCapture())
+    {   /* through the list, wrapping; a value from a file that is not on it goes to the list's start */
+        const s32 n = (s32) (sizeof(port_lim_capture) / sizeof(port_lim_capture[0]));
+        s32 k, at = 0;
+
+        for (k = 0; k < n; k++)
+        {
+            at = (port_lim_capture[k] == port_mp_capture) ? k : at;
+        }
+        port_mp_capture = port_lim_capture[(at + ((dir < 0) ? n - 1 : 1)) % n];
+        return;
+    }
+    (void) dir;
+}
+
+static const char *portLimHotText(s32 k)
+{
+    static char text[12];
+
+    text[0] = '\0';
+    if (portLimHotIsDrop(k))
+    {
+        extern s32 portMpCheatOptionGet(const char *key, s32 *out);
+        s32 home = 0;
+
+        portMpCheatOptionGet("mpcheat_flag_home", &home);
+        return home ? "Off\n" : "On\n";
+    }
+    if (portLimHotIsWeapon(k))
+    {
+        extern s32 portMpCheatOptionGet(const char *key, s32 *out);
+        s32 on = 0;
+
+        portMpCheatOptionGet("mpcheat_flag_weapon", &on);
+        return on ? "On\n" : "Off\n";
+    }
+    if (portLimCapture())
+    {
+        if (port_mp_capture <= 0)
+        {
+            return "Standard\n";
+        }
+        snprintf(text, sizeof(text), "%d sec\n", (int) port_mp_capture);
+        return text;
+    }
+    return text;
+}
+
+/* the Teams row: after the three limits and Hotseat's row */
+static s32 portLimTeamsRow(void)
+{
+    return PORT_LIM_TEAMS_ROW + portLimHot();
+}
+
+/* THE SIDES AS A GRID (Murk 2026-12-06: "2 column and 4 rows, it clips off the
+ * bottom"): the players' rows are four to a column at a tighter pitch, P1-P4
+ * then P5-P8, the second column over the value column. With Hotseat's row above
+ * them as well the rows over the grid close up, so the last one ends where a
+ * seven-row list does. */
+#define PORT_LIM_GRID_ROWS   4
+#define PORT_LIM_GRID_PITCH  0x10
+#define PORT_LIM_GRID_COLW   0x70   /* a name, its side ("Random" the widest) and a gap */
+#define PORT_LIM_GRID_VALUE  (PORT_LIM_GRID_NAMEW + 4)   /* a side's name, from its column's left */
+
+static s32 portLimTopPitch(void)
+{
+    return (portMpTeamsPicked() && portLimHot()) ? 0x12 : PORT_MP_PICK_PITCH;
+}
+
+/* a row's height: the hover test's */
+static s32 portLimRowPitch(s32 i)
+{
+    return (port_mp_pick == PORT_MP_PICK_LIMITS && i > portLimTeamsRow()) ? PORT_LIM_GRID_PITCH
+         : (port_mp_pick == PORT_MP_PICK_LIMITS) ? portLimTopPitch() : PORT_MP_PICK_PITCH;
 }
 
 static void portLimRowPos(s32 i, s32 *x, s32 *y)
 {
+    if (port_mp_pick == PORT_MP_PICK_LIMITS && i > portLimTeamsRow())
+    {   /* a player's side: the grid */
+        const s32 p = i - portLimTeamsRow() - 1;
+
+        *x = 0x39 + (p / PORT_LIM_GRID_ROWS) * PORT_LIM_GRID_COLW;
+        *y = PORT_MP_PICK_Y0 + (portLimTeamsRow() + 1) * portLimTopPitch() + (p % PORT_LIM_GRID_ROWS) * PORT_LIM_GRID_PITCH;
+        return;
+    }
     *x = 0x39;
-    *y = PORT_MP_PICK_Y0 + i * PORT_MP_PICK_PITCH;
+    *y = PORT_MP_PICK_Y0 + i * portLimRowPitch(i);
+}
+
+/* where a row's value starts */
+static s32 portLimValueX(s32 i)
+{
+    s32 x, y;
+
+    if (port_mp_pick != PORT_MP_PICK_LIMITS)
+    {
+        return PORT_MPSET_VALUE_X;
+    }
+    if (i > portLimTeamsRow())
+    {
+        portLimRowPos(i, &x, &y);
+        return x + PORT_LIM_GRID_VALUE;
+    }
+    if (portLimFlagWeapon())
+    {   /* a label wider than the column (Allow Weapons, Weapons use in CTF) ran into its value - the column (every row's,
+         * so they stay in line) starts past it */
+        s32 h, w, lx, ly;
+
+        portLimRowPos(PORT_LIM_TEAMS_ROW, &lx, &ly);
+        textMeasure(&h, &w, (u8 *) "Weapon Use\n", ptrFontZurichBoldChars, ptrFontZurichBold, 0);
+        if (lx + w + 8 > PORT_LIM_VALUE_X)
+        {
+            return lx + w + 8;
+        }
+    }
+    return PORT_LIM_VALUE_X;
 }
 
 /* Game Limits: step one of the live settings */
@@ -1450,7 +1996,7 @@ static void portLimLiveStep(s32 row, s32 dir)
     port_mp_lim[PORT_LIM_LIVES] = v[PORT_SCEN_LIVES];
 }
 
-/* THE LIMITS DROP-DOWN: A on a Time Limit / Kill Limit / Lives value opens the
+/* THE LIMITS DROP-DOWN: A on a Time Limit / Point Limit / Lives value opens the
  * options sheet's CRT list of that field's values (portWsetList*, slot
  * PORT_LIM_LIST_BASE + field); D-pad left / right still step. */
 static const s32 *portLimListOf(s32 field, s32 *n)
@@ -1503,7 +2049,7 @@ static s32 portLimListLive(s32 field)
 /* the field's row: Time is the first */
 static s32 portLimListRowY(s32 field)
 {
-    return PORT_MP_PICK_Y0 + (field - 1) * PORT_MP_PICK_PITCH;
+    return PORT_MP_PICK_Y0 + (field - 1) * portLimTopPitch();
 }
 
 static void portLimListPick(s32 field, s32 idx)
@@ -1528,8 +2074,8 @@ static s32 portMpSetInt(const char *s)
     return neg ? -v : v;
 }
 
-/* Save Settings: the settings in force to Data/MatchSettings/<name>.gemp */
-static s32 portMpSetSave(const char *name)
+/* the settings in force as a settings file's text (*out: a static buffer) */
+static s32 portMpSetBuild(const char *name, const char **out)
 {
     static char text[4096];
     s32 len = 0;
@@ -1538,14 +2084,22 @@ static s32 portMpSetSave(const char *name)
 #define PORT_MPSET_PUT(...) \
     len += snprintf(text + len, (len < (s32) sizeof(text)) ? sizeof(text) - len : 0, __VA_ARGS__)
     PORT_MPSET_PUT("[mpsettings]\nname=%s\nversion=1\n", name);
-    PORT_MPSET_PUT("scenario=%d\n", (int) ((scenario < PORT_SCEN_LISTED) ? scenario : SCENARIO_NORMAL));
+    PORT_MPSET_PUT("scenario=%d\n", (int) ((scenario < PORT_SCEN_LISTED || scenario == SCENARIO_CTF || scenario == SCENARIO_COOP || scenario == SCENARIO_SWOPNPOP || scenario == SCENARIO_KOTH || scenario == SCENARIO_PADS) ? scenario : SCENARIO_NORMAL));
     PORT_MPSET_PUT("level=%d\n", (int) MP_stage_selected);
     PORT_MPSET_PUT("time=%d\nkills=%d\nlives=%d\n", (int) port_mp_lim[PORT_LIM_TIME],
                    (int) port_mp_lim[PORT_LIM_KILLS], (int) port_mp_lim[PORT_LIM_LIVES]);
+    PORT_MPSET_PUT("capture=%d\n", (int) port_mp_capture);
     PORT_MPSET_PUT("teams=%d\n", (int) port_mp_teams_on);
-    for (i = 0; i < MAX_PLAYER_COUNT; i++)
+    for (i = 0; i < MAX_LOCAL_PLAYERS; i++)
     {
         PORT_MPSET_PUT("team%d=%d\n", (int) i + 1, (int) port_mp_team[i]);
+    }
+    {   /* the number of teams and the Random players (a mask); a file without them: the sides as picked */
+        s32 count;
+        u32 random;
+
+        portMpTeamPicksGet(&count, &random);
+        PORT_MPSET_PUT("teamcount=%d\nteamrandom=%d\n", (int) count, (int) random);
     }
     PORT_MPSET_PUT("weapons=%d\n", (int) getMPWeaponSet());
     if (portMpWeaponIsCustom())
@@ -1559,7 +2113,7 @@ static s32 portMpSetSave(const char *name)
             PORT_MPSET_PUT("weapon%d=%d\n", (int) i + 1, (int) items[i]);
         }
     }
-    for (i = 0; i < MAX_PLAYER_COUNT; i++)
+    for (i = 0; i < MAX_LOCAL_PLAYERS; i++)
     {
         PORT_MPSET_PUT("health%d=%d\n", (int) i + 1, (int) player_handicap[i]);
     }
@@ -1570,38 +2124,72 @@ static s32 portMpSetSave(const char *name)
         const s32 o = (r->kind == SHROW_OPT && r->key != NULL) ? portOptFind(r->key) : -1;
         char val[32];
 
+        if (r->key != NULL && strcmp(r->key, "mp_player_windows") == 0)
+        {
+            continue;   /* a display choice of this machine, not a match rule */
+        }
         if (o >= 0 && portOptValueIni(o, val, sizeof(val)))
         {
             PORT_MPSET_PUT("%s=%s\n", r->key, val);
         }
     }
 #undef PORT_MPSET_PUT
+    if (len < (s32) sizeof(text))
+    {   /* the arena's version and Random's pool (front.c) */
+        extern s32 portMpSetExtraWrite(char *out, s32 size);
+
+        len += portMpSetExtraWrite(text + len, (s32) sizeof(text) - len);
+    }
     if (len >= (s32) sizeof(text))
     {
         return FALSE;
     }
-    return portMpSetWrite(name, text);
+    *out = text;
+    return TRUE;
 }
+
+/* Save Settings: the settings in force to Data/MatchSettings/<name>.gemp */
+static s32 portMpSetSave(const char *name)
+{
+    const char *text;
+
+    return portMpSetBuild(name, &text) && portMpSetWrite(name, text);
+}
+
+static s32 portMpSetApplyText(const char *name, char *text);
+
 
 /* Load Settings: put a saved file in force; a key missing or out of range
  * keeps what is in force */
+extern void portMpSetExtraBegin(void);   /* front.c: the arena's version and Random's pool in a settings file */
+extern s32 portMpSetExtraKey(const char *key, const char *val);
+extern void portMpSetExtraEnd(s32 levelset);
+
 s32 portMpSetApply(const char *name)
 {
     static char text[4096];
-    char wname[24] = "";
-    s32 scen = -1, level = -1, teams = -1, wset = -1, wgot = 0;
-    s32 lim[PORT_LIM_COUNT] = { -1, -1, -1 };
-    s32 team[MAX_PLAYER_COUNT] = { -1, -1, -1, -1 };
-    s32 health[MAX_PLAYER_COUNT] = { -1, -1, -1, -1 };
-    s32 witems[8];
-    char *line, *next;
-    s32 i;
 
     if (!portMpSetRead(name, text, sizeof(text)))
     {
         return FALSE;
     }
+    return portMpSetApplyText(name, text);
+}
+
+/* `name` NULL: not a file's (portMpSetCarryIn) - the Load / Save row's name stays */
+static s32 portMpSetApplyText(const char *name, char *text)
+{
+    char wname[24] = "";
+    s32 scen = -1, level = -1, teams = -1, wset = -1, wgot = 0, teamcount = -1, teamrandom = 0;
+    s32 lim[PORT_LIM_COUNT] = { -1, -1, -1 };
+    s32 team[MAX_LOCAL_PLAYERS] = { -1, -1, -1, -1 };
+    s32 health[MAX_LOCAL_PLAYERS] = { -1, -1, -1, -1 };
+    s32 witems[8];
+    char *line, *next;
+    s32 i;
+
     portOptSaveHold(TRUE);   /* one ini write for all the Gameplay Options */
+    portMpSetExtraBegin();
     for (line = text; line != NULL && *line != '\0'; line = next)
     {
         char *eq, *val;
@@ -1625,12 +2213,16 @@ s32 portMpSetApply(const char *name)
         *eq = '\0';
         val = eq + 1;
         v = portMpSetInt(val);
-        if (strcmp(line, "scenario") == 0)          scen = v;
+        if (portMpSetExtraKey(line, val))           { }   /* the arena's version, Random's pool (front.c) */
+        else if (strcmp(line, "scenario") == 0)     scen = v;
         else if (strcmp(line, "level") == 0)        level = v;
         else if (strcmp(line, "time") == 0)         lim[PORT_LIM_TIME] = v;
         else if (strcmp(line, "kills") == 0)        lim[PORT_LIM_KILLS] = v;
         else if (strcmp(line, "lives") == 0)        lim[PORT_LIM_LIVES] = v;
+        else if (strcmp(line, "capture") == 0)      portMpCaptureSet(v);
         else if (strcmp(line, "teams") == 0)        teams = v;
+        else if (strcmp(line, "teamcount") == 0)    teamcount = v;
+        else if (strcmp(line, "teamrandom") == 0)   teamrandom = v;
         else if (strcmp(line, "weapons") == 0)      wset = v;
         else if (strcmp(line, "weapons_name") == 0) snprintf(wname, sizeof(wname), "%s", val);
         else if (strncmp(line, "team", 4) == 0 && line[4] >= '1' && line[4] <= '4' && line[5] == '\0')
@@ -1646,13 +2238,21 @@ s32 portMpSetApply(const char *name)
             witems[line[6] - '1'] = v;
             wgot |= 1 << (line[6] - '1');
         }
-        else if (strncmp(line, "mp_", 3) == 0 && portOptFind(line) >= 0)
+        else if (strncmp(line, "mp_", 3) == 0 && portOptFind(line) >= 0
+                 && strcmp(line, "mp_player_windows") != 0)   /* this machine's windows, not the file's */
         {
             portOptSetIni(portOptFind(line), val);
         }
     }
     portOptSaveHold(FALSE);
 
+    if (scen == SCENARIO_YOLT)
+    {   /* a file saved while You Only Live Twice was a scenario: what it was - Normal, two lives, no limits */
+        scen = SCENARIO_NORMAL;
+        lim[PORT_LIM_TIME] = 0;
+        lim[PORT_LIM_KILLS] = 0;
+        lim[PORT_LIM_LIVES] = 2;
+    }
     if (portScenValid(scen))
     {   /* first: Rare's reset also resets the length and may change the set */
         reset_mp_options_for_scenario(scen);
@@ -1661,6 +2261,7 @@ s32 portMpSetApply(const char *name)
     {
         MP_stage_selected = level;
     }
+    portMpSetExtraEnd(level >= 0);
     for (i = 0; i < PORT_LIM_COUNT; i++)
     {
         if (lim[i] >= 0)
@@ -1672,11 +2273,19 @@ s32 portMpSetApply(const char *name)
     {
         port_mp_teams_on = (teams != 0);
     }
-    for (i = 0; i < MAX_PLAYER_COUNT; i++)
+    for (i = 0; i < MAX_LOCAL_PLAYERS; i++)
     {
         if (team[i] >= 0)
         {
-            port_mp_team[i] = (team[i] != 0);
+            port_mp_team[i] = team[i] & (PORT_MP_TEAMS - 1);
+        }
+        if (i == MAX_LOCAL_PLAYERS - 1)
+        {   /* the sides are in: the file's number of teams and Random players, or the sides' own */
+            portMpTeamPicksFromSides();
+            if (teamcount >= 2)
+            {
+                portMpTeamPicksSet(teamcount, (u32) teamrandom);
+            }
         }
         if (health[i] >= 0 && health[i] <= 10)
         {
@@ -1694,26 +2303,50 @@ s32 portMpSetApply(const char *name)
         setMPWeaponSet(wset);
         portWsetSetCurrent("");
     }
-    portMpSetSetCurrent(name);
+    if (name != NULL)
+    {
+        portMpSetSetCurrent(name);
+    }
     return TRUE;
+}
+
+/* GE_MPSETSAVE=<name> / GE_MPSETLOAD=<name> (harness_launch.c, never midas.ini):
+ * the two actions with no clicks, and what a load left in force */
+void portMpSetHarness(void)
+{
+    extern const char *portMpVerSuffix(void);
+    extern void portConLogf(const char *fmt, ...);
+    const char *s = getenv("GE_MPSETSAVE");
+    const char *l = getenv("GE_MPSETLOAD");
+
+    if (s != NULL)
+    {
+        portConLogf("ge: mp settings: harness save '%s' -> %d\n", s, (int) portMpSetSave(s));
+    }
+    if (l != NULL)
+    {
+        const s32 ok = portMpSetApply(l);
+
+        portConLogf("ge: mp settings: harness load '%s' -> %d: level row %d%s\n", l, (int) ok, (int) MP_stage_selected, portMpVerSuffix());
+    }
 }
 
 static s32 portLimRowGrey(s32 i)
 {
     if (port_mp_pick == PORT_MP_PICK_LIMITS)
     {
-        return (i == PORT_LIM_TEAMS_ROW) ? !portMpTeamsAllowed()
-             : (i < PORT_LIM_TEAMS_ROW) ? portLimFixed(scenario, i + 1) : FALSE;
+        return (i < PORT_LIM_TEAMS_ROW) ? portLimFixed(scenario, i + 1)
+             : (i == portLimTeamsRow()) ? !portMpTeamsAllowed() : FALSE;   /* Hotseat's row and the sides: never */
     }
     return (i == 0) ? (portMpSetCount() == 0)                  /* Load with nothing saved */
-         : (i == 2) ? (portMpSetCurrent()[0] == '\0') : FALSE; /* Delete with no name */
+         : (i == 2) ? (portMpSetCurrent()[0] == '\0' || portMpSetBuiltIn(portMpSetCurrent())) : FALSE; /* Delete with no name, or the built-in one */
 }
 
 static s32 portLimRowCount(void)
 {
     if (port_mp_pick == PORT_MP_PICK_LIMITS)
     {
-        return PORT_LIM_TEAMS_ROW + 1 + (portMpTeamsPicked() ? get_selected_num_players() : 0);
+        return portLimTeamsRow() + 1 + (portMpTeamsPicked() ? portMpTeamPlayers() : 0);
     }
     return PORT_MPSET_ROWS;
 }
@@ -1748,9 +2381,6 @@ static void portLimInterface(void)
 
     if (port_osk_open)
     {   /* Save Settings: the keyboard owns the input */
-        const f32 hx = cursor_h_pos;
-        const f32 hy = cursor_v_pos;
-
         if (portOskTick() && port_osk_done > 0)
         {
             char clean[24];
@@ -1762,7 +2392,7 @@ static void portLimInterface(void)
             {
                 exists |= (strcmp(portMpSetName(k), clean) == 0);
             }
-            if (!usable || (exists && strcmp(clean, portMpSetCurrent()) != 0) || (!exists && portMpSetFull()))
+            if (!usable || (exists && (strcmp(clean, portMpSetCurrent()) != 0 || portMpSetBuiltIn(clean))) || (!exists && portMpSetFull()))
             {
                 portOskOpen(!usable ? "NAME THESE SETTINGS" : exists ? "NAME IN USE" : "LIST FULL", port_osk_text);
             }
@@ -1773,11 +2403,7 @@ static void portLimInterface(void)
             }
         }
         frontUpdateControlStickPosition();
-        if (!port_osk_typing)
-        {
-            cursor_h_pos = hx;
-            cursor_v_pos = hy;
-        }
+        portOskCursorFollow();
         return;
     }
 
@@ -1797,8 +2423,9 @@ static void portLimInterface(void)
             s32 x, y;
 
             portLimRowPos(i, &x, &y);
-            if ((s32) cursor_v_pos >= y - 1 && (s32) cursor_v_pos < y - 1 + PORT_MP_PICK_PITCH
-                && (s32) cursor_h_pos >= x - 4 && (s32) cursor_h_pos < x + 0xF0)
+            if ((s32) cursor_v_pos >= y - 1 && (s32) cursor_v_pos < y - 1 + portLimRowPitch(i)
+                && (s32) cursor_h_pos >= x - 4
+                && (s32) cursor_h_pos < x + ((limits && i > portLimTeamsRow()) ? PORT_LIM_GRID_COLW - 4 : 0xF0))
             {
                 port_mp_pick_hover = i;
             }
@@ -1820,14 +2447,17 @@ static void portLimInterface(void)
             {
                 portLimLiveStep(hov, dir);
             }
-            else if (hov == PORT_LIM_TEAMS_ROW)
+            else if (hov < portLimTeamsRow())
             {
-                port_mp_teams_on = !port_mp_teams_on;
-                portMpTeamsEnsure();
+                portLimHotStep(hov - PORT_LIM_TEAMS_ROW, dir);
+            }
+            else if (hov == portLimTeamsRow())
+            {
+                portLimTeamsStep(dir);
             }
             else
             {
-                portLimTeamSwap(hov - PORT_LIM_TEAMS_ROW - 1);
+                portLimTeamSwap(hov - portLimTeamsRow() - 1);
             }
         }
     }
@@ -1854,14 +2484,17 @@ static void portLimInterface(void)
         {
             portWsetListOpenFor(PORT_LIM_LIST_BASE + hov + 1);   /* rows 0-2 are fields 1-3 */
         }
-        else if (hov == PORT_LIM_TEAMS_ROW)
+        else if (hov < portLimTeamsRow())
         {
-            port_mp_teams_on = !port_mp_teams_on;
-            portMpTeamsEnsure();
+            portLimHotStep(hov - PORT_LIM_TEAMS_ROW, 1);   /* 2 -> 3 -> 4 -> 2 */
+        }
+        else if (hov == portLimTeamsRow())
+        {
+            portLimTeamsStep(1);   /* Off -> 2 -> 3 -> 4 -> Off */
         }
         else
         {
-            portLimTeamSwap(hov - PORT_LIM_TEAMS_ROW - 1);
+            portLimTeamSwap(hov - portLimTeamsRow() - 1);
         }
     }
     else if (hov == 0)
@@ -1905,24 +2538,34 @@ static Gfx *portLimConstruct(Gfx *DL)
     portLimLive(v);
     for (i = 0; i < n; i++)
     {
-        static const char *const limlabel[PORT_LIM_TEAMS_ROW + 1] = { "Time Limit", "Kill Limit", "Lives", "Teams" };
+        static const char *const limlabel[PORT_LIM_TEAMS_ROW + 1] = { "Time Limit", "Point Limit", "Lives", "Teams" };
         static const char *const setlabel[PORT_MPSET_ROWS] = { "Load Settings", "Save Settings", "Delete Settings" };
         const s32 alpha = portLimRowGrey(i) ? 0x70 : 0xFF;
         const char *value = NULL;
         u32 valcolour = 0;   /* RGB over alpha: a side's name in its own colour */
 
-        if (limits && i > PORT_LIM_TEAMS_ROW)
+        if (limits && i > portLimTeamsRow())
         {   /* a player's side */
-            const s32 p = i - PORT_LIM_TEAMS_ROW - 1;
+            const s32 p = i - portLimTeamsRow() - 1;
 
-            snprintf(line, sizeof(line), "Player %d\n", (int) p + 1);
-            value = port_mp_team[p] ? "Blue\n" : "Red\n";
-            valcolour = port_mp_team[p] ? 0x2828FF00 : 0xD0000000;   /* the radar's blue and red */
+            portLimPlayerName(p, line, (s32) sizeof(line));
+            {
+                static char side[12];
+
+                snprintf(side, sizeof(side), "%s\n", portMpTeamIsRandom(p) ? "Random" : portMpTeamName(port_mp_team[p]));
+                value = side;
+            }
+            valcolour = portMpTeamIsRandom(p) ? 0 : (port_mp_team[p] == 0) ? 0xD0000000 : (portMpTeamRGB(port_mp_team[p], 1) << 8);   /* the radar's colors; Random: the page's ink */
+        }
+        else if (limits && i >= PORT_LIM_TEAMS_ROW && i < portLimTeamsRow())
+        {   /* Hotseat's row */
+            snprintf(line, sizeof(line), portLimHotIsDrop(i - PORT_LIM_TEAMS_ROW) ? "Flag Drop\n" : portLimHotIsWeapon(i - PORT_LIM_TEAMS_ROW) ? "Weapon Use\n" : portLimCapture() ? "Capture Time\n" : "Players\n");
+            value = portLimHotText(i - PORT_LIM_TEAMS_ROW);
         }
         else if (limits)
         {
-            snprintf(line, sizeof(line), "%s\n", limlabel[i]);
-            value = (i == PORT_LIM_TEAMS_ROW) ? portLimTeamsText() : portLimValue(v, i + 1);
+            snprintf(line, sizeof(line), "%s\n", limlabel[(i < PORT_LIM_TEAMS_ROW) ? i : PORT_LIM_TEAMS_ROW]);
+            value = (i == portLimTeamsRow()) ? portLimTeamsText() : portLimValue(v, i + 1);
         }
         else
         {
@@ -1944,7 +2587,7 @@ static Gfx *portLimConstruct(Gfx *DL)
             if (value != NULL)
             {
                 textMeasure(&h, &vw, (u8 *) value, ptrFontZurichBoldChars, ptrFontZurichBold, 0);
-                w = (limits ? PORT_LIM_VALUE_X : PORT_MPSET_VALUE_X) - x + vw;
+                w = portLimValueX(i) - x + vw;
             }
             DL = microcode_constructor_related_to_menus(DL, x - 2, y - 1, x + w + 3, y + 0xE, 0x32);
         }
@@ -1952,7 +2595,7 @@ static Gfx *portLimConstruct(Gfx *DL)
         if (value != NULL)
         {
             portLimRowPos(i, &x, &y);
-            x = limits ? PORT_LIM_VALUE_X : PORT_MPSET_VALUE_X;
+            x = portLimValueX(i);
             DL = frontPrintText(DL, &x, &y, (u8 *) value, ptrFontZurichBoldChars, ptrFontZurichBold, valcolour | alpha, viGetX(), viGetY(), 0, 0);
         }
     }
@@ -2003,7 +2646,9 @@ void portMpPickInterface(void)
         port_mp_pick_hover = -1;
         if (!tab_prev_highlight && port_mp_pick == PORT_MP_PICK_WEAPONS && (s32) cursor_v_pos >= PORT_MP_PICK_Y0 - 1)
         {
-            const s32 row = ((s32) cursor_v_pos - (PORT_MP_PICK_Y0 - 1)) / PORT_MP_WPN_PITCH;
+            s32 v = (s32) cursor_v_pos - (PORT_MP_PICK_Y0 - 1);
+            const s32 onrule = (v >= 2 * PORT_MP_WPN_PITCH && v < 2 * PORT_MP_WPN_PITCH + PORT_MP_WPN_RULE_GAP);
+            const s32 row = onrule ? 99 : ((v >= 2 * PORT_MP_WPN_PITCH) ? v - PORT_MP_WPN_RULE_GAP : v) / PORT_MP_WPN_PITCH;
             const s32 col = ((s32) cursor_h_pos >= 0x39 + PORT_MP_PICK_COLW - 4) ? 1 : 0;
 
             port_mp_pick_hover = portMpWpnAt(col, row, n);
@@ -2106,7 +2751,8 @@ Gfx *portMpPickConstruct(Gfx *DL)
     y = 0x66;
     DL = frontPrintText(DL, &x, &y, text, ptrFontZurichBoldChars, ptrFontZurichBold, 0xFF, viGetX(), viGetY(), 0, 0);
 
-    for (i = (port_mp_pick == PORT_MP_PICK_WEAPONS) ? -1 : 0; i < n + ((port_mp_pick == PORT_MP_PICK_WEAPONS) ? 2 : 0); i++)
+    for (i = (port_mp_pick == PORT_MP_PICK_WEAPONS) ? -1 : 0;
+         i < n + ((port_mp_pick == PORT_MP_PICK_WEAPONS) ? 2 : 0); i++)
     {
         /* i = -1: the Weapons list's Custom row, lit while a custom set is in force;
          * i = n, n+1: Random and Random Set */
@@ -2138,37 +2784,13 @@ Gfx *portMpPickConstruct(Gfx *DL)
         DL = frontPrintText(DL, &x, &y, text, ptrFontZurichBoldChars, ptrFontZurichBold, 0xFF, viGetX(), viGetY(), 0, 0);
     }
 
+    if (port_mp_pick == PORT_MP_PICK_WEAPONS)
+    {   /* the rule between the special cells and Rare's sets */
+        const s32 ry = PORT_MP_PICK_Y0 + 2 * PORT_MP_WPN_PITCH + PORT_MP_WPN_RULE_GAP / 2 - 2;
+
+        DL = microcode_constructor_related_to_menus(DL, 0x39, ry, 0x39 + 2 * PORT_MP_PICK_COLW - 0x18, ry + 1, PORT_SHEET_COL_RULE);
+    }
     DL = frontAddPreviousTabText(DL);
     DL = frontDrawCursor(DL);
     return DL;
 }
-
-/* The Cheats folder's top tab flips to a second, always-available PORT list
- * (Line Mode, Sniper/Rocket, Enemy FF, Unlock Doors). They are ordinary
- * g_CheatActivated cheats that frontCheckIfCheatIsUnlocked never reports as
- * earned, so they stay off Rare's list and a mission run with one on goes
- * unrecorded. */
-const s32 port_cheat_ids[4] = { CHEAT_LINEMODE, CHEAT_PORT_SNIPER_ROCKET, CHEAT_PORT_ENEMY_FF, CHEAT_PORT_UNLOCK_DOORS };
-static const char *const port_cheat_names[] = { NULL /* Rare's string */, "Sniper/Rocket\n", "Enemy FF\n", "Unlock Doors\n" };
-s32 port_cheat_tab;   /* the sheet shows the PORT list */
-
-s32 portCheatOnPortTab(s32 cheat)
-{
-    s32 k;
-
-    for (k = 0; k < PORT_CHEAT_COUNT; k++)
-    {
-        if (port_cheat_ids[k] == cheat)
-        {
-            return TRUE;
-        }
-    }
-    return FALSE;
-}
-
-char *portCheatName(s32 k)
-{
-    return (port_cheat_names[k] != NULL) ? (char *) port_cheat_names[k]
-                                         : (char *) cheatGetMenuTextPointer(port_cheat_ids[k]);
-}
-#endif

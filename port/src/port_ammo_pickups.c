@@ -43,3 +43,13 @@ s32 portAmmoPickupsScale(s32 type, s32 qty)
     }
     return portAmmoPickupsScaleFor(ammoPickups, get_is_ramrom_flag() != 0, type, qty, carry);
 }
+
+void portAmmoPickupsSwap(s32 a, s32 b)
+{
+    s32 kept[AMMOTYPE_GLOBAL_MAX + 1];
+
+    if (a < 0 || b < 0 || a >= PORT_AMMO_PICKUPS_PLAYERS || b >= PORT_AMMO_PICKUPS_PLAYERS) return;
+    memcpy(kept, ammoPickupsCarry[a], sizeof(kept));
+    memmove(ammoPickupsCarry[a], ammoPickupsCarry[b], sizeof(kept));
+    memcpy(ammoPickupsCarry[b], kept, sizeof(kept));
+}
