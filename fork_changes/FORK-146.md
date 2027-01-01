@@ -213,3 +213,11 @@ passed 75%: the trigger hand's gun room, 80% in Facility. It holds one model
 at a time, the button-pressing hand or the watch laser, each at most 35,936
 of 45,008 bytes, in a solo mission as well, so `pool_stress_reviewed.txt`
 allows it 80%.
+
+On the `upstream-1.1.0` branch (FORK-148, UPS-010, 2027-01-01) each of the
+six multiplayer arenas is played three ways by four players, with names over
+their heads: `versus` as before, `flags` (Capture the Flag, four teams) and
+`hill` (King of the Hill). Of 98 runs none passed a limit, and the arenas'
+new ways are the fullest in no pool. The fullest arena figure is 50%, the
+held gun's room in Temple. Jungle's Co-Op run came to the run's time limit
+while other jobs held the laptop, and was run again alone.
