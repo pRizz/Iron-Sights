@@ -98,3 +98,59 @@ answered by reverting the merge.
 One long session. The checks of Task 4 took about three hours in UPS-010;
 the release run takes about 20 minutes and the page's about 9. The unknown
 is Task 2, which no stage has tried.
+
+## What was done
+
+**Task 1** is the branch's merge commit `dcbf4892`, with decisions 1 to 5.
+
+**Task 2, the update from the published game** (2027-01-01). `main`'s game at
+`8f67d4b9` was built with the updater's test address and run number, and the
+branch's the same way as build 200. Nothing else in them differs from a
+release but the Linux packager's refusal of such builds, which a script
+outside the tree stepped round. Each install held an old `eeprom.bin` with
+twelve missions done. The old game found the package, installed it and
+started it again by itself; the new one reached the legal screen and removed
+the old files.
+
+| Download | Result |
+|---|---|
+| Windows zip, 32-bit and 64-bit | 16 of 16 checks each |
+| Linux archive, i686 and x86_64 | Every file is the new package's; SDL2's library gone, SDL3's in |
+| Steam Deck zip, i686 and x86_64 | The same, started by `run.sh` |
+| AppImage, i686 and x86_64 | Replaced by the new one and started |
+| Mac | **Not tried before the landing** |
+
+In all eight `midas.sav` has the twelve missions, and the old save is byte for
+byte as it was. Two first tries failed by the tests' own doing: a relative
+work folder, which the game cannot start itself again from, and a frame limit
+that ended the 32-bit Linux game in the middle of its install. That second run
+left a half-made swap with its journal; whether the next start mends it was
+not looked at here, and FORK-095 has the tests for it.
+
+The Mac's updater replaces the app only with one signed by the same signer,
+so a test needs two signed apps, and signing over SSH needs the owner's
+keychain, which stays locked. It is tried with the real releases after the
+landing. The app is replaced whole, so no library can be left behind.
+
+**Task 3** is `ddc47d5d`: 29 lines in `WHATS_NEW.md`, the README, the guides
+and FORK-150.
+
+**Task 4, the last check.** `main` has nothing the branch lacks. This stage
+changes no game code but the Windows file details.
+
+| Check | Result |
+|---|---|
+| 64-bit gate | 463, 585 and 538 files, 0 failed; its other checks pass |
+| Harnesses in the Linux image | All 75, `test_web_touch.sh` in the browser compiler's image |
+| Windows packages, both widths | Made as the release makes them; no ROM in them; CI's crash test passes on each |
+| Linux packages, both widths | Made; CI's crash test passes on each |
+| Mac | Headless, video and release builds; gate; 73 harnesses, 2 skipped by name; package check with the ROM; mission smoke 20 of 20 |
+| Apple TV | Both SDKs build; no ROM in the app; simulator smoke 19 of 20 (Frigate drew 29 pictures where 30 are asked, as in UPS-010) |
+| Browser | Builds; the pause check; 320 unit tests; the launcher, touch and mouse audits in Chrome |
+| Comparison, i686 and x86_64 | All 44 cases identical: 44 streams headless, 118 of state, picture and sound with video |
+| CI on the branch | Passes at `db258f84`: gate, link, harnesses, the Mac job, and the browser build |
+
+Two things on the way were set-up, not the game. My first Windows packages
+sent no crash report because I had left out `MIDAS_SENTRY_INCLUDE_DIR`, which
+CI's configure line names. The owner's Mac lacks the SDK its command-line
+tools point to, so the release build there needs `SDKROOT=macosx`.
