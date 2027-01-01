@@ -470,11 +470,12 @@ written to them; do not reopen them without the owner.
    (UPS-003, UPS-004) before upstream's next commit is taken, so that each
    later stage is checked everywhere. Not taken: all nine commits on 32-bit
    Windows first, with the rest restored once.
-8. **Upstream's new settings and achievements, closed but for one page.**
+8. **Upstream's new settings and achievements, closed.**
    License to Kill, Dark LTK, Cheat Hints and Skip Intro do not pause
    achievements (UPS-007). Train Patch and Cutscene Actions do, and none of
    the other Tweaks and Fixes does (UPS-008; both accepted on 2026-12-31).
-   The multiplayer Cheats page is asked about in UPS-010's plan.
+   The multiplayer Cheats page does not (UPS-010's plan): it acts only with
+   two or more players, and Co-Op pauses already.
 9. **Stock builds for benchmarks:** the benchmark tools' stock build stays
    at 1.0.2b and gains a 1.1.0 build beside it, so that earlier figures
    still compare. The version the fork shows after the merge is settled in
@@ -526,5 +527,5 @@ mark a milestone done without it.
 | UPS-007 | Done on the branch (2026-12-31): merged, checked and built on every platform, with the owner's play on Windows x64 | [Its plan](upstream_1_1_0_ups_007.md), accepted with its recommendations. On the branch at `bf307e85`: `d3a70df8` is merged, the fork's pages are on upstream's six menu files, and the carried menu code is gone but for the multiplayer set-up (UPS-010). The Achievements and Updates rows, missing on the branch since UPS-002, are back. Every page was compared with `main`'s and walked by pad, keyboard, mouse and touch. Every platform builds and passes its checks. The owner tried most of its list and all of it worked. Next: UPS-008's plan. |
 | UPS-008 | Done on the branch (2026-12-31): merged, checked and built on every platform, with the owner's play on Windows x64 | [Its plan](upstream_1_1_0_ups_008.md), accepted with its recommendations. On the branch at `11274764`: `01e739bd` is merged and guards' scripts run half as often, at the N64's pace, proved to be the only change to play. Train Patch and Cutscene Actions pause achievements, and scenarios that cannot be played yet are greyed. Every platform builds and passes its checks. The owner played it and is content with the changes. Next: UPS-009's plan. |
 | UPS-009 | Done on the branch (2027-01-01): merged, checked and built on every platform; the owner waived their play | [Its plan](upstream_1_1_0_ups_009.md), accepted with its recommendations. On the branch at `61c7ebff`: `c3b6d65f` is merged and Co-Op can be picked, for two to four players. Achievements pause in it, aim assist never picks a teammate, the weapon strip sits right in every split, and touch works the split-screen pause menus. One player's game is identical before and after in all 38 play cases, and costs the same. Every platform builds and passes its checks. Next: UPS-010's plan. |
-| UPS-010 | Not started | |
+| UPS-010 | In progress (2027-01-01) | [Its plan](upstream_1_1_0_ups_010.md), drafted and carried out in one go at the owner's word. `3263c03d` is merged in the branch's worktree and every new mode runs in hidden games; what is left is the fork's features in them, the checks and the other platforms |
 | UPS-011 | Not started | |
