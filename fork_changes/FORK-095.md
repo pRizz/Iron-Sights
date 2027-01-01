@@ -3837,3 +3837,8 @@ the Mac's two cases pass, signature, data and restart included. The 16 Windows
 and Linux cases failed with a 404, since that release was published at the
 run's third attempt and their packages named the first one's tag; FORK-139 has
 the cause and the mend. No install was changed by it.
+
+The same cycle to the next release, `build-929.1`, passes on every Windows and
+Linux download. Two of the first 16 cases met a 404 from GitHub in the first
+minutes after publication and passed when repeated; the updater left the
+install as it was and asks again at a later check.

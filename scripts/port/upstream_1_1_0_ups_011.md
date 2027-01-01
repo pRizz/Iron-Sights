@@ -167,5 +167,16 @@ signature is valid, the data is as it was, and the new game reached the legal
 screen. **All 16 Windows and Linux cases failed**, with a 404 and nothing
 changed in the install: their packages were built at the first attempt and
 named its tag, not the third's. The fault came with the retry of unclaimed
-jobs, not with the merge, and release 922.2 had it too. FORK-139 has the mend,
-which the next release carries.
+jobs, not with the merge, and release 922.2 had it too. FORK-139 has the mend.
+
+The next release, `build-929.1-3f097881f0e5`, has it. `update_cycle.py` from
+`build-924.1` to it passed 14 of 16 Windows and Linux cases, started seconds
+after the release appeared. The other two (`linux-i686-tar-notify`,
+`linux-x86_64-tar-automatic`) met a 404 from GitHub for a file that other
+cases and, moments later, every request got. Both downloads were prepared
+again and passed, 4 of 4. So every download of the last SDL2 release updates
+itself to the merged game.
+
+**Not seen by a person:** Co-Op and the new multiplayer modes, which only
+scripts have played; the Linux packages on a desktop or a Steam Deck; the
+iPad since the menus changed; and the Apple TV icons' mend on a device.
