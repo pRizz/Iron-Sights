@@ -6,8 +6,8 @@ TV-002 (scripts/port/apple_tv_tv_002.md, Task 1); SDL3 since FORK-148's UPS-004:
 same archive and SHA-256), built static for arm64 at cmake/tvos.cmake's deployment target. SDL3's CMake
 leaves its OpenGL ES code out on tvOS, so GLES_DEFINES goes on the compiler's line (UPS-000's T6; look again
 with each SDL3 update). scripts/port/tvos/sdl3-menu.patch, applied whole or the build stops, lets the
-remote's Menu reach UIKit when the game allows the Home screen (TV-003 Task 6); tvos/sdl2-scene.patch is
-unused and leaves at the landing. Source paths are mapped to relative ones, naming no tree or home.
+remote's Menu reach UIKit when the game allows the Home screen (TV-003 Task 6).
+Source paths are mapped to relative ones, naming no tree or home.
 
     python3 scripts/port/tvos_build.py sdl --sdk appletvsimulator [--work build/tvos/deps]
 

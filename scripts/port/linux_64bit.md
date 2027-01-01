@@ -35,8 +35,7 @@ The x86_64 build has two images, both reached through
 
 `python3 scripts/port/lp64_env.py build-images --release` builds both (and
 the aarch64 and i686 video images). The aarch64 image, `midas-lp64-arm64`
-(`midas-lp64-arm64-ups` on the `upstream-1.1.0` branch, whose image builds
-SDL 3.4.18 from the pinned source archive into
+(it builds SDL 3.4.18 from the pinned source archive into
 `/home/dev/sdl3-linux-aarch64`; a video tree there takes
 `-DSDL3_LINUX_ROOT=/home/dev/sdl3-linux-aarch64`), is for development only;
 no aarch64 package is made. The release image is

@@ -2,7 +2,7 @@
 """Prove that a change leaves the 32-bit Windows executable unchanged.
 
 `commits REF_A REF_B` exports both source states, builds each with the README's
-Windows configuration in the `goldeneye-ups` container (mounted at the same path both
+Windows configuration in the `goldeneye` container (mounted at the same path both
 times, because the compiler embeds source paths), and compares what the loader
 maps. `compare EXE_A EXE_B` compares two existing executables. Either ref may be
 `WORKTREE`: the files on disk now, tracked files with uncommitted edits plus

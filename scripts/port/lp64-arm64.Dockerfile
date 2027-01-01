@@ -2,7 +2,7 @@
 # builds use the root Dockerfile's image instead. Since upstream 1.1.0
 # (FORK-148, UPS-004) the game is built on SDL3, which this image builds from
 # the pinned source archive as the root Dockerfile does for x86_64; SDL2's
-# package stays beside it until the merge lands, for main's checkouts.
+# package stays beside it for the development packages it brings.
 FROM ubuntu:24.04
 
 ARG HOST_UID=1000

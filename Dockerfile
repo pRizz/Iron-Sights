@@ -71,10 +71,9 @@ RUN echo ">> get SDL2 (Windows x86, MinGW development package) ..." && \
     tar -xzf sdl2-mingw.tar.gz -C sdl2-mingw && \
     rm sdl2-mingw.tar.gz
 
-# SDL3, since upstream 1.1.0 (FORK-148, UPS-003). Everything above is the image
-# `main` builds, kept line for line so that Docker reuses its layers and `main`'s
-# checkouts can build in this image too; SDL2 stays until the last build that
-# uses it has moved (UPS-004). These arguments are declared here, not at the
+# SDL3, since upstream 1.1.0 (FORK-148, UPS-003): every build of the game uses
+# it. SDL2 above stays for the benchmark tools' builds of older commits, the
+# stock 1.0.2b one first (scripts/port/bench/stock.py). These arguments are declared here, not at the
 # top, so that the layers above keep their cache. Upstream's own Dockerfile
 # builds SDL3 for x86_64 only: the 32-bit build is the fork's, for the 32-bit
 # Linux game and the video reference of the 64-bit port.

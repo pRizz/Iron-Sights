@@ -2,7 +2,7 @@ Iron Sights for macOS (Apple silicon)
 
 A native 64-bit build for Macs with Apple silicon (M1 or newer), macOS 11
 Big Sur or newer. It has run on macOS 15 and 27; 11 to 14 are supported
-but untested. Intel Macs are not supported. SDL2 is inside the
+but untested. Intel Macs are not supported. SDL3 is inside the
 application; nothing else needs installing.
 
 Install: drag Iron Sights onto Applications, then open it there. It also

@@ -7,9 +7,6 @@ an Iron Sights setting: it belongs on the folder's Iron Sights subsections
 (menu_sheet.c port_sheet_rows_ironsights / _is_*) and the watch's (port_watchpages.c
 sIronSights / sIs*), and on no upstream page. Upstream keys stay off those pages.
 
-While upstream 1.1.0 is merged on its branch (FORK-148), the keys its table
-adds are upstream's too: settings_upstream_keys_1_1_0.txt. The two lists become
-one when the merge lands and the baseline moves.
 
     python scripts/port/settings_placement.py            check the tree
     python scripts/port/settings_placement.py --refresh REF
@@ -25,7 +22,6 @@ OPTIONS = 'port/src/port_options.c'
 FOLDER = 'port/src/menu_sheet.c'
 WATCH = 'port/src/port_watchpages.c'
 UPSTREAM_KEYS = Path(__file__).with_name('settings_upstream_keys.txt')
-UPSTREAM_KEYS_NEXT = Path(__file__).with_name('settings_upstream_keys_1_1_0.txt')
 # Keys 1.1.0 adds that the fork had first and keeps on its own pages (UPS-005 decision 6): HDR Paper White
 # (FORK-082). Skip Intro (FORK-121) is the fork's code too, but its row is upstream's, on Tweaks (UPS-007
 # decision 1). option_owners.py checks that the fork's code is the one that answers for both.
@@ -35,12 +31,6 @@ FORK_OWNED = {'hdr_paper_white'}
 INI_ONLY = {}
 FOLDER_ONLY = {}
 WATCH_ONLY = {}
-
-# Findings held while upstream 1.1.0 is merged on its branch (FORK-148): each is a place where
-# upstream's new pages meet the fork's, with the task of scripts/port/upstream_1_1_0_ups_002.md that
-# settles it. Any other finding fails as before, and a held finding that no longer occurs fails
-# too, so the list cannot outlive its reason. It is empty before UPS-002 is done.
-MERGE_HELD = {}
 
 OPTION_ROW = re.compile(r'^\s*(?:TOGGLET?|ENUM[RP]|INTR|TENTHS|HUNDREDTHS|PCT)\s*\(\s*"([a-z0-9_]+)"', re.M)
 FOLDER_TABLE = re.compile(r'(?:static )?const struct PortSheetRow (port_sheet_rows_\w+)\[\] = \{(.*?)\n\};', re.S)
@@ -126,9 +116,8 @@ def read_keys(path):
 
 
 def read_upstream():
-    """Upstream's keys: the baseline's, and 1.1.0's while its list exists."""
-    later = read_keys(UPSTREAM_KEYS_NEXT) if UPSTREAM_KEYS_NEXT.is_file() else set()
-    return read_keys(UPSTREAM_KEYS) | (later - FORK_OWNED)
+    """The baseline's keys, less those this fork answers for."""
+    return read_keys(UPSTREAM_KEYS) - FORK_OWNED
 
 
 def refresh(ref):
@@ -157,17 +146,7 @@ def page_table_errors(watch):
             for page in sorted(opened - tabled - DYNAMIC_PAGES)]
 
 
-def without_held(errors, held):
-    """ERRORS less the findings HELD names, plus one error for each held finding that no longer occurs."""
-    stale = [f'{finding}: no longer found; take it out of MERGE_HELD' for finding in held if finding not in errors]
-    return [error for error in errors if error not in held] + stale
-
-
 def check(root=ROOT):
-    return without_held(found(root), MERGE_HELD if root == ROOT else {})
-
-
-def found(root=ROOT):
     read = lambda name: (root/name).read_text(encoding='utf-8')
     return placement_errors(option_keys(read(OPTIONS)), read_upstream(),
                             menu_tables(folder_source(root), FOLDER_TABLE, FOLDER_KEY),
@@ -182,8 +161,6 @@ def main(argv):
         print(__doc__, file=sys.stderr)
         return 2
     errors = check()
-    for finding, reason in MERGE_HELD.items():
-        print(f'settings placement: held for the upstream 1.1.0 merge: {finding}: {reason}')
     for error in errors:
         print('settings placement: ' + error, file=sys.stderr)
     if errors:
