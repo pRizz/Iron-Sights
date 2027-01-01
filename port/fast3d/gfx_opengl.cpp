@@ -33,7 +33,7 @@
 #include "gfx_pc.h"
 #include "gfx_hdr_dxgi.h"         /* FORK-082: HDR Output's presenter */
 #include "port_graphics_render.h" /* FORK-082: the Graphics page's state */
-
+#include "port_modal.h"           /* FORK-094: PortSlowStepScope */
 #include <cstdarg>
 #include <cstdio>
 
@@ -1005,6 +1005,7 @@ static struct ShaderProgram* gfx_opengl_shader_build_finish(struct GlShaderBuild
 
 static struct ShaderProgram* gfx_opengl_create_and_load_new_shader(uint64_t shader_id0, uint32_t shader_id1) {
     const unsigned long long hitch_t0 = portProfNow(); /* hitchlog.c */
+    const PortSlowStepScope slow_step("building a shader", 60); /* FORK-094: a step a program, so a long list of them is no freeze */
     struct GlShaderBuild build;
     gfx_opengl_shader_build_begin(&build, shader_id0, shader_id1);
     struct ShaderProgram* prg = gfx_opengl_shader_build_finish(&build);
@@ -2801,6 +2802,7 @@ static GlRetainedProgram* gl_ret_program_finish(struct GlRetBuild* b) {
 }
 
 static GlRetainedProgram* gl_ret_program_build(struct ShaderProgram* prg) {
+    const PortSlowStepScope slow_step("building a room shader", 60); /* FORK-094 */
     struct GlRetBuild b;
     if (!gl_ret_program_issue(prg, &b, true)) {
         return &gl_ret_programs[prg];

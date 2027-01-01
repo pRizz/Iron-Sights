@@ -149,6 +149,44 @@ of scope" call now notes that the owner lifted it for this plan.
   (`gfx_sp_tri1` under `gfx_run` and `portRenderThreadProc`). At 32 bits a
   walk ends early in a DLL that keeps no frame pointers, as SDL2.dll does
   while the render thread is idle.
+- *Slow is not frozen* (2027-01-01). The first ten freeze reports with stacks
+  (2026-12-27 to 2027-01-01, seven players) showed mostly games that were
+  probably slow, not stuck, and that the watchdog had closed: four were
+  compiling shaders in the driver during the first frame (IRON-SIGHTS-J, K, M,
+  R), three were in `CreateProcessW`, starting the game again after an in-game
+  update (Q), one waited in `glFinish` for a loading frame (H) and one read
+  the Enhanced fonts from disk as Options opened (N). The tenth waited in the
+  driver's `SwapBuffers` (P), which nothing here changes. The watchdog allows
+  about 4 s without a frame and 16 s without a drawing task, and the shader
+  prewarm builds every listed program in one frame. Now such work is a *slow
+  step* (`portSlowStepBegin`, `PortSlowStepScope` in
+  `port/include/port_modal.h`): it names itself and the longest it may take,
+  the watchdog waits that long and no longer, and a step that begins or ends
+  counts as progress. The steps: each shader and each room shader (60 s), a
+  stage's load and each loading frame (60 s), the restart into an update (60
+  s) and each Enhanced font file read (30 s). A step past its time is reported
+  as before and named (`overdue` in the extra data, `past its time` in
+  `crash.log`). A real freeze inside a stage's load is therefore found after
+  60 s where it took 4; in play nothing changes. The prewarm still runs in one
+  go, since spreading it over frames would let the title run on behind the
+  load's black screen. Only Windows has the watchdog; elsewhere the calls are
+  empty. No setting and no per-frame cost in play beyond one test, so no
+  benchmark.
+  Validation: with a temporary 250 ms wait added to each of the 95 programs,
+  the old watchdog closed the game 7.7 s after launch with the render thread
+  off and 19.7 s with it on, the two kinds of report seen; with the slow steps
+  both runs finished the prewarm and were running after 51 s. With Dam played
+  hidden and one thread suspended from outside, the main thread's freeze was
+  still reported after 6.9 s and the render thread's after 19.0 s.
+  `--test-stall-slow-step` holds a step for 9 s, which must not end the game,
+  then one that never returns, which must; `test_sentry_windows.py` runs it as
+  its twelfth case. That the players' own machines were only slow is inferred
+  from the stacks, not shown.
+- *The stage in a report* (2027-01-01). Every crash and freeze report said
+  `stage: -1`: the reporters and `crash.log` read `g_MainStageNum`, the stage
+  asked for next, which is -1 in play. They now read `g_StageNum`, the one
+  loaded, on Windows, Linux and macOS. A freeze made on Dam now reports stage
+  33.
 - *Profiler.* At 64 bits `port_profile.c` compiles a stand-in that says
   `GE_PROFILE` is not available yet (WIN64-003); it tests `_WIN64`, since
   `bench/stock.py` compiles the file into stock trees.

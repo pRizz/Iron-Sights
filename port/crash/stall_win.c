@@ -5,6 +5,7 @@
 #include <windows.h>
 #include <string.h>
 #include "port_crash.h"
+#include "port_modal.h"
 
 typedef struct WatchedThread {
     const char *name;
@@ -80,6 +81,7 @@ const PortStallReport *portStallCapture(HANDLE main_thread, const char *why)
 
     report.why = why;
     report.seconds = secondsSinceLaunch();
+    portSlowStepOverdue(report.overdue, sizeof(report.overdue));
     report.count = 0;
     walkThread("main", main_thread, GetThreadId(main_thread), &report.threads[report.count++]);
     AcquireSRWLockExclusive(&sLock);

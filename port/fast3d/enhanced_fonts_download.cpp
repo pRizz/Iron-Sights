@@ -18,6 +18,7 @@
 #endif
 
 #include "../include/port_enhanced_fonts.h"
+#include "../include/port_modal.h"
 #include "enhanced_fonts.h"
 
 namespace enhanced_fonts_download {
@@ -234,6 +235,7 @@ void remove_files(const enhanced_font_masks::PackFile *files, size_t count, cons
 int count_valid(const enhanced_font_masks::PackFile *files, size_t count, const std::string &directory) {
     int valid = 0;
     for (size_t i = 0; i < count; i++) {
+        const PortSlowStepScope slow_step("reading an Enhanced font", 30); /* FORK-094: a slow disk or an antivirus */
         valid += valid_file(fs::path(directory) / enhanced_font_masks::file_name(files[i]), files[i]) ? 1 : 0;
     }
     return valid;

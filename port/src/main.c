@@ -283,7 +283,7 @@ int portCrashWalk(const CONTEXT *context, PortWinAddr *frames, int max)
 static LONG WINAPI portSehHandler(EXCEPTION_POINTERS *ep)
 {
     extern int current_menu;
-    extern int g_MainStageNum;
+    extern int g_StageNum;
     extern unsigned int g_PortFramesPumped;
     extern Mtx *matrixBufferRareLogo0, *matrixBufferRareLogo1, *matrixBufferRareLogo2;
     extern Mtx *matrixBufferGunbarrel0, *matrixBufferGunbarrel1;
@@ -304,7 +304,7 @@ static LONG WINAPI portSehHandler(EXCEPTION_POINTERS *ep)
 
     crashPrintf( "\nge: EXCEPTION 0x%08lx (menu=%d stage=%d frame=%u)\n",
             (unsigned long) ep->ExceptionRecord->ExceptionCode,
-            current_menu, g_MainStageNum, g_PortFramesPumped);
+            current_menu, g_StageNum, g_PortFramesPumped);
     crashPrintf( "  on %s\n", portCrashThreadLabel());
     if (ep->ExceptionRecord->ExceptionCode == EXCEPTION_ACCESS_VIOLATION &&
         ep->ExceptionRecord->NumberParameters >= 2) {
@@ -521,6 +521,7 @@ static DWORD WINAPI portStallWatchdog(LPVOID param)
     int frozen = 0;
     int tasksFrozen = 0;
     int modalEpisode = 0;
+    const char *slowStep = NULL;
 
     for (;;) {
         unsigned int now;
@@ -535,6 +536,20 @@ static DWORD WINAPI portStallWatchdog(LPVOID param)
             lastTasks = nowTasks;
             frozen = tasksFrozen = modalEpisode = 0;
             continue;
+        }
+        { /* FORK-094: slow work that says so, within its own time, is no freeze */
+            const char *step;
+            const int progress = portSlowStepProgress(&step);
+            if (progress) {
+                if (step != NULL && step != slowStep && now == last) {
+                    portConLogf("ge: STALL: no frame yet, still %s; waiting\n", step);
+                }
+                slowStep = step;
+                last = now;
+                lastTasks = nowTasks;
+                frozen = tasksFrozen = modalEpisode = 0;
+                continue;
+            }
         }
         if (nowTasks != lastTasks) {
             lastTasks = nowTasks;
@@ -684,6 +699,7 @@ static DWORD WINAPI portStallWatchdog(LPVOID param)
                     crashPrintf("   #%d %s\n", d, text);
                 }
             }
+            if (stall->overdue[0]) crashPrintf("ge: STALL: past its time: %s\n", stall->overdue);
             crashPrintf("ge: STALL: frame counter frozen - exiting after dump\n");
             fflush(NULL);
             portCrashReportStall(stall);

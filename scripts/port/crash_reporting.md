@@ -125,7 +125,14 @@ original CPU state for Sentry. Its filter explicitly forwards to the SDK after
 local logging. The Windows watchdog records an explicit error before its deliberate exit,
 with the stacks of the main and render threads; Sentry shows the stuck one first (`stuck` in the
 extra data). That event is not presented as an access violation.
-`--test-stall-reporting` freezes an isolated copy for the watchdog to find, about 8 seconds. Abrupt process termination,
+`--test-stall-reporting` freezes an isolated copy for the watchdog to find, about 8 seconds.
+
+The watchdog ends a game that shows no frame for about 4 seconds, or submits no drawing task for about 16.
+Work that one call can spend longer in on a slow machine (the driver compiling a shader, an antivirus
+reading a new program) says so as a slow step, with the longest it may take: `PortSlowStepScope` or
+`portSlowStepBegin` in `port/include/port_modal.h`. Give new work of that kind on the main or the render
+thread a step of its own, one for each item when there are many. A step past its time is reported and named
+(`overdue` in the extra data); `--test-stall-slow-step` tests both sides, about 20 seconds. Abrupt process termination,
 power loss and some resource-exhaustion failures can still prevent capture.
 
 ## Linux releases

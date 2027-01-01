@@ -72,6 +72,7 @@ uintptr_t gfxFramebuffer;
 
 #define SUPPORT_CHECK(x) assert(x)
 #include "gfx_memory.h"
+#include "port_modal.h" /* FORK-094: PortSlowStepScope */
 
 // SCALE_M_N: upscale/downscale M-bit integer to N-bit
 #define SCALE_5_8(VAL_) (((VAL_)*0xFF) / 0x1F)
@@ -9981,6 +9982,9 @@ extern "C" unsigned gfx_opengl_poll_gl_error(void); /* gfx_opengl.cpp */
 extern "C" void gfx_sdl_web_swap_buffers_begin(void); /* gfx_sdl2.cpp, PERF(FORK-130) */
 #endif
 extern "C" void gfx_run(Gfx* commands) {
+    /* FORK-094: a loading frame's uploads and its wait for the driver can take
+     * seconds on a slow machine; in play the stall watchdog keeps its 4 */
+    const PortSlowStepScope slow_step(portLateLoadActive() ? nullptr : "drawing a loading frame", 60);
     const std::chrono::steady_clock::time_point ge_run_t0 = std::chrono::steady_clock::now();
     g_PortGfxRunT0Us = portProfNow();
     struct GeRunTimer {
