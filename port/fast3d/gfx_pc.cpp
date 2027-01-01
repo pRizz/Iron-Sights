@@ -80,6 +80,8 @@ static const uint8_t *gfx_weapon_image(int item) { return portIconPixels(item); 
 
 #include "gfx_dxlu.inl"
 
+#include "port_modal.h" /* FORK-094: PortSlowStepScope */
+
 #include "gfx_combiner.inl"
 
 #include "gfx_texture.inl"
@@ -409,6 +411,9 @@ extern "C" unsigned long long g_PortGfxRunT0Us = 0; /* hitchlog.c: this frame's 
 extern "C" void gfx_sdl_web_swap_buffers_begin(void); /* gfx_sdl3.cpp, PERF(FORK-130) */
 #endif
 extern "C" void gfx_run(Gfx* commands) {
+    /* FORK-094: a loading frame's uploads and its wait for the driver can take
+     * seconds on a slow machine; in play the stall watchdog keeps its 4 */
+    const PortSlowStepScope slow_step(portLateLoadActive() ? nullptr : "drawing a loading frame", 60);
     const std::chrono::steady_clock::time_point ge_run_t0 = std::chrono::steady_clock::now();
     g_PortGfxRunT0Us = portProfNow();
     struct GeRunTimer {

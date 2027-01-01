@@ -28,6 +28,7 @@ typedef struct PortStallThread {
 typedef struct PortStallReport {
     const char *why;
     unsigned int seconds; /* since the game was launched */
+    char overdue[64]; /* a slow step past its time (port_modal.h), or "" */
     int count;
     PortStallThread threads[PORT_STALL_THREADS]; /* the main thread first */
 } PortStallReport;

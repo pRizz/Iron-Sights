@@ -9,6 +9,7 @@
 #include "game/chr.h"
 #include "game/chraction.h"
 #include "game/chrai.h"
+#include "game/model.h"
 #include "port_dead_bodies.h"
 #include "port_dead_bodies_audit.h"
 #include "port_state.h"
@@ -66,13 +67,41 @@ static s32 freeProps(void)
     return count;
 }
 
+/* The node after this one, with the model's own head in its file's slot. */
+static ModelNode *nextNode(Model *model, ModelNode *node)
+{
+    if ((node->Opcode & 0xFF) == MODELNODE_OPCODE_HEAD) modelApplyHeadRelations(model, node);
+    if (node->Child != NULL) return node->Child;
+    while (node != NULL && node->Next == NULL) node = node->Parent;
+    return node != NULL ? node->Next : NULL;
+}
+
+/* Records of the characters' models whose display list is not their file's.
+ * There are none unless something wrote over a record: the renderer would
+ * then run whatever the pointer names, and crash. */
+static s32 badLists(void)
+{
+    s32 i, bad = 0;
+    for (i = 0; i < g_NumChrSlots; i++)
+    {
+        Model *model = g_ChrSlots[i].model;
+        ModelNode *node = model != NULL ? model->obj->RootNode : NULL;
+        for (; node != NULL; node = nextNode(model, node))
+        {
+            if ((node->Opcode & 0xFF) != MODELNODE_OPCODE_DLCOLLISION) continue;
+            bad += modelGetNodeRwData(model, node)->DisplayListCollisions.gdl != node->Data->DisplayListCollisions.Primary;
+        }
+    }
+    return bad;
+}
+
 static void logStatus(void)
 {
     s32 fading, drawn, shots;
     const s32 kept = portDeadBodiesAuditCounts(&fading, &drawn, &shots);
-    fprintf(stderr, "[dead bodies] t=%d kept %d fading %d drawn %d; %d of %d chr slots free, %d of %d props free, stage bank %d bytes left, %d hits on kept bodies\n",
+    fprintf(stderr, "[dead bodies] t=%d kept %d fading %d drawn %d; %d of %d chr slots free, %d of %d props free, stage bank %d bytes left, %d hits on kept bodies, %d bad list pointers\n",
         g_GlobalTimer, kept, fading, drawn, chrGetNumFree(), g_NumChrSlots, freeProps(), portDeadBodiesStageProps() + portReinforcementsStageProps(),
-        (s32)mempGetBankSizeLeft(MEMPOOL_STAGE), shots);
+        (s32)mempGetBankSizeLeft(MEMPOOL_STAGE), shots, badLists());
 }
 
 /* GE_DEAD_BODIES_KILL_WITHIN: only a guard this near Bond, in game units. */
@@ -96,6 +125,22 @@ s32 portDeadBodiesAuditHidden(void)
     static s32 cached = -1;
     if (cached < 0) cached = envNumber("GE_DEAD_BODIES_HIDE") != 0;
     return cached;
+}
+
+/* GE_DEAD_BODIES_STAINS=1: a guard killed here is first stained on every part,
+ * head included, as a long fight would, so a run fills the stain store. */
+static void stain(ChrRecord *chr)
+{
+    extern void chrCreateBloodStain(Model *model, s32 hitpart, ModelNode *root, coord3d *pos);
+    static s32 stains = -1;
+    ModelNode *node;
+    coord3d pos = { 0.0f, 0.0f, 0.0f };
+    if (stains < 0) stains = envNumber("GE_DEAD_BODIES_STAINS") != 0;
+    if (!stains) return;
+    for (node = chr->model->obj->RootNode; node != NULL; node = nextNode(chr->model, node))
+    {
+        if ((node->Opcode & 0xFF) == MODELNODE_OPCODE_DLCOLLISION) chrCreateBloodStain(chr->model, 0, node, &pos);
+    }
 }
 
 /* The living guard nearest Bond dies as from a blast at Bond's feet. */
@@ -125,7 +170,9 @@ static void killNearest(void)
         }
     }
     if (best != NULL && within > 0.0f && bestDist > within * within) return;
-    if (best != NULL) chrlvExplosionDamage(best, &bond->pos, 4.0f, 0);
+    if (best == NULL) return;
+    stain(best);
+    chrlvExplosionDamage(best, &bond->pos, 4.0f, 0);
 }
 
 /* GE_DEAD_BODIES_STATE=S,L: a quick suspend point is written at tick S and

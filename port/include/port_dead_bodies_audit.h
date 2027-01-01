@@ -3,7 +3,8 @@
  * GE_DEAD_BODIES_LOG=1 prints the stage's level and pool sizes when it loads
  * and a status line every 5 seconds: bodies kept, fading and drawn, free
  * character slots and props, the stage bank's free bytes, and the hits that
- * Dead Bodies Shootable has recorded on kept bodies.
+ * Dead Bodies Shootable has recorded on kept bodies, and the character model
+ * records whose display list is no longer their file's, which must be 0.
  *
  * GE_DEAD_BODIES_KILL=N kills the living guard nearest Bond every N game
  * ticks, as an explosion would, so a soak fills a level with bodies without
@@ -12,6 +13,9 @@
  * only a guard within D game units of Bond, so the bodies lie around him
  * where they are drawn, and GE_DEAD_BODIES_KILL_SEEN=1 only a guard drawn
  * that frame, so they lie in view.
+ *
+ * GE_DEAD_BODIES_STAINS=1 stains a guard on every part before it kills him, so
+ * the blood store is full within seconds and kept bodies must give theirs up.
  *
  * GE_DEAD_BODIES_HIDE=1 keeps the bodies and draws none. Kept bodies change
  * nothing the game plays by, so two runs of one seed, with and without it,

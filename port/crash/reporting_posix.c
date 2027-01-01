@@ -176,11 +176,11 @@ static void addPools(sentry_value_t details)
 static sentry_value_t crashContext(const sentry_ucontext_t *context,
     sentry_value_t event, sentry_hint_t *hint, void *data)
 {
-    extern int current_menu, g_MainStageNum;
+    extern int current_menu, g_StageNum;
     extern unsigned int g_PortFramesPumped;
     (void)context; (void)hint; (void)data;
     sentry_value_t details = p_sentry_value_new_object();
-    p_sentry_value_set_by_key(details, "stage", p_sentry_value_new_int32(g_MainStageNum));
+    p_sentry_value_set_by_key(details, "stage", p_sentry_value_new_int32(g_StageNum));
     p_sentry_value_set_by_key(details, "menu", p_sentry_value_new_int32(current_menu));
     p_sentry_value_set_by_key(details, "frame", p_sentry_value_new_int32(g_PortFramesPumped));
     addPools(details);

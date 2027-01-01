@@ -2989,6 +2989,9 @@ s32 chrpropInitializeNewChunkForRoom(s32 room, s32 prevblock)
 #ifdef DEBUG
     osSyncPrintf("newblockforroom: no free blocks!\n");
 #endif
+#ifndef TARGET_N64
+    portPoolExhausted("room prop blocks", sizeof(struct roomproplistblock)); /* FORK-146: nothing finds the prop in this room */
+#endif
     return -1;
 }
 

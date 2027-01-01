@@ -315,7 +315,7 @@ def check(image: Path, build: Path, output_folder: Path) -> dict:
         assert b'"type":"attachment"' not in plain.replace(b" ", b""), "the event carries an attachment"
         assert event["level"] == "fatal" and event["release"].startswith("iron-sights@"), event["release"]
         assert "crash test: 20 now, 30 peak of 100 bytes, 1 refused" in event["extra"].pop("pools"), event["extra"]
-        assert event["extra"] == dict(stage=-1, menu=-1, frame=0), event["extra"]
+        assert event["extra"] == dict(stage=90, menu=-1, frame=0), event["extra"]
         assert event["tags"]["architecture"] == "aarch64", event["tags"]
         image_entry = game_image(event, uuid)
         for later in events[1:]:

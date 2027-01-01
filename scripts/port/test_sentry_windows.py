@@ -98,6 +98,16 @@ def check_stall(event):
             assert address - base == int(line.split("+")[1], 16) < image["image_size"], (thread["name"], line)
 
 
+def check_slow_step(event):
+    """A slow step within its own time is no freeze: the game lived through 9 s of one. A second
+    step that never returned was reported once its 4 s were over, by name."""
+    extra = event["extra"]
+    assert event["logger"] == "watchdog" and extra["why"] == "frames frozen", extra
+    assert 13 <= extra["seconds"] < 40, extra  # 9 s of the first step, then the second's 4
+    assert extra["overdue"].startswith("testing a stuck step, ") and extra["overdue"].endswith(" s of 4"), extra
+    assert extra["stuck"] == "main", extra
+
+
 def remove_when_released(path, seconds=20):
     """Delete a program that may still run: Sentry's helper, sentry-crash.exe, leaves only when it
     next looks for the game, seconds after the stall watchdog ended it."""
@@ -127,7 +137,7 @@ def check(package, build, output):
     cases = []
     try:
         for name in ("enabled", "optout", "missing-sdk", "override-off", "healthy", "toggle-off", "readonly-toggle-off", "watchdog",
-                     "null-call", "null-call-thread"):
+                     "slow-step", "null-call", "null-call-thread"):
             directory = output / name
             directory.mkdir(exist_ok=True)
             if package:
@@ -155,6 +165,8 @@ def check(package, build, output):
                 arguments = ["--test-crash-reporting-optout"]
             if name == "watchdog":
                 arguments = ["--test-stall-reporting"]
+            if name == "slow-step":
+                arguments = ["--test-stall-slow-step"]
             if name.startswith("null-call"):
                 arguments = ["--test-crash-" + name]
             overrides = {"GE_CRASH_REPORTING": "0"} if name == "override-off" else {}
@@ -164,18 +176,20 @@ def check(package, build, output):
                 while len(server.envelopes) == before and time.monotonic() < deadline:
                     time.sleep(0.05)
             count = len(server.envelopes) - before
-            assert count == (1 if name in ("enabled", "watchdog", "null-call", "null-call-thread") else 0), (name, count)
+            assert count == (1 if name in ("enabled", "watchdog", "slow-step", "null-call", "null-call-thread") else 0), (name, count)
             if name == "watchdog":
                 check_stall(json.loads(server.envelopes[-1].split(b"\n")[2]))
                 (output / "stall.envelope").write_bytes(server.envelopes[-1])
                 assert "ge: STALL thread ge-render" in crash_log(directory).read_text()
+            if name == "slow-step":
+                check_slow_step(json.loads(server.envelopes[-1].split(b"\n")[2]))
             if name.startswith("null-call"):
                 check_fault(json.loads(server.envelopes[-1].split(b"\n")[2]), name, exe)
             if arguments[0].startswith("--test-crash-"):
                 assert code != 0, (name, code)
                 assert crash_log(directory).is_file(), name
             else:
-                assert code == (3 if name == "watchdog" else 0), (name, code)  # the watchdog's own exit
+                assert code == (3 if name in ("watchdog", "slow-step") else 0), (name, code)  # the watchdog's own exit
             if name == "optout":
                 assert not (directory / "Data/CrashReports/cache/old.envelope").exists()
             if name == "toggle-off":

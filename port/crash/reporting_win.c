@@ -7,6 +7,7 @@
 #include <stdint.h>
 #include <string.h>
 #include "port_crash.h"
+#include "port_modal.h"
 #include "port_pools.h"
 #include "port_buildinfo.h"
 #include "port_build_arch.h"
@@ -124,10 +125,10 @@ static void addPools(sentry_value_t details)
 /* Where the game was: every report's extra data starts with these. */
 static sentry_value_t gameDetails(void)
 {
-    extern int current_menu, g_MainStageNum;
+    extern int current_menu, g_StageNum;
     extern unsigned int g_PortFramesPumped;
     sentry_value_t details = p_sentry_value_new_object();
-    p_sentry_value_set_by_key(details, "stage", p_sentry_value_new_int32(g_MainStageNum));
+    p_sentry_value_set_by_key(details, "stage", p_sentry_value_new_int32(g_StageNum));
     p_sentry_value_set_by_key(details, "menu", p_sentry_value_new_int32(current_menu));
     p_sentry_value_set_by_key(details, "frame", p_sentry_value_new_int32(g_PortFramesPumped));
     return details;
@@ -306,6 +307,7 @@ static DWORD WINAPI reportStallWorker(void *argument)
     p_sentry_value_set_by_key(details, "stuck", p_sentry_value_new_string(report->threads[stuck].name));
     p_sentry_value_set_by_key(details, "why", p_sentry_value_new_string(report->why));
     p_sentry_value_set_by_key(details, "seconds", p_sentry_value_new_int32((int32_t)report->seconds));
+    if (report->overdue[0]) p_sentry_value_set_by_key(details, "overdue", p_sentry_value_new_string(report->overdue));
     for (int i = 0; i < report->count; i++) addStallThread(event, details, &report->threads[i], i == stuck);
     addPools(details);
     p_sentry_value_set_by_key(event, "extra", details);
@@ -381,6 +383,21 @@ __attribute__((noinline)) static void testStallMain(void)
     for (;;) Sleep(1000);
 }
 
+/* --test-stall-slow-step: a slow step longer than the watchdog's patience but
+ * within its own time, which must not end the game, then one that never
+ * returns, which must, once its time is over. */
+__attribute__((noinline)) static void testStallSlowStep(void)
+{
+    extern unsigned int g_PortFramesPumped;
+    g_PortFramesPumped = 1;
+    int step = portSlowStepBegin("testing a slow step", 30);
+    Sleep(9000);
+    portSlowStepEnd(step);
+    portConLogf("ge: slow step test: still running after 9 s\n");
+    portSlowStepBegin("testing a stuck step", 4);
+    for (;;) Sleep(1000);
+}
+
 int portCrashTestMode(int argc, char **argv)
 {
     int wanted = 0;
@@ -395,6 +412,7 @@ int portCrashTestMode(int argc, char **argv)
             portConLogf("ge: intentional stall test active=%d\n", sActive);
             testStallMain(); /* the watchdog ends the process */
         }
+        if (!strcmp(argv[i], "--test-stall-slow-step")) testStallSlowStep();
         if (!strcmp(argv[i], "--test-crash-reporting") || !strcmp(argv[i], "--test-crash-reporting-optout")) {
             if (!strcmp(argv[i], "--test-crash-reporting-optout")) portCrashOptionSet("crash_reporting", 0);
             portConLogf("ge: intentional crash reporting test active=%d release=iron-sights@%s\n", sActive, PORT_BUILD_SHA);

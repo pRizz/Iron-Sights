@@ -29,11 +29,14 @@ extern s32 getPlayerCount(void);
 extern s32 get_is_ramrom_flag(void);
 extern PropRecord *getCurrentPlayerProp(void);
 extern u32 g_PortHwChrsTicked;                                      /* chr.c */
-extern bool sub_GAME_7F04B590(ModelFileHeader *header, ModelNode *node); /* propobj.c */
+extern void sub_GAME_7F050DE8(Model *model);                       /* propobj.c: frees a model's stains */
+extern s16 word_CODE_bss_8007A0F0;                                 /* vtxstore.c: the stain store's free vertices */
 
 /* Slots the tables cover: Reinforcements' own bound, which already allows for
  * every body slot. A character past it is never kept. */
 #define TABLE_SLOTS PORT_REINFORCEMENTS_MAX_SLOTS
+
+#define HEAD_SLOT 4 /* the head's place among a guard body's Switches, as chr.c reads it */
 
 /* BODY_LEAVING is the one tick between the two halves of keeping a body: what
  * scripts can see is done in the action tick that would have freed it, and
@@ -341,36 +344,26 @@ s32 portDeadBodiesShotStops(ChrRecord *chr)
     return FALSE;
 }
 
-/* Give a body's stained vertex copies back to the store: sub_GAME_7F050DE8's
- * walk, without its reset of the model's switches. */
+/* Give a body's stained vertex copies back to the store, with the walk Rare
+ * frees a character's stains with. Guards share their body's file, and a walk
+ * puts the model's own head into the file's head slot as it goes: without
+ * that it meets the head of whichever guard was walked last, and writes that
+ * head's vertices over this one's records, its display list pointer among
+ * them (FORK-114). This runs while a shot is being dealt out, and the shot's
+ * other hits find their records through the heads' parents, so those go back
+ * as they were. */
 static s32 freeBlood(Model *model)
 {
-    ModelFileHeader *header = model->obj;
-    ModelNode *node = header->RootNode;
-    s32 freed = 0;
-    while (node != NULL)
-    {
-        if ((node->Opcode & 0xFF) == MODELNODE_OPCODE_DLCOLLISION)
-        {
-            union ModelRoData *rodata = node->Data;
-            union ModelRwData *rwdata = modelGetNodeRwData(model, node);
-            if (rwdata->DisplayListCollisions.Vertices != rodata->DisplayListCollisions.Vertices
-                && sub_GAME_7F04B590(header, node) != 0)
-            {
-                sub_GAME_7F09C044(rwdata->DisplayListCollisions.Vertices);
-                rwdata->DisplayListCollisions.Vertices = rodata->DisplayListCollisions.Vertices;
-                freed++;
-            }
-        }
-        if (node->Child != NULL)
-        {
-            node = node->Child;
-            continue;
-        }
-        while (node != NULL && node->Next == NULL) node = node->Parent;
-        if (node != NULL) node = node->Next;
-    }
-    return freed;
+    ModelNode *slot = model->obj->Switches[HEAD_SLOT];
+    ModelFileHeader *head = slot != NULL ? modelGetNodeRwData(model, slot)->HeadPlaceholder.ModelFileHeader : NULL;
+    ModelNode *first = head != NULL ? head->RootNode : NULL;
+    ModelNode *parent = first != NULL ? first->Parent : NULL;
+    ModelNode *node;
+    const s32 before = word_CODE_bss_8007A0F0;
+
+    sub_GAME_7F050DE8(model);
+    for (node = first; node != NULL; node = node->Next) node->Parent = parent;
+    return word_CODE_bss_8007A0F0 > before;
 }
 
 /* The stain store is full: the oldest kept body that still has a stain gives

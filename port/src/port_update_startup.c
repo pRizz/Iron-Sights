@@ -20,6 +20,7 @@
 
 #include "port_buildinfo.h"
 #include "port_console.h"
+#include "port_modal.h"
 #ifdef __APPLE__
 #include "port_macos.h"
 #endif
@@ -358,6 +359,8 @@ void portUpdateAppRestart(void)
     /* lstrlenW and lstrcpyW: windows.h declares them, while the game's
      * string.h shadows the C library's wide-string functions. */
     wchar_t *copy = malloc(((size_t) lstrlenW(line) + 1) * sizeof(wchar_t));
+    /* FORK-094: an antivirus may read the new program before Windows starts it */
+    const int step = portSlowStepBegin("starting the updated game", 60);
 
     memset(&startup, 0, sizeof(startup));
     startup.cb = sizeof(startup);
@@ -368,10 +371,12 @@ void portUpdateAppRestart(void)
             CloseHandle(process.hThread);
             CloseHandle(process.hProcess);
             portUpdateAppNote("restarted into the installed build");
+            portSlowStepEnd(step);
             exit(0);
         }
     }
     portUpdateAppNote("cannot restart (error %lu); open Iron Sights again", (unsigned long) GetLastError());
+    portSlowStepEnd(step);
     exit(1);
 #else
     char *path = sEnv.appimage != NULL ? sAppImage : sExePath;

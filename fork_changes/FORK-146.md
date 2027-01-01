@@ -1,10 +1,11 @@
 # FORK-146 — Frame pools that grow, and one report of how full every pool is
 
 **Status:** Implemented 2026-12-26. The first form, a larger buffer that left
-things out when nearly full, fixed a crash on the render thread
-(`gfx_run_dl`) that players met with many guards in view. The same day the
-buffer was made to grow instead, and the pool report reached every build and
-the crash reports.
+things out when nearly full, fixed an overflow that crashed the render thread
+with many guards in view. The same day the buffer was made to grow instead,
+and the pool report reached every build and the crash reports. The overflow
+was first taken for the cause of the players' `gfx_run_dl` reports; it was not
+(see The fault).
 
 **Inherited behaviour:** every frame's drawing commands go into one half of a
 buffer whose size comes from the stage's `-mgfx` token, and its vertices,
@@ -25,11 +26,12 @@ the next frame while the render thread still reads the commands, so vertices
 are run as commands. A 64-bit build stopped with a named error instead
 (`portLp64PoolFatal`).
 
-- In Sentry this is the group `gfx_run_dl`: 15 reports from 11 players by
-  2026-12-26, all 32-bit Windows. In five of the six addresses read, the bad
-  address is a level's ROM offset plus an exact grey vertex colour. The
-  reports do not say which settings were on, so that each has this cause is
-  inferred from that match and the runs below, not shown for each report.
+- Corrected 2027-01-01: this is not what players reported. The Sentry group
+  `gfx_run_dl` (15 reports by 2026-12-26) went on after the change, with six
+  reports from five players on builds that have it and every pool well under
+  half full. Their cause was Visual Dead Bodies Kept writing over a model's
+  display list pointer ([FORK-114](FORK-114.md)). The overflow was a fault of
+  its own, found by the runs below; no report is known to come from it.
 - Reproduced on the build before the change with `render_thread=1`: two
   Archives runs (with and without Enemy Boxes) ended in `Unknown GBI opcode
   0x99` and `0x98` within 30 seconds; the same runs that stayed inside the
@@ -78,6 +80,19 @@ how many requests it refused.
 No setting. Harness switches: `GE_DYN_FIRST=KB` makes each half start
 smaller, so that ordinary play grows it, and `GE_DYN_MAX_BLOCKS=N` lowers
 the ceiling.
+
+**The list of props near a place** (2027-01-01). `roomGetProps` lists every
+prop in the rooms around a point, for collision, line of sight, explosions and
+guards' movement. The inherited list has 512 places and nothing checks its
+end, though a stage has 600 props and Reinforcements (FORK-081) adds up to
+960; guns dropped in one area passed it and wrote over the room tables behind
+it. A prop is listed once, so the list now has a place for every prop there
+can be (`chrai.h`, 23 KB) and cannot overflow. It is sized for the heaviest
+level at every level, because it is made before a stage knows its
+Reinforcements share. The 256 blocks that say which props a room holds stay as
+they were: the same fights used at most 109. Their use is now in the pool
+report (`room prop blocks`), and running out of them, which the original
+leaves unsaid, is logged.
 
 **The stress test.** [`pool_stress.py`](../scripts/port/pool_stress.py)
 ([guide](../scripts/port/pool_stress.md)) plays every level and arena with
@@ -160,6 +175,17 @@ in `port/crash` and `port/src/main.c`; hooks in `src/game/dyn.c`,
   ceiling a fight that needs vertices for something that must be drawn stops
   with the named error `Frame data buffer exhausted`. A real level gets there
   only with under 4 MB of its 64 MB bank left; the fullest left 57 MB.
+
+**Validation of the prop list (2027-01-01, hidden 32-bit runs):** Facility
+with `reinforcements=5` forced and sent every 10 ticks and
+`GE_DEAD_BODIES_KILL=10` leaves hundreds of guns in one area. Before the
+change it crashed near tick 4,800, with bodies kept or not, in whatever next
+read the tables behind the list; a temporary counter read 531 props in one
+query just before. After it, three runs (no body kept, 100 kept, 100 kept and
+stained) played their 9,000 ticks, with 960 to 1,160 props in use. The stress
+test played its 66 runs with no failure; `room prop blocks` came to 30% at
+most (Archives). The list is filled as before, so nothing was timed, and no
+64-bit game was played with it.
 
 **Cost:** no triangle and no draw call. The counts added for the stress test
 are read every 15th frame and were not timed. The smoke benchmark (hidden runs, i7-10870H

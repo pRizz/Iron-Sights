@@ -35,6 +35,7 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include "port_modal.h" /* FORK-094: a stage's load is a slow step */
 #include "port_pools.h" /* LP64-004: the pool reports' limit is a stage's */
 #ifdef _WIN32
 #include <windows.h>
@@ -51,6 +52,7 @@ static int sLateHidden;           /* the stage's frames drawn but not shown so f
 static int sLateThisHidden;       /* the frame being presented was kept off the screen */
 static int sLateInit, sLateWarnUs, sLateWarnLines;
 static FILE *sLateFile;
+static int sLateStep = -1;        /* the stall watchdog's slow step for the load (main thread) */
 
 extern void portHitchNote(int cat, unsigned long long us);
 
@@ -100,6 +102,8 @@ void portLateLoadStageBegin(void)
     sLateActive = 0;
     sLateReady = 0;
     sLateWarnLines = 0;
+    portSlowStepEnd(sLateStep);
+    sLateStep = portSlowStepBegin("loading a stage", 60);
     portPoolStageBegin();
 }
 
@@ -108,6 +112,8 @@ void portLateLoadStageReady(void)
 {
     sLateHidden = 0;
     sLateReady = 1;
+    portSlowStepEnd(sLateStep);
+    sLateStep = -1;
 }
 
 int portLoadAheadPart(int part);

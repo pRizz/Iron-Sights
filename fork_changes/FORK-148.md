@@ -19,8 +19,7 @@ UPS-007, upstream's Menus and options commit, done there with the owner's
 play (2026-12-31), UPS-008, upstream's Gameplay commit, done there with the
 owner's play (2026-12-31), UPS-009, upstream's Co-Op and split screen
 commit, done there with the owner's play waived (2027-01-01), UPS-010,
-upstream's Multiplayer commit, in progress there by
-[its plan](../scripts/port/upstream_1_1_0_ups_010.md) (2027-01-01), and
+upstream's Multiplayer commit, done there (2027-01-01), and
 UPS-011 at "Not started". `main` holds none of upstream's 1.1.0 code. One of the plan's first nine questions had
 no recommendation and is still open (below); the owner's tenth decision
 came out of the probes.
@@ -826,7 +825,31 @@ The merge commit is `8740d4dc`, with `61c7ebff` after it.
   too: one view of 108 repeats with 58 pixels off by one step of 255. With
   that let pass, 0 of 146 cells changed. The check is not mended.
 
-**Sources:** `scripts/port/upstream_1_1_0_ups_009.md`,
+**UPS-010 (upstream's Multiplayer commit), done on the branch on 2027-01-01**
+([its plan](../scripts/port/upstream_1_1_0_ups_010.md)). The owner asked for
+the plan and its work in one go; their play is offered. The merge commit is
+`c6c27a6f`.
+
+- King of the Hill, Pad Intentions, Capture the Flag and Swop 'n' Pop play at
+  two to four players, with up to four teams and mirrored arenas, at both
+  widths.
+- A mirrored level is undone at 64 bits without writing to tables that the
+  stage's memory has already given back (FORK-089).
+- The fork's weapon strip calls the carried flag Flag (FORK-009), and a swap
+  of bodies takes Damage Cooldown's and Ammo Pickups' counts along (FORK-044,
+  FORK-143).
+- Upstream's Cheats page replaces seven saved cheat switches. It lasts until
+  the game is closed, and does not pause achievements (FORK-136).
+- The new pages work by pad, mouse and touch (FORK-028).
+- The branch has no stand-in for a later commit any more, and no carried menu
+  code.
+- The branch had drawn every object with a black tint since UPS-002, by a
+  stand-in of upstream's. This commit's own function puts it right. But for
+  that, one player's game is identical before and after the merge in all 38
+  play cases, in state, pictures and sound, and its frames cost the same.
+
+**Sources:** `scripts/port/upstream_1_1_0_ups_010.md`,
+`scripts/port/upstream_1_1_0_ups_009.md`,
 `scripts/port/upstream_1_1_0_ups_008.md`,
 `scripts/port/upstream_1_1_0_ups_007.md`,
 `scripts/port/upstream_1_1_0_ups_006.md`,
