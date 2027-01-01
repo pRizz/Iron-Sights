@@ -248,6 +248,16 @@ three minutes and passes.
 | Linux aarch64 | The gate and its checks pass; all 44 cases match the Mac's game |
 | CI on the branch | Passes at `f572e2af`: gate, link, harnesses and the Mac's tests |
 
+**After the record, `main` was merged in** (`9935751a`). It brought the slow
+steps of the freeze watchdog, the longer list of props near a place and the
+fix to dead bodies' blood. The first two met upstream's own changes: the
+watchdog sits in `crash_handlers.c` on the branch, and upstream's check of the
+list's end stays beside the longer list. Both Windows games build, their crash
+report tests pass, and the gate and CI pass. All 44 cases play as they did
+before that merge, at both widths. The pool stress was run again; FORK-146 on
+the branch has its figures. The Mac, Apple TV and browser games were not built
+again after it, beyond CI's Mac tests.
+
 **Not checked:** how the modes feel with people, and two or more real
 controllers at once. The Linux packages were not rebuilt.
 
