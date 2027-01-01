@@ -470,13 +470,11 @@ written to them; do not reopen them without the owner.
    (UPS-003, UPS-004) before upstream's next commit is taken, so that each
    later stage is checked everywhere. Not taken: all nine commits on 32-bit
    Windows first, with the rest restored once.
-8. **Open: upstream's new settings and achievements.** Whether License to
-   Kill and Dark LTK, Cheat Hints, Skip Intro and the multiplayer Cheats
-   page are looked at for fair play although they are not the fork's
-   settings. The plan made no recommendation, so the acceptance settles
-   nothing here. It is the RetroAchievements plan's question and the
-   owner's, and it is asked again in UPS-007's and UPS-008's plans, before
-   either stage's settings reach a release.
+8. **Upstream's new settings and achievements, closed but for one page.**
+   License to Kill, Dark LTK, Cheat Hints and Skip Intro do not pause
+   achievements (UPS-007). Train Patch and Cutscene Actions do, and none of
+   the other Tweaks and Fixes does (UPS-008; both accepted on 2026-12-31).
+   The multiplayer Cheats page is asked about in UPS-010's plan.
 9. **Stock builds for benchmarks:** the benchmark tools' stock build stays
    at 1.0.2b and gains a 1.1.0 build beside it, so that earlier figures
    still compare. The version the fork shows after the merge is settled in
@@ -526,7 +524,7 @@ mark a milestone done without it.
 | UPS-005 | Done on the branch (2026-12-30): merged, checked and built on every platform, with the owner's play on Windows x64 | [Its plan](upstream_1_1_0_ups_005.md). Accepted with its recommendations. HD Font and the fork's Fonts work side by side, and a damaged font file is refused. Pictures without font files, fences and shot glass are the same before and after, and the cost is inside the runs' range. The 64-bit checks and the branch's CI pass. The owner played the x64 game and found it good; the fast watch raise they met again is the original game's own, the same on `main`. Not seen: HDR Paper White on an HDR picture and VRR on a VRR display. The Vulkan renderer is taken and built nowhere. Next: UPS-006's plan. |
 | UPS-006 | Done on the branch (2026-12-30): merged, checked and built on every platform, with the owner's play on Windows x64 | [Its plan](upstream_1_1_0_ups_006.md), accepted with its recommendations. On the branch at `ced19cc0`: `002c4b4a` is merged, a DualSense's triggers have one owner at a time, rumble lasts as long at every frame rate, and the gyro's While Aiming works with Aim Down Sights. The owner played it with a DualSense and found no fault. Every platform builds and passes its checks, and the branch's CI passes. Not seen: an Xbox pad, and gyro, touchpad and lights on the Mac and Apple TV. Next: UPS-007's plan. |
 | UPS-007 | Done on the branch (2026-12-31): merged, checked and built on every platform, with the owner's play on Windows x64 | [Its plan](upstream_1_1_0_ups_007.md), accepted with its recommendations. On the branch at `bf307e85`: `d3a70df8` is merged, the fork's pages are on upstream's six menu files, and the carried menu code is gone but for the multiplayer set-up (UPS-010). The Achievements and Updates rows, missing on the branch since UPS-002, are back. Every page was compared with `main`'s and walked by pad, keyboard, mouse and touch. Every platform builds and passes its checks. The owner tried most of its list and all of it worked. Next: UPS-008's plan. |
-| UPS-008 | Plan drafted (2026-12-31), waiting for the owner | [Its plan](upstream_1_1_0_ups_008.md). The smallest merge so far, with three conflicts, and the one that changes play: guards' scripts run half as often, a repair of a fault in the published game. It asks the owner about that, the slower automatic fire, the Shoot-Through Fix's starting value and which settings pause achievements. |
+| UPS-008 | Merged and checked on every platform (2026-12-31), waiting for the owner's play | [Its plan](upstream_1_1_0_ups_008.md), accepted with its recommendations. On the branch at `11274764`: `01e739bd` is merged and guards' scripts run half as often, at the N64's pace, proved to be the only change to play. Train Patch and Cutscene Actions pause achievements, and scenarios that cannot be played yet are greyed. Every platform builds and passes its checks. Next: the owner's play, then UPS-009's plan. |
 | UPS-009 | Not started | |
 | UPS-010 | Not started | |
 | UPS-011 | Not started | |
