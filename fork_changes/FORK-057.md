@@ -100,3 +100,12 @@ of the gate and of two shot panes, one pixel of one frame differs. The
 mesh is clear between its wires, without black boxes. So on OpenGL here the
 two changes alter no picture found; the flicker upstream mends was not seen
 in either build.
+
+**On the `upstream-1.1.0` branch (FORK-148, UPS-010, 2027-01-01):** Statue,
+an arena since upstream's Multiplayer commit, made three cut-out shaders the
+first time they were drawn, a stall of 85 ms about 21 seconds into a hidden
+match with the owner's settings (a plain match and King of the Hill alike).
+They are `020d020d0108818a 08000013`, `020d020d010c818a 08000013` and
+`020d020d010c818a 08000513`, now in `tools/shaders_base.txt`. With the new
+list the same two matches log no late shader, and no frame after the load is
+over 18 ms.
