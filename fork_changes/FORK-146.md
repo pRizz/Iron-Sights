@@ -208,4 +208,8 @@ added to the report, which `lp64_budgets.txt` does not list (FORK-089).
 On the `upstream-1.1.0` branch (FORK-148, UPS-009, 2026-12-31) a level is
 played a fourth way, `coop`: four Co-Op players, each with a whole frame of
 the mission drawn in their quarter, wander and fire with every stress setting
-on.
+on. All 86 runs end with no frame over its memory. One pool
+passed 75%: the trigger hand's gun room, 80% in Facility. It holds one model
+at a time, the button-pressing hand or the watch laser, each at most 35,936
+of 45,008 bytes, in a solo mission as well, so `pool_stress_reviewed.txt`
+allows it 80%.

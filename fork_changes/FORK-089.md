@@ -821,3 +821,21 @@ The libm pairs were set again: pacing guards' scripts (FORK-148) changes the
 simulation of every single-player case, so libm's rounding parts the widths
 in other cases and at other ticks. The same commit's ordinary comparison
 builds, on the in-tree maths, are what removes each difference.
+
+**UPS-009 Task 6 on the same branch (2026-12-31):** upstream's Co-Op commit
+added six pointer casts in `src/game/bondview2.c` that failed at 64 bits, now
+mended. The gate compiles 457, 579 and 532 files with 0 failed, and 457 and
+579 on aarch64. `scripts/port/lp64_overlays_reviewed.txt` takes eight lines:
+seven text strings on Co-Op's watch (`port/src/menu_coopwatch.c`) and the walk
+of a teammate's keys (`src/game/bondinv.c`).
+
+`scripts/port/lp64_equiv_cases.py` has a new set, `coop`, with one case at two
+players and one at four. With it 40 cases run, twice each. Every
+run agrees with itself. i686 and x86_64 are identical in all 40 in state,
+pictures and sound, the 38 older ones also without pictures and with
+`--profile all`, and so are aarch64 and the Mac under the default profile. The
+libm pair differs only as recorded.
+
+The browser's linker refused a call that every other build accepted:
+`gunRequestHandWeaponChange` had no prototype in `menu_coopwatch.c`, and
+wasm-ld compares a call's signature with the definition's.
