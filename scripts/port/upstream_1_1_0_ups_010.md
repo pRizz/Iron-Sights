@@ -6,9 +6,10 @@ upstream's commit `3263c03d`, "Multiplayer: new modes, teams, mirrored
 arenas", on the `upstream-1.1.0` branch. It follows
 [UPS-009](upstream_1_1_0_ups_009.md).
 
-**Status:** accepted in advance (2027-01-01): the owner asked for the plan
-and its work in one go. Its recommendations are what is carried out. The plan
-was measured on the branch with the merge made and not yet committed.
+**Status:** done on the branch (2027-01-01), with the owner's play offered.
+It was accepted in advance: the owner asked for the plan and its work in one
+go, and its recommendations are what was carried out. The plan was measured
+on the branch with the merge made and not yet committed.
 
 **What the measuring found** ([What was measured](#what-was-measured)): the
 merge is small and every new mode already runs. Five things need the fork's
@@ -138,3 +139,125 @@ Each is the recommendation, taken as accepted.
    container; CI on the branch, started by hand.
 7. **The record.** This file, the inventory, the status row, FORK-148 and
    what is left for UPS-011. The owner's play is offered.
+
+## What was done
+
+On the branch: the merge commit `c6c27a6f`; `687ea8d4`, the new modes in the
+width comparison and the pool stress test; `95b25658`, a declaration the
+link check refused and a test's stand-ins; `ce855130`, the touch audit;
+`f572e2af`, the stress test's figures; and `1f25b6fd`, four lines for the
+comparison of the system's maths.
+
+**Task 1, the merge.** The five conflicts are settled as the plan's table
+says. Both Windows games build, the 32-bit one with no warning. Undoing a
+mirrored level at 64 bits touches only the level file's own portal corners,
+and the room drawing lists are turned by their own word size. `port_pending.c`
+and `ups_menus_mpsetup.c`, the last stand-ins and the last carried menu code,
+are gone.
+
+**Task 2, the fork's features.**
+
+| Feature | Now |
+|---|---|
+| The carried flag | The strip calls it Flag (FORK-009) |
+| Damage Cooldown, Ammo Pickups | Follow the body at a swap, by test (FORK-044, FORK-143) |
+| The seven old cheat switches | Gone. An old settings file with them on starts as usual, and they do nothing |
+| You Only Live Twice | An old saved set-up with it loads as Normal with two lives |
+| Reset Settings | Leaves the Cheats page alone; closing the game clears it (FORK-103) |
+| Achievements | Not paused by the Cheats page, which acts only with two or more players (FORK-136) |
+| Aim assist | Follows Auto-Aim's own choice of targets in a team match, four teams included |
+
+That last row corrects the plan: outside Co-Op the original's Auto-Aim does
+not skip teammates, and neither does the fork's aim assist. Both stay so.
+
+**Task 3, matches.** In hidden runs with every player driven by a script:
+
+- **Every mode** was played at two, three and four players over ten arenas,
+  five of them mirrored, in the 32-bit game. The 64-bit one played the same,
+  two of them only in the comparison below. None crashed.
+- **The flag** was taken, struck with, aimed with, dropped at a death, sent
+  home after about five seconds on the floor, captured and scored.
+- **Statue and Cradle** play with four players.
+- **Mirrors:** Facility and Dam were loaded in turn, mirrored, twice in one
+  sitting at both widths, so each mirror was undone and made again. The level
+  check counts the same each time, and the same as in the plain level.
+- **Names above players** draw with four players.
+
+**Task 4, the pages.** Random Arenas, Music, Cheats and the head row were
+worked by pad and, in Chrome, by touch. The mouse moves the same cursor. What
+Random Arenas leaves out is saved and read back, and with every arena out
+Random picks from all of them. A Capture the Flag set-up with four teams was
+saved and loaded.
+
+**Task 5, one player is unchanged, but for a fault put right.** The 38 play
+cases were run twice each on the game before the merge and after it. State
+and sound are identical in all of them. The pictures differed in all of them,
+by one thing: the tint of objects. Upstream's Core commit came with a stand-in
+that gave every object a black tint in place of its room's, and the branch had
+drawn them so since UPS-002. Upstream's own function, which this commit
+brings, passes the room's tint on. With the old stand-in corrected to do the
+same, all 100 streams that can be judged are identical: state, pictures and
+sound. The published game never had the fault.
+
+Dam, Facility and Jungle load the same things late as before.
+
+The smoke benchmark, hidden on the laptop with three runs a build, puts every
+average within the runs' own range, with the same draw calls:
+
+| Scene | Before, fps | After, fps | Draw calls |
+|---|---|---|---|
+| Cradle, a fight | 627 | 605 | 238 |
+| Dam, a walk | 716 | 712 | 125 |
+| Temple, four players | 480 | 480 | 155 |
+
+Those are the default settings. Two figures came near the range: Cradle here,
+and Temple at 7% slower with the matched ones. Both were run again with the
+builds in the opposite order, five and six times: Cradle 623 before and 625
+after, Temple 1,081 and 1,077. In the profiles of those two scenes no
+function of the game grew by more than 0.03 ms a frame.
+
+The hand gallery's 146 cells are the same before and after, with its repeat
+check let off one view as in UPS-009. The new modes make no shader during
+play that a plain match does not.
+
+**Task 6, 64 bits and the other platforms.** The gate compiles 463, 585 and
+538 files with 0 failed and its other checks pass. All 75 harnesses pass.
+The two widths play all 44 cases the same, without pictures, with them and
+with every setting on. The pair of builds on the system's own maths functions
+differs only where that was recorded, with four lines added for the two Co-Op
+cases, which that pair had not played before.
+
+The comparison gained four cases, one for each mode. Capture the Flag did not
+repeat itself at first: a match draws its flags' bases by the host's clock, so
+the case names them.
+
+The pool stress plays each of the six multiplayer arenas three ways, two of
+them new. In 98 runs no pool passed its limit, and the new ways are the
+fullest in none. Jungle in Co-Op first ran into the run's time limit, with the
+laptop busy; alone it ends in
+three minutes and passes.
+
+| Platform | Result |
+|---|---|
+| Windows x64 | Builds; all 20 missions load and run, hidden |
+| Mac | Builds; 73 harnesses pass, 2 skipped by name; mission smoke 20 of 20 |
+| Apple TV simulator | Builds, starts, no ROM in the app; mission smoke 19 of 20. Frigate drew 29 pictures where the check asks for 30, as in earlier stages |
+| Browser | Builds; the pause check, eight audits in Chrome (one new, the set-up pages by touch) and 320 unit tests pass |
+| Linux x86_64 | Builds and starts; all 61 play cases pass (missions and menus) |
+| Linux 32-bit | Builds and starts; all 54 mission cases and 7 menu cases pass |
+| Linux aarch64 | The gate and its checks pass; all 44 cases match the Mac's game |
+| CI on the branch | Passes at `f572e2af`: gate, link, harnesses and the Mac's tests |
+
+**Not checked:** how the modes feel with people, and two or more real
+controllers at once. The Linux packages were not rebuilt.
+
+**Left for UPS-011:** upstream's release commit, the baseline, the version the
+fork shows, and the landing.
+
+## For the landing
+
+Each gets its `WHATS_NEW.md` line then: the four new modes, up to four teams,
+mirrored arenas, Statue and Cradle as arenas, Random Arenas, the Music page,
+the head picker, names above players, the Cheats page whose switches last
+until the game is closed (which replaces seven saved ones), and You Only Live
+Twice as a saved set-up.
