@@ -186,7 +186,8 @@ of scope" call now notes that the owner lifted it for this plan.
   `stage: -1`: the reporters and `crash.log` read `g_MainStageNum`, the stage
   asked for next, which is -1 in play. They now read `g_StageNum`, the one
   loaded, on Windows, Linux and macOS. A freeze made on Dam now reports stage
-  33.
+  33. A crash before launch gives 90, the title screen, which the Linux and
+  macOS crash tests now expect.
 - *Profiler.* At 64 bits `port_profile.c` compiles a stand-in that says
   `GE_PROFILE` is not available yet (WIN64-003); it tests `_WIN64`, since
   `bench/stock.py` compiles the file into stock trees.
