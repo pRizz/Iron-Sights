@@ -1,6 +1,6 @@
 # Browser runtime bring-up
 
-The root CMake project now compiles both a headless Wasm core and an SDL2/WebGL 2
+The root CMake project now compiles both a headless Wasm core and an SDL3/WebGL 2
 prototype. This is implementation groundwork for the accepted
 [plan](web_target_plan.md); use [progress](web_target_progress.md) for acceptance
 gates. The prototype is not the persistent launcher or a Pages release.

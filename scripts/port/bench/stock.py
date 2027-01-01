@@ -37,12 +37,15 @@ REPO = Path(__file__).resolve().parents[3]
 # FORK_CHANGES.md "Comparison baseline": change both together, deliberately.
 BASELINE_REF = '9062f9f120b7f64d39e5db59500ed50e8e7a6686'
 CONTAINER_ROOT = '/home/dev/project'
-# Each architecture's toolchain file, extra CMake options and SDL2 MinGW folder in the container.
+# Each architecture's toolchain file, extra CMake options and MinGW target folder in the container.
 ARCHITECTURES = {
-    'x86': ('cmake/mingw-i686.cmake', '', '/home/dev/sdl2-mingw/SDL2-2.30.11/i686-w64-mingw32'),
-    'x64': ('cmake/mingw-x86_64.cmake', ' -DGE_POINTER_BITS=64',
-            '/home/dev/sdl2-mingw/SDL2-2.30.11/x86_64-w64-mingw32'),
+    'x86': ('cmake/mingw-i686.cmake', '', 'i686-w64-mingw32'),
+    'x64': ('cmake/mingw-x86_64.cmake', ' -DGE_POINTER_BITS=64', 'x86_64-w64-mingw32'),
 }
+SDL2_PACKAGE = '/home/dev/sdl2-mingw/SDL2-2.30.11'
+# SDL3 since the merge of upstream 1.1.0 (FORK-148): the image's copy, or the one this checkout
+# unpacked under third_party when the image was built before the merge.
+SDL3_PACKAGES = ('/home/dev/sdl3-mingw/SDL3-3.4.18', CONTAINER_ROOT + '/third_party/SDL3-3.4.18')
 REF_MARKER = 'BENCH_REF'
 HARNESS_FILES = ('port_bench.c', 'port_profile.c')
 
@@ -121,11 +124,20 @@ def container(command):
                            'bash', '-lc', command]).returncode
 
 
+def sdl_options(triple):
+    """The CMake options naming SDL's folders for TRIPLE. Both are given, since a ref from before
+    the merge of upstream 1.1.0 reads SDL2's and one after it SDL3's; each ignores the other. SDL3's
+    is the first of SDL3_PACKAGES the container has, worked out by its shell."""
+    first, second = (f'{package}/{triple}' for package in SDL3_PACKAGES)
+    return (f'-DSDL2_MINGW_ROOT={SDL2_PACKAGE}/{triple} '
+            f'-DSDL3_MINGW_ROOT=$([ -d {first} ] && echo {first} || echo {second})')
+
+
 def build(work, jobs, arch='x86'):
     relative = work.relative_to(REPO).as_posix()
-    toolchain, options, sdl_root = ARCHITECTURES[arch]
+    toolchain, options, triple = ARCHITECTURES[arch]
     configure = (f'cmake -S {relative}/src -B {relative}/build -DCMAKE_TOOLCHAIN_FILE={toolchain}{options} '
-                 f'-DCMAKE_BUILD_TYPE=Debug -DGE_VIDEO=ON -DGE_ROMDATA_FALLBACK=OFF -DSDL2_MINGW_ROOT={sdl_root}')
+                 f'-DCMAKE_BUILD_TYPE=Debug -DGE_VIDEO=ON -DGE_ROMDATA_FALLBACK=OFF {sdl_options(triple)}')
     log = f'{relative}/build.log'
     return container(f'({configure} && cmake --build {relative}/build -j{jobs}) > {log} 2>&1')
 

@@ -35,7 +35,7 @@ SELFTEST = 'build/mac/rumble-lab-selftest'
 EXECUTABLE = 'IronSights'
 PLAYER_FOLDER = Path.home()/'Library/Application Support/Iron Sights'
 ROMS = ('GoldenEye 007 (U) [!].z64', 'baserom.u.z64')
-MIRRORED = ('CMAKE_BUILD_TYPE', 'SDL2_MACOS_ROOT', 'CMAKE_OSX_DEPLOYMENT_TARGET')
+MIRRORED = ('CMAKE_BUILD_TYPE', 'SDL3_MACOS_ROOT', 'CMAKE_OSX_DEPLOYMENT_TARGET')
 TRUE = ('ON', 'TRUE', 'YES', 'Y', '1')
 # What the lab's copy of the settings must hold, by section.
 LAB_KEYS = {'display': {'render_thread': '0'},

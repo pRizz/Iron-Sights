@@ -3542,3 +3542,58 @@ the rule under "CHALLENGE ENDED" above, after the owner's Runway run.
   out in play to see CHALLENGE ENDED once was not reported; the harness
   holds that. A Suspend Point really taken in an opening shot was not
   tried; the harness holds that rule with a stand-in.
+
+Since upstream 1.1.0 (FORK-148, UPS-002 Task 9) `port_ra_site.c`
+includes `<SDL3/SDL.h>` and tests `SDL_OpenURL` for true. The page was not
+opened in a run. The text above describes the game before it.
+
+Since upstream 1.1.0 (FORK-148, UPS-002's driven play) a build
+with `-DGE_RETROACHIEVEMENTS=ON` failed to compile rcheevos: upstream 1.1.0
+gives every C file an `-include` of its own, and CMake dropped the repeated
+option from `ge_rcheevos`, leaving the prefix header on the line as a second
+source file. The option is now given as one `SHELL:` item (`CMakeLists.txt`).
+The console's `ra` command also used a compare that upstream renamed
+(`portStrEqI`, `port/src/port_console.c`). With both, a 32-bit Windows tree
+with the client compiles and links with no warning. Its game was not
+started: the branch's ordinary tree and the play build have no client.
+
+Since upstream 1.1.0 (FORK-148, UPS-007, 2026-12-31)
+upstream's settings LTK Difficulties, Cheat Hints and Skip Intro do not
+pause achievements (owner decision, with UPS-007's plan):
+`ra_fairplay_reviewed.txt` has their lines. The account page types through
+upstream's on-screen keyboard, which has this entry's additions: the long
+fields, lower case, the masked password and the fifth button.
+
+The same stage found that the Options folder had had no Achievements row on
+that branch since UPS-002, nor the login's keyboard. `CMakeLists.txt` gave
+`GE_RETROACHIEVEMENTS` to a list of files, and the parts of `front.c` and
+`input_pc.c` that upstream had split off were not on it, so the pages were
+compiled out without a word. The actions' tables in `port_joyport.h` also had
+one entry fewer in some files than in others. The whole game gets the switch
+now. Checked: every page of the folder pictured beside `main`'s build, with
+the same rows; Achievements and its list opened and left by a made-up
+DualSense, and the account page by the harness's word for it. No login was
+made.
+
+Since upstream 1.1.0 (FORK-148, UPS-008, 2026-12-31) two of
+upstream's settings pause achievements (owner decision, with UPS-008's
+plan): Train Patch (`fix_xenia_time`), which gives the longer bomb timer on
+Train, and Cutscene Actions (`cutscene_actions`), with which guards can be
+shot and doors opened while a mission opens. Each holds for the mission it
+was on in, as Allow Noclip does, since what it gave is kept, and has Allow
+Noclip's notice. None of upstream's other Tweaks and Fixes pauses; its
+Shoot-Through Fix stops a fault on both sides. `test_ra_hold.c` covers the
+order, the notices and the hold, and `ra_stub_server.py` has a run for each.
+
+Since upstream 1.1.0 (FORK-148, UPS-009, 2026-12-31) achievements
+pause in Co-Op (accepted with UPS-009's plan). A Co-Op mission is a
+multiplayer game to the console's memory, which no achievement set describes,
+and teammates make a mission easier. The reason is `PORT_RA_FAIR_COOP`, with
+the notice "Co-Op mission" / "Play a mission alone to earn achievements."; it
+lasts as long as the Co-Op mission does. `test_ra_hold.c` covers it.
+
+Since upstream 1.1.0 (FORK-148, UPS-010, 2027-01-01) the
+multiplayer setup's Cheats page does not pause achievements (decision 3 of
+UPS-010's plan). Its switches act only in a game of two or more players and
+are never saved, so none can reach a solo mission, and Co-Op, which plays
+the missions, is paused already.

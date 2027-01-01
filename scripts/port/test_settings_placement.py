@@ -64,11 +64,16 @@ class PlacementTest(unittest.TestCase):
         folder = FOLDER.replace('"music_volume", "Music\\n" },', '"music_volume", "Music\\n" }, { SHROW_OPT, "sprint" },')
 
         self.assertEqual(errors(folder=folder),
-                         ['sprint: Iron Sights setting on upstream page port_sheet_rows_audio (src/game/front.c)'])
+                         ['sprint: Iron Sights setting on upstream page port_sheet_rows_audio (port/src/menu_sheet.c)'])
 
     def test_rejects_an_upstream_setting_on_an_iron_sights_page(self):
-        self.assertIn('weapon_hud_icons: upstream setting on an Iron Sights page (src/game/front.c)',
+        self.assertIn('weapon_hud_icons: upstream setting on an Iron Sights page (port/src/menu_sheet.c)',
                       errors(upstream=UPSTREAM | {'weapon_hud_icons'}))
+
+    def test_rejects_a_watch_page_without_a_table(self):
+        row = '{ PWROW_SUBSCREEN, NULL, "Fixes\\n", PORTWATCH_FIXES, 0 },\n'
+        self.assertEqual(1, len(placement.page_table_errors(row)))
+        self.assertEqual([], placement.page_table_errors(row + '[PORTWATCH_FIXES] = PWPAGE(sFixes),'))
 
     def test_repository_menus_follow_the_rule(self):
         self.assertEqual(placement.check(), [])

@@ -1,12 +1,13 @@
 #include <ultra64.h>
 #include "bondtypes.h"
 #include "initunk_005450.h"
+#include "port_game.h"
 
 #ifdef TARGET_N64
-#define MODELHITENTRIES_LEN 600
 #else
 /* PORT: the pool is larger than Rare's 600 (FORK-081, port_model_hit_pool.h) */
 #include "port_model_hit_pool.h"
+#undef MODELHITENTRIES_LEN /* upstream's 4800 (bondtypes.h); the fork sizes the pool by its guards */
 #define MODELHITENTRIES_LEN PORT_MODEL_HIT_ENTRIES
 #endif
 
@@ -44,12 +45,15 @@ void initModelHitEntryFreeList(void)
         entries[i].prev = &entries[i - 1];
     }
 
-#ifdef TARGET_N64
-    ((ModelHitEntry *)g_ModelHitEntries)[MODELHITENTRIES_LEN - 1].prev = (ModelHitEntry *)g_ModelHitEntriesPenultimate;
-#else
     /* PORT: g_ModelHitEntriesPenultimate is an N64 bss label for entry 598
      * inside the pool (see objecthandler.c); on PC the pool is one real
      * array, so say what the label meant. */
     entries[MODELHITENTRIES_LEN - 1].prev = &entries[MODELHITENTRIES_LEN - 2];
-#endif
+    /* PORT: the ends kept the last stage's links, so a later stage's pool ran
+     * past entry 599 into live lists and the hit sort looped forever. */
+    entries[0].prev = NULL;
+    entries[MODELHITENTRIES_LEN - 1].next = NULL;
+    {
+        g_PortModelHitDryLogged = FALSE;
+    }
 }

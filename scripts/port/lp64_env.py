@@ -9,10 +9,16 @@ mounted. Docker is always called with an argument list, never through a shell.
 
 `--video` matters only for i686: a 32-bit `GE_VIDEO` executable needs the
 i386 EGL that Mesa's offscreen context loads, which the `goldeneye` image
-lacks, so it runs in `midas-lp64-i686-video`, built on top of `goldeneye`
+lacks, so it runs in `midas-lp64-i686-video`, built on top of it
 (`lp64-i686-video.Dockerfile`). Configure such a tree with
-`-DSDL2_LINUX_ROOT=/home/dev/sdl2-linux-i686`, the i386 SDL `goldeneye`
-builds. The 64-bit video builds already run offscreen in the plain images.
+`-DSDL3_LINUX_ROOT=/home/dev/sdl3-linux-i686`, the i386 SDL3 the image
+builds, a 64-bit video tree with `/home/dev/sdl3-linux-x86_64`, and an
+aarch64 one with `/home/dev/sdl3-linux-aarch64` (UPS-004). The 64-bit video
+builds already run offscreen in the plain images.
+
+An image from before upstream 1.1.0 landed (FORK-148) has no SDL3: build it
+again. A checkout from before the landing builds in the new one too, since the
+development images keep SDL2.
 
 `--release` matters only for x86_64: it runs in `midas-linux-release-x86_64`
 (`linux-release-x86_64.Dockerfile`), the pinned Ubuntu 22.04 image the 64-bit
@@ -117,7 +123,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='action', required=True)
     images = sub.add_parser('build-images',
-                            help='Build the goldeneye (amd64), midas-lp64-arm64 and midas-lp64-i686-video images, '
+                            help=f'Build the {AMD64_IMAGE} (amd64), {ARM64_IMAGE} and {I686_VIDEO_IMAGE} images, '
                                  f'and {RELEASE_IMAGE} with --release')
     images.add_argument('--release', action='store_true', help=f'also build {RELEASE_IMAGE}')
     run = sub.add_parser('run', help='Run a command in the container for an architecture')

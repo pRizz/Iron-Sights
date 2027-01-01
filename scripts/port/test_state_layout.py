@@ -49,6 +49,28 @@ class LayoutTests(unittest.TestCase):
             self.assertFalse(any(addr in (0x900000,0xa00000,0x1300000,0x1500000) for addr,_ in result))
             with self.assertRaises(ValueError): regions('',root,'')
 
+    def test_upstream_heap_caches_stay_out(self):
+        # FORK-148: upstream's portal cache (bg.c) and Co-Op target tables (chr.c) point into the
+        # host heap; their neighbours, and a name that only starts like one of them, stay in
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            (root/'src/game').mkdir(parents=True)
+            (root/'assets').mkdir()
+            lines=[]
+            for i in range(55):
+                (root/f'src/game/world{i}.c').touch()
+                lines.append(f' .bss 0x{0x100000+i*0x10000:x} 0x1000 objects.a(world{i}.c.obj)')
+            syms=('00100000 b _before\n00100010 b _s_PortCacheFor\n00100014 b _s_PortCacheN\n'
+                  '00100018 b _s_PortMin\n0010001c b _s_PortMax\n00100020 b _s_RoomPortStart\n'
+                  '00100424 b _s_RoomPortList\n00100428 b _s_PortalAdjTable\n00100430 b _s_CoopTarget\n'
+                  '00100434 b _s_CoopStim\n00100438 b _s_CoopAiRan\n0010043c b _s_CoopCap\n'
+                  '00100440 b _s_CoopSharing\n')
+            result=regions('\n'.join(lines),root,syms)
+            self.assertIn((0x100000,0x10),result)       # before
+            self.assertIn((0x100428,0x8),result)        # s_PortalAdjTable: the game's own memory
+            self.assertIn((0x100440,0xbc0),result)      # s_CoopSharing and the rest
+            self.assertFalse(any(0x100010 <= addr < 0x100428 or 0x100430 <= addr < 0x100440 for addr,_ in result))
+
     def test_overlay_idempotent_and_bounded(self):
         original=b'pretend executable\x00'*100
         chunks=[(0x100000,0x2000),(0x200000,0x1000)]

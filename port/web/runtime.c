@@ -105,6 +105,12 @@ EMSCRIPTEN_KEEPALIVE s32 portWebControlsLive(void)
     extern s32 portStageRunning(void);
     return portStageRunning() && g_CurrentPlayer && g_CurrentPlayer->prop && portPlayerControlsLive(0);
 }
+/* FORK-028: player 1's own pause menu in a split screen, which is not the solo
+ * watch portWatchMenuUp reports (bondview2.c). */
+s32 portWebPauseMenuUp(void)
+{
+    return getPlayerCount() > 1 && g_playerPointers[0] && g_playerPointers[0]->mpmenuon;
+}
 EMSCRIPTEN_KEEPALIVE s32 portWebGetAudioMetric(s32 metric)
 {
 #ifdef GE_VIDEO

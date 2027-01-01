@@ -29,6 +29,7 @@
 #include "port_mission_stats.h"
 #include "port_mission_stats_file.h"
 #include "port_reinforcement_records.h"   /* FORK-115: follows the folder */
+#include "port_save.h"   /* UPS-002: which save the game uses, and midas.sav's cap and mark */
 
 #define STATS_FILE "Data/Saves/missionstats.ini"
 #define STATS_VERSION 1
@@ -218,6 +219,16 @@ s32 portMissionStatsCompleted(s32 folder, s32 mission, s32 difficulty)
         || entry->records[PORT_MISSION_RECORD_BEST].frames > 0;
 }
 
+s32 portMissionStatsSaveCap(void)
+{
+    return portSaveActive() ? PORT_SAVE_TIME_MAX : PORT_MISSION_STATS_UNTIMED;
+}
+
+s32 portMissionStatsUntimedMark(void)
+{
+    return portSaveActive() ? PORT_SAVE_TIME_NONE : PORT_MISSION_STATS_UNTIMED;
+}
+
 /* The column's time in the save or headshots.ini, as stored. */
 static s32 statsStoredSeconds(s32 folder, s32 mission, s32 difficulty, s32 record)
 {
@@ -233,9 +244,9 @@ s32 portMissionStatsShownSeconds(s32 folder, s32 mission, s32 difficulty)
     if (!statsInRange(folder, mission, difficulty)) return 0;
     seconds = statsStoredSeconds(folder, mission, difficulty, PORT_MISSION_RECORD_BEST);
     if (seconds <= 0) return 0;
-    if (seconds >= PORT_MISSION_STATS_UNTIMED) {
+    if (portMissionStatsIsUntimed(seconds)) {
         /* the cap a harder completion leaves on an easier difficulty */
-        return portMissionStatsCompleted(folder, mission, difficulty) ? PORT_MISSION_STATS_UNTIMED : 0;
+        return portMissionStatsCompleted(folder, mission, difficulty) ? portMissionStatsUntimedMark() : 0;
     }
     return seconds;
 }
@@ -255,6 +266,12 @@ PortMissionDebriefNote portMissionStatsCompare(s32 record, s32 runFrames, s32 pr
     note.valid = TRUE;
     note.record = record;
     if (previousSeconds <= 0) {
+        note.newBest = TRUE;
+        return note;
+    }
+    if (record != PORT_MISSION_RECORD_HEADSHOTS && portSaveActive() && portMissionStatsIsUntimed(previousSeconds)) {
+        /* UPS-002: midas.sav held no time for the earlier completion, so the save takes this
+         * run's and there is nothing to measure it against */
         note.newBest = TRUE;
         return note;
     }

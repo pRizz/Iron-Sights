@@ -8,8 +8,11 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import lp64_overlays as overlays  # noqa: E402
 
-# 'stored' is 295 on tvos/strict: bondview2.c's skip prompt (TV-003 Task 9)
-PINNED_COUNTS = {'index': 85, 'offset': 173, 'opaque': 52, 'record': 1036, 'run': 26, 'stored': 298}
+# 'stored' is 295 on tvos/strict: bondview2.c's skip prompt (TV-003 Task 9); 348 since UPS-004 Task 6 (FORK-148):
+# harness_level.c's Apple-only strchr of unsigned char; 351 since UPS-006: input_devrec.c's reader of
+# the saved pad layouts; 358 since UPS-009: seven text strings on Co-Op's watch (menu_coopwatch.c),
+# with one more record (bondinv.c's walk of a teammate's keys) and one index fewer (sky.c)
+PINNED_COUNTS = {'index': 87, 'offset': 188, 'opaque': 52, 'record': 1078, 'run': 26, 'stored': 363}
 
 HEADER = """
 typedef struct ChrRecord { struct { u8 padding[160]; } act_bytes; } ChrRecord;
@@ -306,7 +309,9 @@ class Regions(unittest.TestCase):
         # Arrange
         root = Path(__file__).resolve().parents[2]
         build = (root/'CMakeLists.txt').read_text() + ''.join(p.read_text() for p in (root/'cmake').glob('*.cmake'))
-        definitions = re.search(r'add_compile_definitions\(\s*([^)]*)\)', build).group(1).split()
+        # upstream 1.1.0 keeps the list in GE_DEFS, which add_compile_definitions then names (FORK-148)
+        definitions = re.search(r'set\(GE_DEFS\s*([^)]*)\)', build).group(1).split()
+        self.assertRegex(build, r'add_compile_definitions\(\$\{GE_DEFS\}\)')
         # Act
         named = [symbol for symbol in overlays.UNDEFINED_ON_PC if re.search(rf'\b{symbol}\b', build)]
         # Assert

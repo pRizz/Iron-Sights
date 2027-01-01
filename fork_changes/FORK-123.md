@@ -2377,3 +2377,115 @@ owner marked RA-TV done on 2026-12-24 (`build_steps` in
 `scripts/port/tvos_update.py`; `test_tvos_update.py` has 26 cases
 with the one that pins it), so the job's installs on the owner's
 Apple TV have the client from the second install after that change.
+
+**Since upstream 1.1.0 (FORK-148, UPS-002 Task 5):** upstream
+1.1.0 moved the text of the shaders out of `gfx_opengl.cpp` into
+`gfx_cc_glsl.cpp`, which writes them for each of its renderers. The
+generator's choice between the browser's border sampler and the plain one
+moved there with its `PERF(FORK-123)` marker; the other three markers stay in
+`gfx_opengl.cpp`. The fork's additions there are written only for the
+browser, Apple TV and a draw that asks for them, so that desktop GL's text
+stays as upstream writes it; no check has compared the two texts yet. The
+text above still names the files as `main` has them; it is brought up to
+date when the branch lands.
+
+**Since upstream 1.1.0 (FORK-148, UPS-004 Task 9, 2026-12-29):
+the Apple TV build on SDL 3.4.18.** Built and run in the tvOS simulator on
+the owner's Mac (M4 Max, Xcode 27.3), from the Windows laptop over SSH.
+Nothing was installed on the Apple TV and nothing signed for it.
+
+- **SDL.** `tvos_build.py sdl` builds a static SDL 3.4.18 for
+  `appletvos` and `appletvsimulator` from the pinned archive (the macOS
+  build's copy when it is there). SDL's own CMake turns OpenGL ES off
+  for tvOS, so the tool puts `-DSDL_VIDEO_OPENGL_ES=1` and
+  `-DSDL_VIDEO_OPENGL_ES2=1` on the compiler's line. It applies
+  `scripts/port/tvos/sdl3-menu.patch` whole or stops: one hunk in
+  `SDL_uikitview.m`, written again for SDL3, which passes a press of the
+  remote's Menu on to UIKit while the game asks for it (TV-003 Task 6).
+  SDL2's `sdl2-scene.patch` is gone since the landing (FORK-150).
+  `CMakeLists.txt` and `cmake/tvos.cmake` take `SDL3_TVOS_ROOT` and link
+  `lib/libSDL3.a`; there is no `SDL2main`, `<SDL3/SDL_main.h>` giving the
+  entry point.
+- **The scene delegate.** SDL3 has its own, `SDLUIKitSceneDelegate`,
+  which UIKit connects whatever the manifest names, so
+  `port/tvos/Info.plist.in` names it and the fork's
+  `IronSightsSceneDelegate` is gone from `port/src/port_tvos.m`. What
+  that delegate did on the way to the background, keeping every changed
+  save at once, is done from the life-cycle events.
+- **Life-cycle events.** SDL3 sends each twice, from its scene delegate
+  and from the application's notification. `portTvosLifeEvent`
+  (`port_tvos_life.c`) takes an event that repeats the one before it as
+  nothing and says so by its result; without that a second Start press
+  could close the watch the first had opened. `test_tvos_life.c` has 13
+  cases.
+- **The remote** (`port_tvos_remote.c`): SDL3's names for the virtual
+  joystick, the pad's buttons and the clock. The remote's shape (which
+  press is which button) is held by the source and its tests only; no
+  remote was pressed.
+- **A tool's run of the bare executable.** The mission smoke, the play
+  sets and the comparison runs start the video game in the simulator
+  with `xcrun simctl spawn`, not as an app. SDL3 starts the game's
+  `main` when a scene connects, and a process the system did not launch
+  as an app is never given a scene: every mission sat in UIKit's run
+  loop until its 953 s limit, with an empty log. `port_tvos.m` now has a
+  category on `SDLUIKitSceneDelegate` whose `getSceneDelegateClassName`
+  gives no name when the main bundle's path does not end in `.app`;
+  `SDL_RunApp` then takes its delegate without scenes, which starts
+  `main` once the application has launched, as SDL2 did. The test is
+  the path because the bare executable has the app's `Info.plist`, scene
+  manifest and all, embedded in it. The app takes the name SDL's own
+  method gives. No file of SDL's is changed for it;
+  `test_tvos_cmake.py` has a case for the category (15 cases).
+- **Checked in the simulator** (Apple's software renderer, hidden runs,
+  a bundle identifier of its own, `io.github.prizz.iron-sights.ups004`):
+  the four trees build with the two linker warnings `main` has
+  (`-undefined dynamic_lookup` deprecated on tvOS; the `__DATA,__common`
+  alignment), `OK: 706` and `702 weak references, 0 strong`.
+  `tvos_build.py app` builds the app; `rom_leak.py scan` `OK: no ROM in 8
+  files`; `tvos_no_rom.py` `OK: stopped without a ROM` for the headless
+  game and the app. `lp64_boot.py` `OK: ran 600 frames`; the headless
+  mission smoke 20 `PASS`. `tvos_build.py run --rom` starts the app on a
+  3840 x 2160 drawable with OpenGL ES 3.0 and the log's `ge: tvos: Menu
+  stays in the game`. Its screenshot at 90 s shows "Preparing weapon
+  icons": the log has that stage failing on a repeat capture after 31 s
+  and beginning again. `main`'s record of 2026-12-10 has the simulator's
+  renderer failing the stage too and needing a longer run to reach the
+  title. `check-storage` `OK:
+  restored 3 files`: the first start pushed 1 value of 92 bytes and the
+  second restored 3 files of 2,446 bytes in all, against the store's
+  400 KB. A trip to the Home screen and back logged one `leaving the
+  foreground: the store was flushed`, one `in the background: the store
+  was flushed`, `background` and `foreground`, and the screenshot after
+  it shows Dam's opening shot drawn whole. `test_tvos_build.py`, `test_tvos_cmake.py`, `test_tvos_guards.py`,
+  `test_tvos_sim.py`, `test_tvos_no_rom.py`, `test_tvos_sign.py`,
+  `test_tvos_device.py`, `test_tvos_update.py`, `test_tvos_life.sh`,
+  `test_tvos_store.sh` and `test_tvos_http.sh` pass on the Mac.
+- **The video mission smoke in the simulator** (10,000 frames, four at
+  a time; `main`'s record has it at 20 `PASS`): 19 `PASS`, twice, with
+  Frigate at 29 of the 30 pictures asked. Apple's software renderer
+  takes about 7 s a picture there. Frigate alone on `main`'s build and
+  the branch's, started together: 18 pictures against 17, twice, so the
+  branch is about one picture behind. The cause was not traced; its
+  longer load is one candidate. Single runs were no guide: `main`'s
+  build drew 33 and then 19 with the Mac in other use. Nothing gates
+  on this run, which CI does not make.
+- **Shared with the Mac** (FORK-093): the per-draw `glBufferData` in
+  place of upstream's ring, and the HiDPI block compiled out, are under
+  `__APPLE__` and so hold here too. The ring was not timed on an Apple
+  TV or in the simulator.
+- **Not done.** Nothing ran on the Apple TV: the remote, HDR Output, the
+  sound, the store on the device, the weapon icons' stage (which a
+  device completes and the simulator does not) and the frame cost wait
+  for the owner's sitting, with the app under the bundle identifier
+  above. The simulator's video play sets and an `a64:tvos` comparison
+  were not run. CI's tvOS steps have not run on the branch with these
+  changes.
+
+**The owner's sitting (UPS-004 Task 11, 2026-12-29).** The branch's app
+under its own bundle identifier was installed and played on the Apple TV.
+One fault was named: the weapon icons' screen stood at 0 and was skipped.
+A first change, for a cause seen in the simulator, did not help. The
+installer made for the second try started the game and kept its log, which
+named the real one: HDR Output's half-float picture cannot be read back as
+bytes (FORK-019). HDR Output now waits until the icons are made. The owner
+has not tried that build yet.

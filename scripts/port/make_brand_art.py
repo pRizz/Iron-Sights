@@ -324,7 +324,7 @@ def save_ico(path, sizes):
 
 
 def write_window_icon(path):
-    """64 px RGBA header for SDL_SetWindowIcon, in the layout gfx_sdl2.cpp expects."""
+    """64 px RGBA header for SDL_SetWindowIcon, in the layout gfx_sdl3.cpp expects."""
     data = sized_icon(WINDOW_ICON_SIZE).tobytes()
     rows = ["    " + ", ".join("0x%02x" % b for b in data[i:i + 16]) + "," for i in range(0, len(data), 16)]
     with open(path, "w", newline="\n") as header:

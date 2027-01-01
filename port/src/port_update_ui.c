@@ -5,10 +5,6 @@
  * use the run through port_update_run.h. The run itself is port_update.c's; the
  * paths, the log and the restart are port_update_startup.c's
  * (port_update_app.h). */
-/* SDL first and no <string.h>: the game's string.h declares strlen
- * otherwise than MinGW's intrin.h, which SDL.h brings in (SDL_strcmp and
- * SDL_memset stand in). */
-#include <SDL.h>
 #include <stdio.h>
 
 #include <ultra64.h>
@@ -30,6 +26,10 @@
 #include "port_update_offer.h"
 #include "port_update_run.h"
 #include "port_update_ui.h"
+/* After the game's headers: SDL3 brings <stdbool.h>, whose bool the game's
+ * own typedef (bondtypes.h) cannot follow. No <string.h>: SDL_strcmp and its
+ * like stand in, as they did under SDL2. */
+#include <SDL3/SDL.h>
 
 extern s32 portIniWriteStrs(const char *section, const char *const *keys, const char *const *vals, s32 n);
 extern s32 portInputP1PromptDevice(void);
@@ -86,14 +86,14 @@ void portUpdateOptionsLoad(void)
 /* ---- the run, on its own thread ------------------------------------------- */
 
 static struct {
-    SDL_atomic_t busy;    /* a worker is running or waits to be collected */
-    SDL_atomic_t done;    /* the worker has finished: result and msg are set */
-    SDL_atomic_t phase;   /* enum PortUpdatePhase, -1 before the first */
-    SDL_atomic_t build;
-    SDL_atomic_t kbytes;  /* package KB received */
-    SDL_atomic_t cancel;
+    SDL_AtomicInt busy;    /* a worker is running or waits to be collected */
+    SDL_AtomicInt done;    /* the worker has finished: result and msg are set */
+    SDL_AtomicInt phase;   /* enum PortUpdatePhase, -1 before the first */
+    SDL_AtomicInt build;
+    SDL_AtomicInt kbytes;  /* package KB received */
+    SDL_AtomicInt cancel;
 #ifdef __APPLE__
-    SDL_atomic_t gate;    /* enum PortUpdateGate: the worker's swap or a mission's load */
+    SDL_AtomicInt gate;    /* enum PortUpdateGate: the worker's swap or a mission's load */
 #endif
     struct PortUpdateEnv env;
     int kind, force, launch, result;  /* launch: the legal screen waits for it */
@@ -114,15 +114,15 @@ static long sFrames, sHeldAt;  /* frames seen, and the last the legal screen hel
 static void progress(void *user, int phase, long build, long long bytes)
 {
     (void) user;
-    SDL_AtomicSet(&sRun.phase, phase);
-    SDL_AtomicSet(&sRun.build, (int) build);
-    SDL_AtomicSet(&sRun.kbytes, (int) (bytes / 1024));
+    SDL_SetAtomicInt(&sRun.phase, phase);
+    SDL_SetAtomicInt(&sRun.build, (int) build);
+    SDL_SetAtomicInt(&sRun.kbytes, (int) (bytes / 1024));
 }
 
 static int cancelled(void *user)
 {
     (void) user;
-    return SDL_AtomicGet(&sRun.cancel) != 0;
+    return SDL_GetAtomicInt(&sRun.cancel) != 0;
 }
 
 #ifdef __APPLE__
@@ -133,8 +133,8 @@ static int gate(int event)
     int was;
 
     do {
-        was = SDL_AtomicGet(&sRun.gate);
-    } while (!SDL_AtomicCAS(&sRun.gate, was, portUpdateGateNext(was, event)));
+        was = SDL_GetAtomicInt(&sRun.gate);
+    } while (!SDL_CompareAndSwapAtomicInt(&sRun.gate, was, portUpdateGateNext(was, event)));
     return was;
 }
 
@@ -158,7 +158,7 @@ static int worker(void *data)
 {
     (void) data;
     sRun.result = portUpdateRun(&sRun.env, sRun.force, sRun.msg, sizeof(sRun.msg));
-    SDL_AtomicSet(&sRun.done, 1);  /* a full barrier: result and msg are visible first */
+    SDL_SetAtomicInt(&sRun.done, 1);  /* a full barrier: result and msg are visible first */
     return 0;
 }
 
@@ -257,7 +257,7 @@ static int canInstall(void)
 
 static int busy(void)
 {
-    return SDL_AtomicGet(&sRun.busy) != 0;
+    return SDL_GetAtomicInt(&sRun.busy) != 0;
 }
 
 static int inFrontEnd(void)
@@ -302,14 +302,14 @@ static void start(int kind, int force, int hold, int atLaunch)
     sRun.launch = hold;
     sRun.atLaunch = atLaunch;
     sRun.msg[0] = '\0';
-    SDL_AtomicSet(&sRun.phase, -1);
-    SDL_AtomicSet(&sRun.kbytes, 0);
-    SDL_AtomicSet(&sRun.cancel, 0);
-    SDL_AtomicSet(&sRun.done, 0);
-    SDL_AtomicSet(&sRun.busy, 1);
+    SDL_SetAtomicInt(&sRun.phase, -1);
+    SDL_SetAtomicInt(&sRun.kbytes, 0);
+    SDL_SetAtomicInt(&sRun.cancel, 0);
+    SDL_SetAtomicInt(&sRun.done, 0);
+    SDL_SetAtomicInt(&sRun.busy, 1);
     thread = SDL_CreateThread(worker, "ge-update", NULL);
     if (thread == NULL) {
-        SDL_AtomicSet(&sRun.busy, 0);
+        SDL_SetAtomicInt(&sRun.busy, 0);
         portUpdateAppNote("cannot start the update thread: %s", SDL_GetError());
         return;
     }
@@ -360,8 +360,8 @@ static void collect(void)
 #ifdef __APPLE__
     gate(PORT_UPDATE_GATE_COLLECT);
 #endif
-    SDL_AtomicSet(&sRun.done, 0);
-    SDL_AtomicSet(&sRun.busy, 0);
+    SDL_SetAtomicInt(&sRun.done, 0);
+    SDL_SetAtomicInt(&sRun.busy, 0);
     portUpdateOfferFindDest();  /* a refused swap has just made this a copy that cannot replace itself */
     sMoveDropped = portUpdateOfferDropped(move, sRun.atLaunch, result);
     if (move) {
@@ -386,13 +386,13 @@ static void collect(void)
 #ifdef __APPLE__
 void portUpdateLeaveStage(int next)
 {
-    const Uint32 from = SDL_GetTicks();
+    const Uint64 from = SDL_GetTicks(); /* SDL3: milliseconds as 64 bits */
 
     if (next == LEVELID_TITLE || gate(PORT_UPDATE_GATE_LEAVE) != PORT_UPDATE_GATE_SWAPPING) {
         return;
     }
     portUpdateTestHold("GE_UPDATE_TEST_LEAVE_MS");
-    while (!SDL_AtomicGet(&sRun.done)) {
+    while (!SDL_GetAtomicInt(&sRun.done)) {
         if (SDL_GetTicks() - from >= SWAP_WAIT_MS) {
             portUpdateAppNote("the swap did not finish in time");
             return;
@@ -439,7 +439,7 @@ void portUpdateFrame(void)
     if (sRun.launch && sHeldAt == 0 && sFrames > LAUNCH_HOLD_FRAMES) {
         sRun.launch = 0;  /* never held: it finishes in the background */
     }
-    if (busy() && SDL_AtomicGet(&sRun.done)) {
+    if (busy() && SDL_GetAtomicInt(&sRun.done)) {
         collect();
     }
     if (sStartMoved && inFrontEnd() && !busy()) {
@@ -460,8 +460,8 @@ int portUpdateLegalHold(int pressed)
         return 0;
     }
     sHeldAt = sFrames;
-    if (pressed && SDL_AtomicGet(&sRun.phase) != PORT_UPDATE_PHASE_INSTALLING && !SDL_AtomicGet(&sRun.done)) {
-        SDL_AtomicSet(&sRun.cancel, 1);
+    if (pressed && SDL_GetAtomicInt(&sRun.phase) != PORT_UPDATE_PHASE_INSTALLING && !SDL_GetAtomicInt(&sRun.done)) {
+        SDL_SetAtomicInt(&sRun.cancel, 1);
         sRun.launch = 0;
         portUpdateAppNote("the player skipped the launch's update");
     }
@@ -471,8 +471,8 @@ int portUpdateLegalHold(int pressed)
 const char *portUpdateIndicatorLine(int i)
 {
     static char line[96];
-    const int phase = SDL_AtomicGet(&sRun.phase);
-    const long build = SDL_AtomicGet(&sRun.build);
+    const int phase = SDL_GetAtomicInt(&sRun.phase);
+    const long build = SDL_GetAtomicInt(&sRun.build);
 
     if (!sRun.launch || !busy() || phase < 0) {
         return NULL;
@@ -483,7 +483,7 @@ const char *portUpdateIndicatorLine(int i)
         }
         if (phase == PORT_UPDATE_PHASE_DOWNLOADING) {
             char mb[32];
-            portUpdateUiMegabytes(mb, sizeof(mb), SDL_AtomicGet(&sRun.kbytes));
+            portUpdateUiMegabytes(mb, sizeof(mb), SDL_GetAtomicInt(&sRun.kbytes));
             snprintf(line, sizeof(line), "Downloading build %ld - %s\n", build, mb);
             return line;
         }
@@ -517,17 +517,17 @@ int portUpdateUiBusy(void)
 
 int portUpdateUiPhase(void)
 {
-    return SDL_AtomicGet(&sRun.phase);
+    return SDL_GetAtomicInt(&sRun.phase);
 }
 
 long portUpdateUiBuild(void)
 {
-    return SDL_AtomicGet(&sRun.build);
+    return SDL_GetAtomicInt(&sRun.build);
 }
 
 long portUpdateUiKbytes(void)
 {
-    return SDL_AtomicGet(&sRun.kbytes);
+    return SDL_GetAtomicInt(&sRun.kbytes);
 }
 
 long portUpdateUiAvailable(void)
@@ -572,7 +572,7 @@ void portUpdateUiStart(int run)
 
 void portUpdateUiCancel(void)
 {
-    SDL_AtomicSet(&sRun.cancel, 1);
+    SDL_SetAtomicInt(&sRun.cancel, 1);
 }
 
 int portUpdateUiMoveDropped(void)

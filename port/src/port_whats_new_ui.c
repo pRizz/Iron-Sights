@@ -4,8 +4,6 @@
  * the page as an Options sheet and port_watchpages.c as a watch page. */
 #if defined(__EMSCRIPTEN__)
 #include <emscripten.h>
-#elif defined(GE_VIDEO)
-#include <SDL.h>
 #endif
 #include <stdio.h>
 #include <ultra64.h>
@@ -16,6 +14,11 @@
 #include "port_buildinfo.h"
 #include "port_hud.h"
 #include "port_whats_new.h"
+#if !defined(__EMSCRIPTEN__) && defined(GE_VIDEO)
+/* After the game's headers: SDL3 brings <stdbool.h>, whose bool the game's own typedef
+ * (bondtypes.h) cannot follow (FORK-148) */
+#include <SDL3/SDL.h>
+#endif
 
 extern s16 viGetX(void);
 extern s16 viGetY(void);
@@ -113,7 +116,7 @@ int portWhatsNewShowFullList(void)
              ? shown : PORT_WHATS_NEW_SHOWN_FAILED;
     }
 #elif defined(GE_VIDEO)
-    if (SDL_OpenURL(url) != 0) {
+    if (!SDL_OpenURL(url)) {   /* SDL3: true is opened */
         fprintf(stderr, "ge: whats new: cannot open %s: %s\n", url, SDL_GetError());
         return PORT_WHATS_NEW_SHOWN_FAILED;
     }

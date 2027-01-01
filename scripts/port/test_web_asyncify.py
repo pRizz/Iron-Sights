@@ -111,6 +111,35 @@ class WebAsyncify(unittest.TestCase):
     def test_the_committed_list_parses(self):
         self.assertTrue(web_asyncify.reviewed())
 
+    def test_a_function_the_link_is_told_never_pauses_is_no_way_to_a_pause(self):
+        found = web_asyncify.Runtime(WAT, '', {'pump'})
+        self.assertEqual(found.reaching, {'loop', 'main'})
+        self.assertEqual(found.pointer_called(), [])
+        self.assertEqual(found.waits('loop'), ['loop'])
+        self.assertEqual(web_asyncify.check_problems(found, {}), [])
+
+    def test_a_removed_function_must_be_there_and_call_a_pause(self):
+        wrong = web_asyncify.check_problems(web_asyncify.Runtime(WAT, '', {'gone'}), {'handler': ('romCopy > receive', 'x')})
+        self.assertEqual(len(wrong), 1)
+        self.assertIn('not a function of this runtime', wrong[0])
+        wrong = web_asyncify.check_problems(web_asyncify.Runtime(WAT, '', {'receive'}), {})
+        self.assertEqual(len(wrong), 1)
+        self.assertIn('calls no pause itself', wrong[0])
+
+    def test_the_removed_list_wants_two_parts_and_no_semicolon(self):
+        folder = Path(tempfile.mkdtemp())
+        good = folder/'good.txt'
+        good.write_bytes(b'# why\n\npump | its pause is switched off\n')
+        self.assertEqual(web_asyncify.removed(good), {'pump': 'its pause is switched off'})
+        for text in (b'pump\n', b'pump | off; always\n', b'draw(int) | off\n'):
+            bad = folder/'bad.txt'
+            bad.write_bytes(text)
+            with self.assertRaises(SystemExit):
+                web_asyncify.removed(bad)
+
+    def test_the_committed_removed_list_parses(self):
+        self.assertTrue(web_asyncify.removed())
+
 
 if __name__ == '__main__':
     unittest.main()

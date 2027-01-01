@@ -40,17 +40,17 @@ typedef struct
 {
     PortTrigPad pad;
     int32_t fireDown;
-    SDL_GameControllerAxis ctrlAxis; /* the fire trigger this poll */
+    SDL_GamepadAxis ctrlAxis; /* the fire trigger this poll */
     int32_t joyAxis;                 /* its raw joystick axis, or -1 */
-    SDL_GameControllerAxis sentAxis; /* holds an effect, or INVALID */
-    SDL_GameController *sentCtrl;
+    SDL_GamepadAxis sentAxis; /* holds an effect, or INVALID */
+    SDL_Gamepad *sentCtrl;
     int32_t unsupported; /* SDL refused an effect: plain triggers */
     int32_t isPs5;       /* SDL types the pad in this slot as a DualSense */
     Uint32 tickAt;       /* Reload Feel: when the trigger's click came */
     int32_t ticking;     /* its pulses are still playing */
     Uint32 thudAt;       /* when the pad's click came */
-    Uint32 thudUntil;    /* when the last thud sent ends; a trigger report until then carries it */
-    Uint16 thudLow, thudHigh; /* its motors */
+    Uint32 motorsUntil;  /* when the last rumble set, the game's or a thud, ends */
+    Uint16 motorLow, motorHigh; /* its motors */
     int32_t thudding;    /* its pulses are still playing */
     int32_t thudsSent;   /* pulses already sent as a thud */
 #ifdef GE_RUMBLE_LAB
@@ -90,23 +90,23 @@ static int32_t trigSlotValid(int32_t slot)
     return slot >= 0 && slot < PORT_TRIG_SDL_SLOTS;
 }
 
-static int32_t trigIsDualSense(SDL_GameController *ctrl)
+static int32_t trigIsDualSense(SDL_Gamepad *ctrl)
 {
 #if defined(__EMSCRIPTEN__) || !SDL_VERSION_ATLEAST(2, 0, 16)
     (void) ctrl;
     return 0; /* no effects in a browser; SDL too old to send them */
 #else
     return ctrl != NULL &&
-           SDL_GameControllerGetType(ctrl) == SDL_CONTROLLER_TYPE_PS5;
+           SDL_GetGamepadType(ctrl) == SDL_GAMEPAD_TYPE_PS5;
 #endif
 }
 
 /* The pad's firmware for the rumble's form; an SDL too old to say gets
  * the current form (2.24, the firmware since 2021). */
-static Uint16 trigFirmware(SDL_GameController *ctrl)
+static Uint16 trigFirmware(SDL_Gamepad *ctrl)
 {
 #if SDL_VERSION_ATLEAST(2, 24, 0)
-    const Uint16 firmware = SDL_GameControllerGetFirmwareVersion(ctrl);
+    const Uint16 firmware = SDL_GetGamepadFirmwareVersion(ctrl);
     return firmware != 0 ? firmware : 0x0224;
 #else
     (void) ctrl;
@@ -114,34 +114,41 @@ static Uint16 trigFirmware(SDL_GameController *ctrl)
 #endif
 }
 
-/* `maybeThud`, the slot when its thud may be playing, puts what is left of
- * it in the report, since the report would otherwise stop it. */
-static int32_t trigSend(SDL_GameController *ctrl, SDL_GameControllerAxis axis,
-                        const PortTrigFx *fx, const TrigSlot *maybeThud)
+/* Send a report with its trigger blocks filled in. `maybeMotors`, the slot
+ * when its motors may be running, puts them in the report, which would
+ * otherwise stop them; SDL's own timer still ends them. */
+static int32_t trigSendReport(SDL_Gamepad *ctrl, Uint8 report[PORT_TRIG_DS5_EFFECTS_SIZE],
+                              const TrigSlot *maybeMotors)
+{
+    if (maybeMotors != NULL &&
+        portTrigThudLeftMs((Uint32) SDL_GetTicks(), maybeMotors->motorsUntil) > 0)
+    {
+        portTrigDs5AddRumble(report, maybeMotors->motorLow, maybeMotors->motorHigh,
+                             trigFirmware(ctrl));
+#ifdef GE_RUMBLE_LAB
+        portRumbleLabLogThudCarried((int) portTrigThudLeftMs((Uint32) SDL_GetTicks(), maybeMotors->motorsUntil)); /* FORK-129 */
+#endif
+    }
+    return SDL_SendGamepadEffect(ctrl, report, PORT_TRIG_DS5_EFFECTS_SIZE) ? 1 : 0; /* SDL3: true is sent */
+}
+
+static int32_t trigSend(SDL_Gamepad *ctrl, SDL_GamepadAxis axis,
+                        const PortTrigFx *fx, const TrigSlot *maybeMotors)
 {
 #if SDL_VERSION_ATLEAST(2, 0, 16)
     Uint8 report[PORT_TRIG_DS5_EFFECTS_SIZE];
-    const int32_t right = axis == SDL_CONTROLLER_AXIS_TRIGGERRIGHT;
+    const int32_t right = axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER;
 
     SDL_zeroa(report);
     report[0] = right ? DS5_ENABLE_RIGHT_TRIGGER : DS5_ENABLE_LEFT_TRIGGER;
     portTrigEncodeDs5(fx, &report[right ? DS5_RIGHT_TRIGGER_OFFSET
                                         : DS5_LEFT_TRIGGER_OFFSET]);
-    if (maybeThud != NULL &&
-        portTrigThudLeftMs(SDL_GetTicks(), maybeThud->thudUntil) > 0)
-    {
-        portTrigDs5AddRumble(report, maybeThud->thudLow, maybeThud->thudHigh,
-                             trigFirmware(ctrl));
-#ifdef GE_RUMBLE_LAB
-        portRumbleLabLogThudCarried((int) portTrigThudLeftMs(SDL_GetTicks(), maybeThud->thudUntil)); /* FORK-129 */
-#endif
-    }
-    return SDL_GameControllerSendEffect(ctrl, report, sizeof report) == 0;
+    return trigSendReport(ctrl, report, maybeMotors);
 #else
     (void) ctrl;
     (void) axis;
     (void) fx;
-    (void) maybeThud;
+    (void) maybeMotors;
     return 0;
 #endif
 }
@@ -164,13 +171,13 @@ static int32_t trigUseApple(int32_t slot)
 #endif
 }
 
-static int32_t trigSendSlot(int32_t slot, SDL_GameController *ctrl,
-                            SDL_GameControllerAxis axis, const PortTrigFx *fx)
+static int32_t trigSendSlot(int32_t slot, SDL_Gamepad *ctrl,
+                            SDL_GamepadAxis axis, const PortTrigFx *fx)
 {
 #ifdef GE_TVOS
     if (trigUseApple(slot))
     {
-        portTrigAppleSend(axis == SDL_CONTROLLER_AXIS_TRIGGERRIGHT, fx);
+        portTrigAppleSend(axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, fx);
         return 1;
     }
 #endif
@@ -178,12 +185,12 @@ static int32_t trigSendSlot(int32_t slot, SDL_GameController *ctrl,
 }
 
 static PortTrigAppleStatus trigAppleStatus(int32_t slot,
-                                           SDL_GameControllerAxis axis)
+                                           SDL_GamepadAxis axis)
 {
 #ifdef GE_TVOS
     if (trigUseApple(slot))
     {
-        return portTrigAppleStatus(axis == SDL_CONTROLLER_AXIS_TRIGGERRIGHT);
+        return portTrigAppleStatus(axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER);
     }
 #endif
     (void) slot;
@@ -201,14 +208,47 @@ static int32_t trigAllOff(void)
     for (int32_t slot = 0; slot < PORT_TRIG_SDL_SLOTS; slot++)
     {
         TrigSlot *t = &sSlots[slot];
-        if (t->sentAxis == SDL_CONTROLLER_AXIS_INVALID || t->sentCtrl == NULL)
+        if (t->sentAxis == SDL_GAMEPAD_AXIS_INVALID || t->sentCtrl == NULL)
             continue;
         sent |= trigSendSlot(slot, t->sentCtrl, t->sentAxis, &off);
-        t->sentAxis = SDL_CONTROLLER_AXIS_INVALID;
+        t->sentAxis = SDL_GAMEPAD_AXIS_INVALID;
         portTrigPadForget(&t->pad);
         t->fireDown = 0;
     }
     return sent;
+}
+
+void portTrigSdlNoteMotors(int32_t slot, uint16_t low, uint16_t high,
+                           uint32_t ms)
+{
+    if (!trigSlotValid(slot)) return;
+    TrigSlot *t = &sSlots[slot];
+    t->motorLow = low;
+    t->motorHigh = high;
+    t->motorsUntil = (Uint32) SDL_GetTicks() + ms;
+}
+
+int32_t portTrigSdlHolds(int32_t slot)
+{
+    return trigSlotValid(slot) &&
+           sSlots[slot].sentAxis != SDL_GAMEPAD_AXIS_INVALID &&
+           sSlots[slot].sentCtrl != NULL;
+}
+
+int32_t portTrigSdlSendFeel(int32_t slot, SDL_Gamepad *ctrl,
+                            const uint8_t right[11], const uint8_t left[11])
+{
+    Uint8 report[PORT_TRIG_DS5_EFFECTS_SIZE];
+
+    if (!trigSlotValid(slot) || ctrl == NULL) return 0;
+    SDL_zeroa(report);
+    report[0] = DS5_ENABLE_RIGHT_TRIGGER | DS5_ENABLE_LEFT_TRIGGER;
+    SDL_memcpy(&report[DS5_RIGHT_TRIGGER_OFFSET], right, 11);
+    SDL_memcpy(&report[DS5_LEFT_TRIGGER_OFFSET], left, 11);
+    /* Both triggers were just written over, so this feature, when it is on,
+     * sends its own again in this poll. */
+    portTrigPadForget(&sSlots[slot].pad);
+    return trigSendReport(ctrl, report, &sSlots[slot]);
 }
 
 static void trigAtExit(void)
@@ -222,15 +262,15 @@ void portTrigSdlAllOff(void)
 }
 
 /* Send `fx` to the trigger `axis`, remembering which trigger holds one. */
-static void trigDeliver(int32_t slot, TrigSlot *t, SDL_GameController *ctrl,
-                        SDL_GameControllerAxis axis, const PortTrigFx *fx)
+static void trigDeliver(int32_t slot, TrigSlot *t, SDL_Gamepad *ctrl,
+                        SDL_GamepadAxis axis, const PortTrigFx *fx)
 {
     if (!trigSendSlot(slot, ctrl, axis, fx))
     {
         portConLogf("ge: trigger: slot %d refused an effect (%s); plain "
                     "triggers until it reconnects\n", slot, SDL_GetError());
         t->unsupported = 1;
-        t->sentAxis = SDL_CONTROLLER_AXIS_INVALID;
+        t->sentAxis = SDL_GAMEPAD_AXIS_INVALID;
         portTrigPadForget(&t->pad);
         return;
     }
@@ -240,10 +280,10 @@ static void trigDeliver(int32_t slot, TrigSlot *t, SDL_GameController *ctrl,
                     slot, (int) fx->mode, fx->start, fx->end, fx->strength,
                     fx->frequency);
     }
-    t->sentAxis = fx->mode == PORT_TRIG_FX_OFF ? SDL_CONTROLLER_AXIS_INVALID
+    t->sentAxis = fx->mode == PORT_TRIG_FX_OFF ? SDL_GAMEPAD_AXIS_INVALID
                                                : axis;
     t->sentCtrl = ctrl;
-    if (!sAtExitSet && t->sentAxis != SDL_CONTROLLER_AXIS_INVALID)
+    if (!sAtExitSet && t->sentAxis != SDL_GAMEPAD_AXIS_INVALID)
     {
         sAtExitSet = atexit(trigAtExit) == 0;
     }
@@ -252,8 +292,8 @@ static void trigDeliver(int32_t slot, TrigSlot *t, SDL_GameController *ctrl,
 /* Reload Feel: a thud on the player's own pad (slot N is player N's) at
  * the start of each of the click's pulses, each checked again for play and
  * free motors when it comes. */
-static void trigReloadThud(int32_t slot, TrigSlot *t, SDL_GameController *ctrl,
-                           Uint32 now, int32_t rumbleFree)
+static void trigReloadThud(int32_t slot, TrigSlot *t, SDL_Gamepad *ctrl,
+                           Uint32 now, int32_t thudPct)
 {
     const PortReloadFeelFigures *f = portReloadFeelFigures();
     if (portTrigTakePadClick(slot) && g_PortReloadFeel && f->thudOn)
@@ -277,35 +317,35 @@ static void trigReloadThud(int32_t slot, TrigSlot *t, SDL_GameController *ctrl,
     const int32_t slotInPlay = portPlayerControlsLive(slot) &&
                                portInputWindowFocused();
     if (ctrl != NULL &&
-        portTrigThudWanted(1, g_PortReloadFeel, rumbleFree, slotInPlay))
+        portTrigThudWanted(1, g_PortReloadFeel, thudPct > 0, slotInPlay))
     {
-        t->thudLow = (Uint16) f->thudLow;
-        t->thudHigh = (Uint16) f->thudHigh;
-        t->thudUntil = now + (Uint32) portTrigClickPulseLength(f, pulse);
+        const Uint16 low = portTrigThudMotor(f->thudLow, thudPct);
+        const Uint16 high = portTrigThudMotor(f->thudHigh, thudPct);
+        const Uint32 length = (Uint32) portTrigClickPulseLength(f, pulse);
+        portTrigSdlNoteMotors(slot, low, high, length);
 #ifdef GE_RUMBLE_LAB
         /* FORK-129: the lab logs SDL's answer beside the mark */
-        const int sent = SDL_GameControllerRumble(ctrl, (Uint16) f->thudLow, (Uint16) f->thudHigh,
-                                                  (Uint32) portTrigClickPulseLength(f, pulse));
+        /* SDL3 answers true when sent; the lab's log keeps SDL2's 0 for sent */
+        const int sent = SDL_RumbleGamepad(ctrl, low, high, length) ? 0 : -1;
         portRumbleLabNotePulse(0, pulse, portTrigClickPulseLength(f, pulse));
-        portRumbleLabLogThud(slot, pulse, 1, rumbleFree, slotInPlay, sent);
+        portRumbleLabLogThud(slot, pulse, 1, thudPct > 0, slotInPlay, sent);
         return;
 #else
-        SDL_GameControllerRumble(ctrl, (Uint16) f->thudLow, (Uint16) f->thudHigh,
-                                 (Uint32) portTrigClickPulseLength(f, pulse));
+        SDL_RumbleGamepad(ctrl, low, high, length);
 #endif
     }
 #ifdef GE_RUMBLE_LAB
-    portRumbleLabLogThud(slot, pulse, ctrl != NULL, rumbleFree, slotInPlay, 1); /* FORK-129: not sent */
+    portRumbleLabLogThud(slot, pulse, ctrl != NULL, thudPct > 0, slotInPlay, 1); /* FORK-129: not sent */
 #endif
 }
 
 /* Reload Feel: the thud, and the tick on the trigger `player` fires from;
  * 1 while one of the tick's pulses plays. */
-static int32_t trigReloadFeel(int32_t slot, TrigSlot *t, SDL_GameController *ctrl,
-                              int32_t player, int32_t rumbleFree)
+static int32_t trigReloadFeel(int32_t slot, TrigSlot *t, SDL_Gamepad *ctrl,
+                              int32_t player, int32_t thudPct)
 {
-    const Uint32 now = SDL_GetTicks();
-    trigReloadThud(slot, t, ctrl, now, rumbleFree);
+    const Uint32 now = (Uint32) SDL_GetTicks(); /* SDL3 counts in 64 bits; the thud's times wrap as before */
+    trigReloadThud(slot, t, ctrl, now, thudPct);
     if (player >= 0 && portTrigTakeTriggerClick(player) && g_PortReloadFeel &&
         portReloadFeelFigures()->tickOn)
     {
@@ -324,8 +364,8 @@ static int32_t trigReloadFeel(int32_t slot, TrigSlot *t, SDL_GameController *ctr
     return pulse > 0;
 }
 
-void portTrigSdlFrame(int32_t slot, SDL_GameController *ctrl,
-                      int32_t threshold, int32_t rumbleFree)
+void portTrigSdlFrame(int32_t slot, SDL_Gamepad *ctrl,
+                      int32_t threshold, int32_t thudPct)
 {
     if (!trigSlotValid(slot)) return;
     TrigSlot *t = &sSlots[slot];
@@ -335,7 +375,7 @@ void portTrigSdlFrame(int32_t slot, SDL_GameController *ctrl,
     PortTrigInput in;
 
     const int32_t player = portTrigSlotFire(slot, &mask, &gun);
-    t->ctrlAxis = SDL_CONTROLLER_AXIS_INVALID;
+    t->ctrlAxis = SDL_GAMEPAD_AXIS_INVALID;
     t->joyAxis = -1;
     t->isPs5 = trigIsDualSense(ctrl);
     in.dualsense = t->isPs5 && !t->unsupported;
@@ -344,15 +384,15 @@ void portTrigSdlFrame(int32_t slot, SDL_GameController *ctrl,
     in.hasFireAxis = player >= 0 && ctrl != NULL &&
                      portInputTrigFireAxis(slot, mask, &t->ctrlAxis, &t->joyAxis);
     in.gun = gun;
-    in.axis = in.hasFireAxis ? SDL_GameControllerGetAxis(ctrl, t->ctrlAxis) : 0;
+    in.axis = in.hasFireAxis ? SDL_GetGamepadAxis(ctrl, t->ctrlAxis) : 0;
     in.threshold = threshold;
     in.apple = in.hasFireAxis ? trigAppleStatus(slot, t->ctrlAxis)
                               : PORT_TRIG_APPLE_UNKNOWN;
-    in.tick = trigReloadFeel(slot, t, ctrl, player, rumbleFree);
+    in.tick = trigReloadFeel(slot, t, ctrl, player, thudPct);
 
     /* Fire moved to the other trigger (a style or binding change): free the
      * old one first, and send the new one its effect whatever it was. */
-    if (t->sentAxis != SDL_CONTROLLER_AXIS_INVALID && in.hasFireAxis &&
+    if (t->sentAxis != SDL_GAMEPAD_AXIS_INVALID && in.hasFireAxis &&
         t->sentAxis != t->ctrlAxis && ctrl != NULL)
     {
         trigDeliver(slot, t, ctrl, t->sentAxis, &off);
@@ -367,9 +407,9 @@ void portTrigSdlFrame(int32_t slot, SDL_GameController *ctrl,
 #endif
     if (!out.send || !in.dualsense) return;
 
-    const SDL_GameControllerAxis target = in.hasFireAxis ? t->ctrlAxis
+    const SDL_GamepadAxis target = in.hasFireAxis ? t->ctrlAxis
                                                          : t->sentAxis;
-    if (target == SDL_CONTROLLER_AXIS_INVALID) return;
+    if (target == SDL_GAMEPAD_AXIS_INVALID) return;
     trigDeliver(slot, t, ctrl, target, &out.fx);
 }
 
@@ -382,7 +422,7 @@ int32_t portTrigSdlJoyAxisDown(int32_t slot, int32_t joyAxis, int32_t *down)
     return 1;
 }
 
-int32_t portTrigSdlCtrlAxisDown(int32_t slot, SDL_GameControllerAxis axis,
+int32_t portTrigSdlCtrlAxisDown(int32_t slot, SDL_GamepadAxis axis,
                                 int32_t *down)
 {
     if (!trigSlotValid(slot)) return 0;
@@ -398,20 +438,20 @@ void portTrigSdlForget(int32_t slot)
     TrigSlot *t = &sSlots[slot];
     portTrigPadForget(&t->pad);
     t->fireDown = 0;
-    t->sentAxis = SDL_CONTROLLER_AXIS_INVALID;
+    t->sentAxis = SDL_GAMEPAD_AXIS_INVALID;
     t->sentCtrl = NULL;
     t->unsupported = 0;
     t->ticking = 0;
     t->thudding = 0;
-    t->thudUntil = 0;
+    t->motorsUntil = (Uint32) SDL_GetTicks();
 }
 
-void portTrigSdlRelease(int32_t slot, SDL_GameController *ctrl)
+void portTrigSdlRelease(int32_t slot, SDL_Gamepad *ctrl)
 {
     if (!trigSlotValid(slot)) return;
     TrigSlot *t = &sSlots[slot];
     const PortTrigFx off = {PORT_TRIG_FX_OFF, 0, 0, 0, 0};
-    if (ctrl != NULL && t->sentAxis != SDL_CONTROLLER_AXIS_INVALID)
+    if (ctrl != NULL && t->sentAxis != SDL_GAMEPAD_AXIS_INVALID)
     {
         trigSendSlot(slot, ctrl, t->sentAxis, &off);
     }
@@ -421,10 +461,10 @@ void portTrigSdlRelease(int32_t slot, SDL_GameController *ctrl)
 
 /* ---- GE_TRIGGERTEST ---------------------------------------------------- */
 
-static void trigTestHold(SDL_GameController *ctrl, const char *name,
+static void trigTestHold(SDL_Gamepad *ctrl, const char *name,
                          const PortTrigFx *fx)
 {
-    const int32_t sent = trigSend(ctrl, SDL_CONTROLLER_AXIS_TRIGGERRIGHT, fx, NULL);
+    const int32_t sent = trigSend(ctrl, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, fx, NULL);
     printf("ge: triggertest: %s (mode %d start %d end %d str %d hz %d)%s\n",
            name, (int) fx->mode, fx->start, fx->end, fx->strength,
            fx->frequency, sent ? "" : " - SDL refused it");
@@ -432,9 +472,9 @@ static void trigTestHold(SDL_GameController *ctrl, const char *name,
     for (Uint32 waited = 0; waited < TRIG_TEST_HOLD_MS;
          waited += TRIG_TEST_PRINT_MS)
     {
-        SDL_GameControllerUpdate();
+        SDL_UpdateGamepads();
         printf("ge: triggertest:   R2 %5d\n",
-               SDL_GameControllerGetAxis(ctrl, SDL_CONTROLLER_AXIS_TRIGGERRIGHT));
+               SDL_GetGamepadAxis(ctrl, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER));
         fflush(stdout);
         SDL_Delay(TRIG_TEST_PRINT_MS);
     }
@@ -454,12 +494,16 @@ void portInputTriggerTestAndExit(const char *arg)
                     {"launcher", PORT_TRIG_LAUNCHER}};
     const PortTrigFx off = {PORT_TRIG_FX_OFF, 0, 0, 0, 0};
 
-    if (SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER) != 0)
+    if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD))
     {
         printf("ge: triggertest: SDL init failed: %s\n", SDL_GetError());
         exit(1);
     }
-    SDL_GameController *ctrl = SDL_GameControllerOpen(index);
+    /* SDL3 opens a pad by its id; the index counts the pads it lists (FORK-148) */
+    int count = 0;
+    SDL_JoystickID *ids = SDL_GetGamepads(&count);
+    SDL_Gamepad *ctrl = ids != NULL && index >= 0 && index < count ? SDL_OpenGamepad(ids[index]) : NULL;
+    SDL_free(ids);
     if (ctrl == NULL)
     {
         printf("ge: triggertest: no controller at index %d: %s\n", (int) index,
@@ -467,7 +511,7 @@ void portInputTriggerTestAndExit(const char *arg)
         exit(1);
     }
     printf("ge: triggertest: '%s' type %d; pull R2 through each effect\n",
-           SDL_GameControllerName(ctrl), (int) SDL_GameControllerGetType(ctrl));
+           SDL_GetGamepadName(ctrl), (int) SDL_GetGamepadType(ctrl));
     for (size_t i = 0; i < sizeof kClasses / sizeof *kClasses; i++)
     {
         const PortTrigFx fx = portTrigWeaponFx(kClasses[i].c, &standard);
@@ -479,7 +523,7 @@ void portInputTriggerTestAndExit(const char *arg)
     }
     trigTestHold(ctrl, "off", &off);
     SDL_Delay(TRIG_QUIT_FLUSH_MS);
-    SDL_GameControllerClose(ctrl);
+    SDL_CloseGamepad(ctrl);
     printf("ge: triggertest: done\n");
     fflush(stdout);
     exit(0);

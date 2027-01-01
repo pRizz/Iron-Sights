@@ -20,7 +20,7 @@ typedef struct {
     u32 shared[ROOM_WORDS];     /* rooms with geometry at the hole */
 } HoleRooms;
 
-static HoleRooms holes[BULLET_IMPACT_BUFFER_LEN];
+static HoleRooms holes[BULLET_IMPACT_BUFFER_MAX]; /* UPS-002: upstream's Bullet Holes Tweak made the length a variable */
 static coord3d pendingPos, pendingNormal;
 static s32 pendingWall;
 

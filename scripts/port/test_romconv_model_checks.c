@@ -313,7 +313,7 @@ static int convertsWithinMeasure(const u8 *file, u32 size, s32 switches, s32 tex
     {
         u8 *copy = (u8 *) malloc(size);
         __builtin_memcpy(copy, file, size);
-        ok = romfileModelConvert(copy, size, switches, textures, "fuzz", NULL) == 1 && n == ((size + 7) & ~7u)
+        ok = romfileModelConvert(copy, size, switches, textures, "fuzz", NULL, 0) == 1 && n == ((size + 7) & ~7u)
             && sameBytes(copy, exact, size) && allBytes(exact + size, n - size, 0);
         free(copy);
     }

@@ -41,8 +41,9 @@ static s32 missionBestSeconds(s32 mission, s32 difficulty, s32 *capped)
      * (FORK-098) */
     seconds = !headshots ? portMissionStatsShownSeconds(folder, mission, difficulty)
         : portHeadshotsRecordShown(folder, mission, difficulty) ? portHeadshotsRecordGet(folder, mission, difficulty) : 0;
-    *capped = seconds >= PORT_MISSION_STATS_UNTIMED;
-    return seconds;
+    /* UPS-002: headshots.ini keeps the stock cap; the save's mark follows the save in use */
+    *capped = headshots ? seconds >= PORT_HEADSHOTS_UNTIMED : portMissionStatsIsUntimed(seconds);
+    return headshots ? seconds : portMissionStatsPrintSeconds(seconds);
 }
 
 s32 portHudMissionBest(s32 stage, s32 difficulty, s32 *capped)

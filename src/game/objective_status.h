@@ -30,4 +30,8 @@ u8 *get_text_for_objective(int objectiveIndex);
 void mtxLoadRandomRotation(Mtxf *mtx);
 struct Mtxf; /* the tag objective_status2.c declares for this definition */
 void sub_GAME_7F057DF8(struct Mtxf *arg0, struct Mtxf *arg1, s32 count);
+/* PORT: prototypes for objective_status.c functions that other files called undeclared (implicit int: a pointer/float/narrow return was garbled on 64-bit) */
+u8 *get_ptr_text_for_watch_breifing_page(WATCH_BRIEFING_PAGE page);
+u8 *get_text_for_objective(int objectiveIndex);
+
 #endif

@@ -20,7 +20,7 @@ foreach ($filter in @(0,1)) {
     $auditExe = [IO.Path]::GetFullPath((Join-Path $dir 'IronSights.exe'))
     if (!$auditExe.StartsWith($repoDir+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)) { throw 'Audit must stay in the workspace.' }
     Copy-Item -LiteralPath $Executable -Destination $auditExe
-    Copy-Item -LiteralPath (Join-Path (Split-Path $Executable) 'SDL2.dll') -Destination $dir
+    Copy-Item -Path (Join-Path (Split-Path $Executable) 'SDL*.dll') -Destination $dir
     $ini = @('[display]','fullscreen=window','vsync=0','maxfps=120',
         'tickhz=60','render_thread=0','msaa=0',"filter_2d=$filter","font_style=$(if ($SharpFonts) { 2 } elseif ($FontPack) { 1 } else { 0 })",'mission_timer=1','weapon_hud_icons=0')
     Set-Content -LiteralPath (Join-Path $dir 'midas.ini') -Value $ini

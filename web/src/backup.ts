@@ -8,8 +8,25 @@ const MAX_FILES = 256;
 export const MAX_USER_FILE_BYTES = 256 * 1024;
 const MAX_TOTAL_BYTES = 4 * 1024 * 1024;
 
+// Upstream 1.1.0's campaign save is text (FORK-148). A backup takes it only when the game could
+// read a folder from it: no NUL byte and a [folder1] to [folder4] heading, the rule the game sets
+// a damaged save aside by (port/src/port_save_guard.c) and the desktop backup checks
+// (port/fast3d/save_backup.cpp).
+export const CAMPAIGN_SAVE = 'Data/Saves/midas.sav';
+// The cartridge save older builds wrote. The game reads it once, to make midas.sav, and keeps it.
+export const OLD_CAMPAIGN_SAVE = 'Data/Saves/eeprom.bin';
+
+export function campaignSaveWhole(bytes: Uint8Array): boolean {
+  if (bytes.includes(0)) return false;
+  let text = '';
+  for (let start = 0; start < bytes.length; start += 8192) {
+    text += String.fromCharCode(...bytes.subarray(start, start + 8192));
+  }
+  return text.split('\n').some(line => /^[ \t]*\[folder[1-4]\]/.test(line));
+}
+
 export function allowedUserPath(path: string): boolean {
-  if (path === 'Data/Saves/eeprom.bin' || path === 'midas.ini' || path === 'gamecontrolleruser.txt') return true;
+  if (path === OLD_CAMPAIGN_SAVE || path === CAMPAIGN_SAVE || path === 'midas.ini' || path === 'gamecontrolleruser.txt') return true;
   // Headshots Only records (FORK-083, port_headshots_records.c) live beside the save.
   if (path === 'Data/Saves/headshots.ini') return true;
   // So do the mission records (FORK-098, port_mission_stats.c).
@@ -40,8 +57,11 @@ export function validateUserFiles(files: UserFile[]): void {
     paths.add(file.path);
     total += file.bytes.length;
     if (file.bytes.length > MAX_USER_FILE_BYTES || total > MAX_TOTAL_BYTES) throw new Error('The backup is too large.');
-    if (file.path === 'Data/Saves/eeprom.bin' && file.bytes.length !== 512) {
+    if (file.path === OLD_CAMPAIGN_SAVE && file.bytes.length !== 512) {
       throw new Error('The campaign save must contain exactly 512 bytes.');
+    }
+    if (file.path === CAMPAIGN_SAVE && !campaignSaveWhole(file.bytes)) {
+      throw new Error('The campaign save is damaged: it holds no folder the game can read.');
     }
   }
 }

@@ -37,7 +37,17 @@ WORLD_SYMBOLS = {'port_textures.c': {
     'sTex', 'sTexCount', 'sCtx', 'sXhairTex', 'sXhairData', 'sXhairTints',
     'sXhairTintCount', 'sXhairNum', 'sXhairTinted',
 }}  # Heap-backed BMP originals/encoded copies and host file state stay out.
-SKIP_SYMBOL = re.compile(r'^(?:_?)(?:saved(?:count)?\.|pristine\.|wd_log\.|s_RoomAudit)')
+# Upstream 1.1.0 (FORK-148) keeps two caches on the host heap with their
+# pointers in engine files: bg.c's portal cache (s_PortCacheFor, s_PortCacheN,
+# s_PortMin, s_PortMax, s_RoomPortStart, s_RoomPortList) and chr.c's Co-Op
+# target tables (s_CoopTarget, s_CoopStim, s_CoopAiRan, s_CoopCap). An image
+# that held them gave a newly started game the last one's heap pointers, and
+# the first room query after the restore read through them. Each cache stays
+# the running process's own, whole: a stage load marks the portal cache stale
+# (portPortalCacheReset) and it is built again from the restored portals.
+SKIP_SYMBOL = re.compile(r'^(?:_?)(?:saved(?:count)?\.|pristine\.|wd_log\.|s_RoomAudit'
+                         r'|s_Port(?:CacheFor|CacheN|Min|Max)$|s_RoomPort(?:Start|List)$'
+                         r'|s_Coop(?:Target|Stim|AiRan|Cap)$)')
 
 
 def regions(map_text, source_root, symbols):

@@ -12,6 +12,9 @@
 #include "objective_status.h"
 #include "othermodemicrocode.h"
 #include "random.h"
+/* PORT: these declare functions this file called undeclared (implicit int on 64-bit) */
+#include "othermodemicrocode.h"
+#include "port_game.h"
 
 #define BULLET_SPARKS_MAX 20
 #define BULLET_MOVING_SPARKS_MAX 50
@@ -647,6 +650,8 @@ void bullet_spark_render(s_bullet_spark *thing, Gfx **gdlarg, s32 zbufferMode)
     vertices = dynAllocateVertices(4);
     room = thing->unk06;
     roompos = getRoomPositionByIndex(room);
+    /* PORT: by name - unk0C is a pointer, so the N64 byte offsets 0x28.. land
+     * inside unk20 on 64-bit and every spark got a different colour */
     vtx.v.cn[0] = thing->unk28;
     vtx.v.cn[1] = thing->unk29;
     vtx.v.cn[2] = thing->unk2A;

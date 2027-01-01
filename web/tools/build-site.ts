@@ -19,7 +19,7 @@ await copyFile(new URL('../../LICENSE', import.meta.url), new URL('LICENSE.txt',
 const notices = [
     ['Port dependencies', '../../tools/THIRD_PARTY_NOTICES.txt'],
     ['Iron Sights open assets (fonts)', '../../port/fast3d/open_assets/LICENSE'],
-    ['Emscripten / C / C++ / SDL2 runtime', '../../build/web/video/runtime-notices.txt'],
+    ['Emscripten / C / C++ / SDL3 runtime', '../../build/web/video/runtime-notices.txt'],
     ['SolidJS', '../node_modules/solid-js/LICENSE'],
     ['Three.js', '../node_modules/three/LICENSE'],
     ['User-supplied cartridge label artwork', '../src/room/ARTWORK.md'],

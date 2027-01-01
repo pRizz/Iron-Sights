@@ -85,6 +85,48 @@ FILE *portRootFopen(const char *name, const char *mode)
     unreached("portRootFopen");
     return NULL;
 }
+/* The tables upstream 1.1.0 serves from the cart after the segments (FORK-148): romdata.c
+ * calls each once its ROM is whole, which neither case here reaches, as it does the two
+ * after them: giving back a ROM image and writing the chosen ROM's name to the ini. */
+void portGunServeFromRom(void)
+{
+    unreached("portGunServeFromRom");
+}
+void portIntroTableServeFromRom(void)
+{
+    unreached("portIntroTableServeFromRom");
+}
+void portCdataTablesServeFromRom(void)
+{
+    unreached("portCdataTablesServeFromRom");
+}
+void portCheatLayoutFromCart(void)
+{
+    unreached("portCheatLayoutFromCart");
+}
+void portMoveBondFromCart(void)
+{
+    unreached("portMoveBondFromCart");
+}
+void portMonAnimServeFromRom(void)
+{
+    unreached("portMonAnimServeFromRom");
+}
+void portCartConstServe(void)
+{
+    unreached("portCartConstServe");
+}
+void portFreeHighDedicated(void *p, u32 size)
+{
+    (void) p, (void) size;
+    unreached("portFreeHighDedicated");
+}
+s32 portIniWriteStrs(const char *section, const char *const *keys, const char *const *vals, s32 n)
+{
+    (void) section, (void) keys, (void) vals, (void) n;
+    unreached("portIniWriteStrs");
+    return 0;
+}
 void portFogServeFromRom(void)
 {
     unreached("portFogServeFromRom");

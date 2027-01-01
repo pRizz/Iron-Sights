@@ -12,7 +12,7 @@ session's branch made weapon switches and fire delays vanish in play.
     python scripts/port/worktree_build.py --define GE_RA_TEST=ON
 
 A worktree's tree is configured with the main tree's CMake options (build
-type, toolchain, GE_*, SDL2 root, Sentry), so both build the same game; a
+type, toolchain, GE_*, SDL3 root, Sentry), so both build the same game; a
 path inside the main `build_win` (the Sentry headers) is read through a
 read-only mount. The container's Git cannot open a linked worktree, so the
 host reads the commit, branch, build number and dirty flag and passes them to
@@ -49,9 +49,9 @@ CONTAINER_BUILD = CONTAINER_ROOT + '/build_win'
 MAIN_MOUNT = '/home/dev/main-build'
 SOURCE_MARKER = 'midas-build-source.txt'
 MIRRORED = ('CMAKE_BUILD_TYPE', 'CMAKE_TOOLCHAIN_FILE', 'CMAKE_C_FLAGS', 'CMAKE_CXX_FLAGS',
-            'SDL2_MINGW_ROOT', 'MIDAS_SENTRY_INCLUDE_DIR', 'MIDAS_SENTRY_DSN')
+            'SDL3_MINGW_ROOT', 'MIDAS_SENTRY_INCLUDE_DIR', 'MIDAS_SENTRY_DSN')
 # What the build writes beside the game (CMakeLists.txt's POST_BUILD copies and link map).
-INSTALLED = ('IronSights.exe', 'ProjectMidas.map', 'SDL2.dll', 'gamecontrollerdb.txt',
+INSTALLED = ('IronSights.exe', 'ProjectMidas.map', 'SDL3.dll', 'gamecontrollerdb.txt',
              'gamecontrollerdefault.txt', 'midas_ini_help.txt', 'Data/shaders_base.txt')
 GAME = 'IronSights.exe'
 # Switches --define may set; a build that does not name one gets the releases' value for it.

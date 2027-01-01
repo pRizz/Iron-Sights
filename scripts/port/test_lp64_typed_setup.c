@@ -14,6 +14,14 @@
 stagesetup g_CurrentSetup;
 u32 g_PortHwWork[PORTHW_WORK_COUNT];
 
+/* What upstream 1.1.0's portObjProjAudit (cleanup_objects.c), which
+ * cleanupObjects runs first, reads beside the setup: an empty free list of
+ * props and the two pools a projectile or embedment pointer is checked
+ * against. No command here has a prop, so it finds nothing to drop. */
+PropRecord *g_FreeProps;
+Projectile g_Projectiles[PROJECTILES_ARR_MAX];
+Embedment g_Embedments[EMBEDMENT_ARR_MAX];
+
 static int failures;
 static s32 freedCount;
 

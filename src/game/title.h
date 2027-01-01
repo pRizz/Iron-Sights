@@ -29,4 +29,8 @@ Gfx *renderGunbarrelEyeIntroSequence(Gfx *gdl);
 void setupRarewareLogoData(u8 *address, s32 size);
 void sub_GAME_7F008DE4(u8 **addr, s32 *size);
 void initializeGunBarrelIntro(u8 *gfxBuffer, s32 bufferSize);
+/* PORT: prototypes for title.c functions that other files called undeclared (implicit int: a pointer/float/narrow return was garbled on 64-bit) */
+Gfx *retrieve_display_rareware_logo(Gfx *gdl);
+Gfx *renderGunbarrelEyeIntroSequence(Gfx *gdl);
+
 #endif

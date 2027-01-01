@@ -12,6 +12,10 @@
     saves   `saves-depot` (Task 13): from a campaign folder (`run --saves DIR`) through the front end
             to Depot, which only that folder's twelve completed missions offer, in lockstep; outside
             the 38
+    coop    a Co-Op mission with two players and with four, in lockstep, the same route for pad 0
+            (FORK-148, UPS-009); outside the 38
+    modes   a match of each multiplayer mode of upstream 1.1.0, one of them in a mirrored arena, in
+            lockstep, the same route for pad 0 (FORK-148, UPS-010); outside the 38
 
 Every case but a demo requires `ge: lockstep: on`. A case with the generated route requires
 SHOT_FLOOR shots or more and `moved` (player 0's own counters, port/src/port_playlog.c,
@@ -140,6 +144,41 @@ def mp_case() -> Case:
                 lockstep=True)
 
 
+# Co-Op missions (FORK-148, UPS-009): each player's pass is a whole frame of the mission, so the
+# openings, the guards' choice of player and the split views are drawn and compared.
+COOP_CASES = (('dam', 2), ('silo', 4))
+
+
+def coop_case(stage: str, players: int) -> Case:
+    env = (('GE_STAGE', stage), ('GE_STAGE_AFTER', '1'), ('GE_COOP', str(players))) + PLAY_ENV
+    line = f'ge: GE_COOP: {players} players'
+    required = ((LOCKSTEP_ON, Required(line, re.compile(rf'{line}$'))) + LAUNCHED_STAGE
+                + (MOVED, frame_limit(ROUTE_TICKS)))
+    return Case(f'coop-{stage}-{players}p', 'coop', env, ROUTE_TICKS, required,
+                route=Route(presses=route_presses()), lockstep=True)
+
+
+# The modes of a match (FORK-148, UPS-010): name, arena, players, scenario and its switches. Between
+# them they mirror a level, tint a hill's room, place pads and flags, put a flag in a hand, name the
+# players overhead and give one player's body to another.
+# GE_CTFBASE names the flags' bases, which a match draws by the host's clock.
+MODE_CASES = (
+    ('hill', 'complex', 3, 11, ()),
+    ('pads', 'facility', 2, 12, (('GE_MPMIRROR', '1'),)),
+    ('flags', 'temple', 4, 13, (('GE_MPTEAMS', 'rbgy'), ('GE_MPTEAMCOUNT', '4'), ('GE_CTFGIVE', '1'),
+                                ('GE_CTFBASE', '0'))),
+    ('swop', 'temple', 4, 10, (('GE_SWOPSECS', '5'),)),
+)
+
+
+def mode_case(name: str, arena: str, players: int, scenario: int, switches: tuple) -> Case:
+    env = ((('GE_MP', arena), ('GE_MPPLAYERS', str(players)), ('GE_MPSCENARIO', str(scenario)))
+           + switches + PLAY_ENV)
+    required = (LOCKSTEP_ON,) + launched_arena(players, scenario) + (MOVED, frame_limit(ROUTE_TICKS))
+    return Case(f'mode-{name}', 'modes', env, ROUTE_TICKS, required,
+                route=Route(presses=route_presses()), lockstep=True)
+
+
 # ---- walk: the front end, the watch and the abort ------------------------------------------------
 # The front end from boot to Dam (lp64_play_input.FRONT_END_MENUS), then the watch opened after the
 # mission's opening (the abort case's START), its tabs one way and back by C-right and C-left, each
@@ -224,7 +263,9 @@ def dam_twice_case(maybe_route: Route | None = None) -> Case:
 # y 223 into the previous tab, whose START goes back to mode select. Then START on the mission, on
 # difficulty (Agent) and on the briefing.
 LEVEL_DEPOT = 30
-EEPROM_LOADED = Required('ge: eeprom.bin loaded (512 bytes)', re.compile(r'ge: eeprom\.bin loaded \(512 bytes\)$'))
+# Upstream 1.1.0 names the file with its folder and then imports it into midas.sav (FORK-148).
+EEPROM_LOADED = Required('ge: eeprom.bin loaded (512 bytes)',
+                         re.compile(r'ge: (?:Data/Saves/)?eeprom\.bin loaded \(512 bytes\)$'))
 SAVES_MENUS = (1, 2, 3, 4, 5, 6)
 CORNER = Press(0, stick_x=SIDE_STICK_X, stick_y=-SIDE_STICK_X, hold=36)
 CORNER_SETTLE = 30
@@ -277,6 +318,8 @@ SETS = {
     'menus': lambda: [walk_case()],
     'reload': lambda: [dam_twice_case()],
     'saves': lambda: [saves_depot_case()],
+    'coop': lambda: [coop_case(stage, players) for stage, players in COOP_CASES],
+    'modes': lambda: [mode_case(*case) for case in MODE_CASES],
 }
 # The sets whose cases start from `run --saves DIR` (Task 13).
 SAVES_SETS = ('saves',)

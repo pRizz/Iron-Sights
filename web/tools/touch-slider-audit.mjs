@@ -1,5 +1,5 @@
 // Private real-ROM check: a touch user can edit an Options folder slider
-// (Audio > Music Volume) with -/+, a sideways drag, Done and Cancel.
+// (Iron Sights > Graphics > Clarity) with -/+, a sideways drag, Done and Cancel.
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -11,8 +11,8 @@ const [rom, folder = '../build/web-touch/slider', origin = 'http://127.0.0.1:417
 if (!rom) throw new Error('Usage: touch-slider-audit.mjs private-rom private-output [origin]');
 const output = resolve(folder);
 await mkdir(output, { recursive: true });
-// Native 440x330 menu position of the Music Volume row on the Audio sheet.
-const musicRow = {
+// Native 440x330 menu position of the Clarity row on the Graphics sheet.
+const sliderRow = {
     x: Number(process.env.MIDAS_SLIDER_X || 120),
     y: Number(process.env.MIDAS_SLIDER_Y || 0),
 };
@@ -34,7 +34,7 @@ await page.route('**/runtime/*/ProjectMidas.mjs', async (route) => {
     let source = await response.text();
     assert.ok(source.includes('export default createMidas;'));
     assert.ok(source.includes('var ENV = {};'));
-    source = source.replace('var ENV = {};', "var ENV = { GE_MENU: 'audio,900' };");
+    source = source.replace('var ENV = {};', "var ENV = { GE_MENU: 'zvibrant,900' };");
     await route.fulfill({
         response,
         body: source.replace(
@@ -50,7 +50,7 @@ export default async function(options) {
     globalThis.sliderAuditGame = game;
     const original = game.callMain;
     game.callMain = function(args) {
-        game.FS.writeFile('/user/midas.ini', '[display]\\nsetting_help=0\\nmaxfps=60\\nmusic_volume=50\\n');
+        game.FS.writeFile('/user/midas.ini', '[display]\\nsetting_help=0\\nmaxfps=60\\ntone_clarity=50\\n');
         return original(args);
     };
     return game;
@@ -58,12 +58,12 @@ export default async function(options) {
         ),
     });
 });
-const readMusic = () =>
+const readSlider = () =>
     page.evaluate(() => {
         const ini = sliderAuditGame.FS.readFile('/user/midas.ini', { encoding: 'utf8' });
-        return Number(ini.match(/^music_volume=(\d+)$/m)?.[1]);
+        return Number(ini.match(/^tone_clarity=(\d+)$/m)?.[1]);
     });
-const music = (expected) => expect.poll(readMusic, { timeout: 10000 }).toBe(expected);
+const slider = (expected) => expect.poll(readSlider, { timeout: 10000 }).toBe(expected);
 const overlay = page.locator('.touch-controls');
 const shot = (name) => page.screenshot({ path: resolve(output, name + '.png') });
 try {
@@ -86,8 +86,8 @@ try {
     );
     await expect(overlay).toHaveAttribute('data-context', 'navigation');
     await shot('sheet');
-    if (!musicRow.y) {
-        console.log('Set MIDAS_SLIDER_Y to the Music Volume row from sheet.png');
+    if (!sliderRow.y) {
+        console.log('Set MIDAS_SLIDER_Y to the Clarity row from sheet.png');
         process.exit(0);
     }
     const bounds = await page.locator('#canvas').boundingBox();
@@ -97,7 +97,7 @@ try {
         x: bounds.x + (bounds.width - band) / 2 + (x * band) / 440,
         y: bounds.y + (y * bounds.height) / 330,
     });
-    const row = screen(musicRow.x, musicRow.y);
+    const row = screen(sliderRow.x, sliderRow.y);
     const surface = page.locator('.touch-menu-surface');
     // A real finger rests for a few frames; Playwright's tap has no hold time,
     // so its cursor move and A would land in the same native tick.
@@ -142,7 +142,7 @@ try {
     // The edit holds ini writes until it closes; Done keeps 55.
     await page.locator('[data-touch-action=accept]').tap();
     await expect(overlay).toHaveAttribute('data-context', 'navigation');
-    await music(55);
+    await slider(55);
 
     // A long rightward drag clamps at 100 rather than wrapping to 0.
     await fingerTap(row.x, row.y);
@@ -173,7 +173,7 @@ try {
     await drag(150, 800);
     await shot('edit-dragged');
     await page.locator('[data-touch-action=accept]').tap();
-    await music(100);
+    await slider(100);
 
     // Cancel restores the value the edit opened with.
     await fingerTap(row.x, row.y);
@@ -182,7 +182,7 @@ try {
     await page.locator('[data-touch-action=back]').tap();
     await expect(overlay).toHaveAttribute('data-context', 'navigation');
     await page.waitForTimeout(300);
-    await music(100);
+    await slider(100);
 
     // A leftward drag also clamps, at 0.
     await fingerTap(row.x, row.y);
@@ -191,7 +191,7 @@ try {
     await drag(800, 20);
     await fingerTap(400, 200); // a plain tap keeps the edit too
     await expect(overlay).toHaveAttribute('data-context', 'navigation');
-    await music(0);
+    await slider(0);
     await shot('done');
     assert.deepEqual(errors, []);
     await writeFile(

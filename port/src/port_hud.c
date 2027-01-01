@@ -355,7 +355,7 @@ static Gfx *phVector(Gfx *g, s32 shape, f32 x, f32 y, f32 sx, f32 sy, f32 start,
     const f32 values[] = {x, y, sx, sy, start, end};
     s32 i;
     if (dynGetFreeGfx2(g) < 516) return g;
-    g->words.w0 = ((u32)0x4e << 24) | shape; /* G_HUD_VECTOR_EXT */
+    g->words.w0 = ((u32)0x71 << 24) | shape; /* G_HUD_VECTOR_EXT */
     g->words.w1 = rgba;
     g++;
     for (i = 0; i < 6; i += 2) {
@@ -382,7 +382,7 @@ static Gfx *phHitMarker(Gfx *g, f32 x, f32 y, u32 color)
 {
     u32 bits[2];
     if (dynGetFreeGfx2(g) < 514) return g;
-    g->words.w0 = (u32)0x4d << 24;
+    g->words.w0 = (u32)0x70 << 24; /* G_HITMARKER_EXT */
     g->words.w1 = color;
     g++;
     memcpy(&bits[0], &x, sizeof(x));
@@ -612,7 +612,7 @@ Gfx *portHudDraw(Gfx *g)
         if (dynGetFreeGfx2(g) >= 514) {
             /* G_HITMARKER_EXT (gbiex_compat.h): the PC renderer draws continuous
              * feathered lines, preserving fractional aim positions at any scale. */
-            g->words.w0 = (u32)0x4d << 24;
+            g->words.w0 = (u32)0x70 << 24; /* G_HITMARKER_EXT */
             g->words.w1 = color;
             g++;
             memcpy(&g->words.w0, &x, sizeof(x));

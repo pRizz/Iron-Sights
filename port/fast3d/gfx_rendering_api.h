@@ -32,6 +32,10 @@ struct GfxGradeParams {
     bool split;
 };
 
+/* set_depth_mode's zmode past the N64's four (ZMODE_OPA..ZMODE_DEC): the
+ * spectator X-ray (G_XRAY_EXT) - depth func GREATER, no bias */
+#define GFX_ZMODE_XRAY 0x1000
+
 struct GfxRenderingAPI {
     const char* (*get_name)(void);
     int (*get_max_texture_size)(void);
@@ -45,7 +49,12 @@ struct GfxRenderingAPI {
     uint32_t (*new_texture)(void);
     void (*select_texture)(int tile, uint32_t texture_id, bool linear_filter);
     void (*upload_texture)(const uint8_t* rgba32_buf, uint32_t width, uint32_t height);
-    void (*set_sampler_parameters)(int sampler, bool linear_filter, uint32_t cms, uint32_t cmt);
+    /* mip: this sampler serves a draw the RDP walked a mip chain for (or
+     * [display] mipmaps asks for one) - minify through mips */
+    /* gfx_sampler_smooth (gfx_pc.cpp) set around the call: true bilinear whatever
+     * the texture filter setting; linear_filter then stays false, which keeps the
+     * three-point shader path off this texture */
+    void (*set_sampler_parameters)(int sampler, bool linear_filter, uint32_t cms, uint32_t cmt, bool mip);
     void (*set_depth_mode)(bool depth_test, bool depth_update, bool depth_compare, bool depth_source_prim, uint16_t zmode);
     void (*set_depth_range)(float znear, float zfar);
     void (*set_viewport)(int x, int y, int width, int height);
@@ -177,6 +186,28 @@ struct GfxRenderingAPI {
      * as they are now, before the first-person guns, for the next grade's
      * bright pass. NULL on backends without it. */
     void (*grade_surround)(void);
+    /* GE per-player windows: blit the rect (sx0,sy0)-(sx1,sy1) of the
+     * single-sampled fb_src (GL bottom-up pixels) onto the rect (dx0,dy0)-
+     * (dx1,dy1) of the CURRENT window (framebuffer 0), scaled. */
+    void (*present_rect)(int fb_src, int sx0, int sy0, int sx1, int sy1, int dx0, int dy0, int dx1, int dy1);
+    /* The current ZMODE_DEC state's projection intercept b (z = a*w + b) and
+     * pull distance d, as gfx_sp_tri1 derived them: draw_triangles' decal clip
+     * pushes by the same terms. b >= 0 (not a perspective projection) = no clip. */
+    void (*set_decal_params)(float b, float d);
+    /* GE solid-core XLU (gfx_dxlu.inl): the alpha window and write masks of the
+     * draws that follow, for programs built with SHADER_OPT_GE_XLU_CUT.
+     * 0 = normal draws (no cut); 1 = STAMP: depth only (no colour writes, depth
+     * written whatever set_depth_mode said, biased a hair away), alpha >= cut;
+     * 2 = CORE: alpha >= cut; 3 = FRINGE: alpha < cut. Call it BEFORE the
+     * set_depth_mode of the draws it governs. NULL on backends without it (the
+     * feature stays off). */
+    void (*set_xlu_pass)(int pass, float cut);
+    /* Drain the API's error flags and return the first, or 0 (gfx_pc's ~2 s
+     * poll). NULL on backends with nothing to ask. */
+    unsigned (*poll_error)(void);
+    /* Retained-geometry counters for the room cache's stats line: draws and
+     * triangles since the last call, live buffers and descriptors. */
+    void (*retained_stats)(unsigned* draws, unsigned* tris, unsigned* buffers, unsigned* descs);
 };
 
 #endif

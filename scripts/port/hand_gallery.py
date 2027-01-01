@@ -161,13 +161,16 @@ def run_game(exe, rom, directory, cache, name, gallery=False, hidden=False):
     env.update(GE_ROM=str(rom), GE_WINDOW='960x540', GE_NOINPUT='1', GE_SEED='1',
                GE_STAGE='runway', GE_STAGE_AFTER='1', GE_SKIPINTRO='1',
                GE_CHEATS='invuln,invis,guns', GE_ICON_CACHE_DIR=str(cache),
-               GE_FRAMES='1000000' if gallery else '5',
+               GE_FRAMES='100000000' if gallery else '5',
                # Silent: the uncapped capture would otherwise play the level's
                # music and effects at many times speed on the real device.
                SDL_AUDIODRIVER='dummy')
     if gallery:
         # Unpaced: the frame cap counts the pump's retraces, which outrun the
-        # game's frames, so only the timeout below bounds a stuck capture.
+        # game's frames, so only the timeout below bounds a stuck capture. The
+        # cap was 1,000,000 until UPS-004 (FORK-148): the game with upstream
+        # 1.1.0 merged pumps about twice as many retraces while it loads, and
+        # on an M4 Max a capture reached the cap at 84 of its 108 views.
         env.update(GE_HAND_GALLERY='1', GE_FIXEDTICK='1', GE_NOSLEEP='1')
     else:
         env['GE_ICON_CACHE_FORCE'] = '1'

@@ -20,6 +20,7 @@ extern s32 g_PlayerIsInTank;
 extern s32 portStageRunning(void);
 extern s32 portWebControlsLive(void);
 extern s32 portWatchMenuUp(void);
+extern s32 portWebPauseMenuUp(void);
 extern s32 bondinvCountTotalItemsInInv(void);
 extern s32 bondinvGetTextbyInvIndex(s32 index);
 extern s32 portJoyPortInvScrollItem(s32 item);
@@ -38,6 +39,13 @@ extern s32 portInputP1PromptDevice(void);
 extern void gfx_hud_touch_corner(int side, int covered);
 extern int gfx_hud_touch_ammo_box(int side, float out[4]);
 
+/* The watch, or player 1's pause menu in a split screen (Co-Op's watch and
+ * multiplayer's): both step on the D-pad and answer A, B and Start. */
+static s32 watchUp(void)
+{
+    return portWatchMenuUp() || portWebPauseMenuUp();
+}
+
 /* Presentation follows real engine permission, never an intro-duration timer.
  * Keep the watch distinct so its native lists can still be closed/navigated. */
 EMSCRIPTEN_KEEPALIVE s32 portWebTouchContext(void)
@@ -52,7 +60,7 @@ EMSCRIPTEN_KEEPALIVE s32 portWebTouchContext(void)
         if (portMenuPadOnly()) return WEB_TOUCH_PAD;
         return portSheetValueEditOpen() ? WEB_TOUCH_VALUE_EDIT : WEB_TOUCH_NAVIGATION;
     }
-    if (portWatchMenuUp()) return WEB_TOUCH_WATCH;
+    if (watchUp()) return WEB_TOUCH_WATCH;
     return portWebControlsLive() ? WEB_TOUCH_GAME : WEB_TOUCH_CINEMATIC;
 }
 
@@ -392,7 +400,7 @@ void portWebTouchPoll(OSContPad *pad)
          * Pad-only screens step on the D-pad and the stick alike, so an arrow
          * there is the D-pad press alone, never a second step by stick. */
         f32 x = moveX, y = moveY;
-        if (!portWatchMenuUp() && !portMenuPadOnly()) {
+        if (!watchUp() && !portMenuPadOnly()) {
             if (down & (1u << TOUCH_LEFT)) x = -1;
             if (down & (1u << TOUCH_RIGHT)) x = 1;
             if (down & (1u << TOUCH_UP)) y = 1;

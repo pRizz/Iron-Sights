@@ -10,12 +10,13 @@
 #define PORT_MISSION_OPTIONS_LINE_H
 
 #include <ultra64.h>
+#include "port_difficulty_rows.h"
 
 /* From the "DIFFICULTY:" heading's x to just short of the dossier's tabs,
  * under the 007 row and clear of the cheat footer below. */
 #define PORT_OPTIONS_LINE_LEFT_X 55
 #define PORT_OPTIONS_LINE_RIGHT_X 370
-#define PORT_OPTIONS_LINE_Y 295
+#define PORT_OPTIONS_LINE_Y portDifficultyOptionsLineY()
 #define PORT_OPTIONS_LINE_PAD_X 4   /* a row's highlight box past its text */
 #define PORT_OPTIONS_LINE_GAP 8     /* kept between the two highlight boxes */
 

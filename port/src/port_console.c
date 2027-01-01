@@ -13,17 +13,19 @@
  * portConTextChar, and boss.c calls portConRender once per frame just before
  * gDPFullSync, so headless builds still collect the log but draw nothing.
  */
-#ifndef TARGET_N64
 
 #include <stdio.h>
+#include "port_util.h"
 #include <stdlib.h>
 #include <stdarg.h>
 #include <string.h>
 #include <str.h>
 #include <ultra64.h>
+#include "port_options.h"
 
 #include "port_console.h"
 #include "port_console_env.h"
+#include "romdata.h"
 #include "game/textrelated.h"
 #include "game/dyn.h"
 #include "fr.h"
@@ -134,7 +136,6 @@ static void conUnlock(void)
  *   SETUP microcode_constructor (11) + the backing box (<= 6), rounded up
  *   TAIL  combiner_bayer_lod_perspective (4) + boss.c's gDPFullSync and
  *         gSPEndDisplayList (2), rounded up */
-#define CON_GFX_ROW    (3 + (CON_COLS + 24) * 12)
 #define CON_GFX_ROWLEN(n) (3 + (s32) (n) * 12)   /* the gate for a row of n characters */
 #define CON_GFX_SETUP  40                        /* + the space bracket and its scissor */
 #define CON_GFX_TAIL   8
@@ -334,45 +335,21 @@ void portConLogf(const char *fmt, ...)
 
     fputs(tmp, stderr);
     portConPrint(0, tmp);
+    {
+        extern void portCrashCaptureLine(const char *line); /* crash_report.c */
+        portCrashCaptureLine(tmp);
+    }
 }
 
 /* ---- commands ------------------------------------------------------------- */
 
 /* port_options.c - the same bridge the Extended Options rows and the watch
  * pages step through, so a console `set` persists exactly like a menu change. */
-extern s32         portOptCount(void);
-extern s32         portOptFind(const char *key);
-extern const char *portOptKey(s32 i);
-extern const char *portOptSection(s32 i);
-extern const char *portOptLabel(s32 i);
-extern s32         portOptValueIni(s32 i, char *buf, s32 n);
-extern s32         portOptSetIni(s32 i, const char *text);
-extern s32         portOptRangeText(s32 i, char *buf, s32 n);
-extern s32         portOptCategoryCount(void);
-extern const char *portOptCategoryLabel(s32 cat);
-extern s32         portOptCategoryOf(s32 i);
 
 /* video.c - the midas.ini dispatcher, for the keys that are not option rows
  * (the keyboard / Port binds). Weak-stubbed headless. */
 extern s32 portVideoIniSetKey(const char *key, const char *value);
 extern s32 portVideoIniGetKey(const char *key, char *buf, s32 n);
-
-static s32 conStrEqI(const char *a, const char *b)
-{
-    while (*a != '\0' && *b != '\0')
-    {
-        char ca = *a, cb = *b;
-        if (ca >= 'A' && ca <= 'Z') ca += 32;
-        if (cb >= 'A' && cb <= 'Z') cb += 32;
-        if (ca != cb)
-        {
-            return 0;
-        }
-        a++;
-        b++;
-    }
-    return *a == *b;
-}
 
 /* substring match, case-insensitive; empty needle matches everything */
 static s32 conStrHasI(const char *hay, const char *needle)
@@ -419,6 +396,7 @@ static void conCmdHelp(void)
 #ifdef GE_RETROACHIEVEMENTS
     conPrintLn(0, "  ra [login <user>|logout|report|sound [n]|music [n]]  RetroAchievements: status, log in or out, coverage, try a sound");
 #endif
+    conPrintLn(0, "  reset                 soft reset: the console's reset button, same cart");
     conPrintLn(0, "  clear                 empty the scrollback");
     conPrintLn(0, "  help                  this");
     conPrintLn(0, "keys: PgUp/PgDn/Home/End scroll, Up/Down recall");
@@ -445,7 +423,7 @@ static const char *conFovNote(const char *key, const char *shown, char *note, s3
     const s32 t = portVideoHfovWideTrueTenths();
 
     note[0] = '\0';
-    if (conStrEqI(key, "hfov_wide") && t > 0 && t != atoi(shown) * 10)
+    if (portStrEqI(key, "hfov_wide") && t > 0 && t != atoi(shown) * 10)
     {
         snprintf(note, n, " (True %d.%d)", (int) (t / 10), (int) (t % 10));
     }
@@ -467,7 +445,7 @@ static void conCmdClient(const char *name, const char *value)
         conPrintLn(0, "usage: cl_<setting> [value] - try: list");
         return;
     }
-    if (conStrEqI(name, "fadedbg"))
+    if (portStrEqI(name, "fadedbg"))
     {   /* propobj.c: log each object's visibility verdict as it changes */
         extern void portFadeDbgSet(s32 on);
         extern s32 g_PortFadeDbg;
@@ -479,7 +457,7 @@ static void conCmdClient(const char *name, const char *value)
         portConPrintf(value != NULL, "cl_fadedbg = %d (log: 'ge: fade:' lines)\n", (int) g_PortFadeDbg);
         return;
     }
-    if (conStrEqI(name, "hitchms"))
+    if (portStrEqI(name, "hitchms"))
     {
         extern int portHitchMs(void);          /* hitchlog.c; weak 0 headless */
         extern void portHitchSetMs(int ms);
@@ -493,7 +471,7 @@ static void conCmdClient(const char *name, const char *value)
     }
     for (a = 0; a < sizeof(sConClAlias) / sizeof(sConClAlias[0]); a++)
     {
-        if (conStrEqI(name, sConClAlias[a][0]))
+        if (portStrEqI(name, sConClAlias[a][0]))
         {
             key = sConClAlias[a][1];
         }
@@ -621,7 +599,7 @@ static void conCmdSet(const char *key, const char *value)
             char now[128];
             /* tickhz is derived: echo the rate that took, not the one typed */
             portConPrintf(1, "%s = %s\n", key,
-                          (conStrEqI(key, "tickhz") && portVideoIniGetKey(key, now, sizeof(now))) ? now : value);
+                          (portStrEqI(key, "tickhz") && portVideoIniGetKey(key, now, sizeof(now))) ? now : value);
             return;
         }
     }
@@ -689,6 +667,7 @@ static void conCmdList(const char *filter)
     }
     portConPrintf(0, "%d setting(s)\n", shown);
 }
+
 
 static void conCmdHarness(const char *filter)
 {
@@ -766,25 +745,30 @@ static void conExecute(char *line)
         }
     }
 
-    if (conStrEqI(cmd, "help") || conStrEqI(cmd, "?"))
+    if (portStrEqI(cmd, "help") || portStrEqI(cmd, "?"))
     {
         conCmdHelp();
     }
-    else if (conStrEqI(cmd, "set"))
+    else if (portStrEqI(cmd, "set"))
     {
         conCmdSet(arg1, arg2);
     }
-    else if (conStrEqI(cmd, "get"))
+    else if (portStrEqI(cmd, "get"))
     {
         conCmdGet(arg1);
     }
-    else if (conStrEqI(cmd, "list"))
+    else if (portStrEqI(cmd, "list"))
     {
         conCmdList(arg1);
     }
-    else if (conStrEqI(cmd, "harness"))
+    else if (portStrEqI(cmd, "harness"))
     {
         conCmdHarness(arg1);
+    }
+    else if (portStrEqI(cmd, "reset"))
+    {   /* the N64's reset button, in process (softreset.c) */
+        extern s32 portSoftResetRequest(void);
+        portSoftResetRequest();
     }
     else if ((cmd[0] == 'c' || cmd[0] == 'C') && (cmd[1] == 'l' || cmd[1] == 'L') && cmd[2] == '_')
     {   /* cl_<setting> [value]: the value is the rest of the line (a key list keeps its spaces) */
@@ -801,13 +785,13 @@ static void conExecute(char *line)
         conCmdClient(cmd + 3, arg1 != NULL ? value : NULL);
     }
 #ifdef GE_RETROACHIEVEMENTS
-    else if (conStrEqI(cmd, "ra"))
+    else if (portStrEqI(cmd, "ra"))
     {   /* FORK-136: the RetroAchievements client's commands (port_ra.h) */
         extern void portRaConsole(const char *maybe_verb, const char *maybe_arg);
         portRaConsole(arg1, arg2);
     }
 #endif
-    else if (conStrEqI(cmd, "clear"))
+    else if (portStrEqI(cmd, "clear"))
     {
         if (conLockTry())
         {
@@ -910,14 +894,6 @@ void portConToggle(void)
             conSecretFinish(NULL);
         }
         conScroll(-CON_ROWS); /* back to the tail */
-    }
-}
-
-void portConClose(void)
-{
-    if (conOpen)
-    {
-        portConToggle();
     }
 }
 
@@ -1157,6 +1133,14 @@ static Gfx *conDrawRow(Gfx *gdl, s32 x, s32 y, const char *text, u32 colour)
     }
     return textRender(gdl, &tx, &ty, (char *) text, ptrFontBankGothicChars, ptrFontBankGothic,
                       colour, conSpaceW, conSpaceH, 0, 0);
+}
+
+void portConRunLine(const char *line)
+{
+    char work[256];
+
+    snprintf(work, sizeof(work), "%s", line);
+    conExecute(work);
 }
 
 /**
@@ -1405,4 +1389,3 @@ Gfx *portConRender(Gfx *gdl)
     return gdl;
 }
 
-#endif /* TARGET_N64 */

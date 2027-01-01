@@ -2,7 +2,7 @@
  * (port/src/port_rom_setup_platform.cpp), for port_rom_setup.cpp. */
 #ifndef PORT_ROM_SETUP_PLATFORM_H
 #define PORT_ROM_SETUP_PLATFORM_H
-#include <SDL.h>
+#include <SDL3/SDL.h>
 #include <string>
 
 namespace rom_setup {

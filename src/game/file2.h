@@ -47,4 +47,11 @@ LEVEL_SOLO_SEQUENCE fileGetHighestStageUnlockedAnyFolder(void);
 
 void fileCopySave(s32 folder, save_data *out_save);
 void fileCopyDemoSaveToRamRomSave(u32 folder, save_data *save);
+/* PORT: prototypes for file2.c functions that other files called undeclared (implicit int: a pointer/float/narrow return was garbled on 64-bit) */
+save_data *fileGetSaveForFoldernum(u32 folder);
+bool fileIsCradleCompletedForFolder(s32 folder);
+bool fileIsAztecCompletedOnSecretOr00ForFolder(s32 folder);
+bool fileIsEgyptCompletedOn00ForFolder(int foldernum);
+bool fileIsCradleCompletedAnyFolder(void);
+
 #endif

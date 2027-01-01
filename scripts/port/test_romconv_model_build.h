@@ -272,6 +272,9 @@ static inline void buildMain(struct MainFile *m)
     mfTexture(MAIN_SWITCHES, 0, 0x55, 16, 16, 2);
     mfTexture(MAIN_SWITCHES, 1, 0x123, 32, 64, 2);
     mfTexture(MAIN_SWITCHES, 2, SEG(m->texels), 4, 4, 1);
+    /* one level, the 16 bytes at m->texels: the in-place pass refuses an inline picture whose
+     * levels run past the file (FORK-018, FORK-148), as mfTexture's marker count of 0x61 would */
+    mfPut8(MAIN_SWITCHES * 4 + 2 * 12 + 6, 1);
 
     /* the records: scalars from a counting pattern, references set after */
     mfPattern(m->headerRec, 0, 16, 0x10);
@@ -374,7 +377,8 @@ static inline u32 convertFile(u32 switches, u32 textures)
 }
 
 #if !IS_64_BIT
-s32 romfileModelConvert(u8 *data, u32 size, s32 numSwitches, s32 numtextures, const char *name, const u8 *compiled);
+s32 romfileModelConvert(u8 *data, u32 size, s32 numSwitches, s32 numtextures, const char *name, const u8 *compiled,
+        u32 compiledRoot);
 #endif
 
 /* At 32 bits, the N bytes converted into g_Out are the in-place result of
@@ -390,7 +394,7 @@ static inline int sameAsInPlace(u32 switches, u32 textures, u32 n)
     static u8 copy[MF_CAP];
 
     __builtin_memcpy(copy, g_File, g_Size);
-    return romfileModelConvert(copy, g_Size, (s32) switches, (s32) textures, "Ptest", NULL) == 1
+    return romfileModelConvert(copy, g_Size, (s32) switches, (s32) textures, "Ptest", NULL, 0) == 1
         && n == ((g_Size + 7) & ~7u) && sameBytes(copy, g_Out, g_Size) && allBytes(g_Out + g_Size, n - g_Size, 0);
 #endif
 }

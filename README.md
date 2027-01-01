@@ -58,10 +58,10 @@ Earlier video: [ADS Update — Hands, Better Sights & Sniper Scope Zoom (60 FPS)
 The game has the same list under Iron Sights > System > What's New, and after an update the
 file-select screen shows a What's New notice that opens the changes since your last build.
 
-This fork includes upstream **1.0.2b** and upstream's later Random Blood
-option (upstream `main` at `adfbbf817cda`), including its audio,
-high-tick aiming, collision and controller fixes. See the inherited
-[changelog](CHANGELOG.md). Optional Weapon FOV applies in hip fire and blends
+This fork includes upstream **1.1.0** (upstream `main` at `9930e8cc`): Co-Op
+in split screen, four new multiplayer modes, gyro aiming, License to Kill and
+Dark LTK, and the move to SDL3. Upstream's Vulkan renderer is left out. See the
+inherited [changelog](CHANGELOG.md). Optional Weapon FOV applies in hip fire and blends
 back to the calibrated scene projection for ADS; HUD Scale also scales our
 vector sights. Existing ADS, HUD and browser controls retain their defaults.
 
@@ -71,7 +71,7 @@ The buttons under [Download](#download) fetch the newest build for each platform
 
 **Windows:**
 
-1. Download **Iron-Sights-windows-x86.zip** and **extract the entire ZIP** into a writable folder, such as Documents. Keep `SDL2.dll` beside the executable. GitHub's “Source code” archives are for building, not playing.
+1. Download **Iron-Sights-windows-x86.zip** and **extract the entire ZIP** into a writable folder, such as Documents. Keep `SDL3.dll` beside the executable. GitHub's “Source code” archives are for building, not playing.
 2. Double-click **IronSights.exe**. With no ROM yet, it opens a window that asks for one: drop your own **unmodified GoldenEye 007 USA ROM** (`.z64`, `.v64`, or `.n64`) on it, or choose the file there. The game copies it into the extracted **Data** folder and starts; you can also put the ROM in **Data** yourself. Extract zipped ROMs first. No ROM is included or downloaded by the game.
 3. On first launch, the game prepares weapon icons from your ROM in the background (a few seconds) and caches them locally. No Python, compiler, administrator access or asset downloads are required; a mission started before they are ready shows weapon names.
 
@@ -152,7 +152,7 @@ The settings this fork adds are on the **Iron Sights** page: **Options > Iron Si
 - **HD textures (Windows and Linux):** Iron Sights includes no texture pack. **Get HD Textures** in the Options folder (also **Iron Sights > System > HD Textures**) downloads intermissionfb's [GoldenEye 007 HD](https://github.com/GhostlyDark/GoldenEye-007-HD) pack, 150 MB, from its makers' GitHub when you choose Download; or put its PNG version's ZIP (`...-gliden64-png-hd.zip`), or the extracted folder, in `Data/TexturePacks` yourself. **Texture Pack** set to **HD** (the default) draws its campaign environment textures, the gunbarrel intro, sky clouds, explosions, smoke and bullet-impact effects, and the HUD's ammo icons. Any other GLideN64 PNG pack in that folder is a custom pack, used for every texture it names and ahead of the download: for example the artist repository's own ZIP (**Code > Download ZIP**, with more textures than the release) or a pack you are making, whose saved PNGs show up within seconds. **Iron Sights > System > Custom Texture Packs** explains this in the game, shows how many custom textures were found, and opens the folder. A custom pack's images load in the background and are reduced to HD size (at most 8x the original), so very large art appears a moment after a level starts. **Close HD Matches** (on by default, beside Texture Pack) also gives HD art to 17 textures whose colours only roughly match the pack's; turn it off to keep those originals. The first-person weapon and hands always keep their original look.
 - **Fog (on by default):** **Iron Sights > System > Fog** turns the levels' distance fog off. How far you can see and how far guards see you stay the same.
 - **Debug Position (off by default):** **Iron Sights > System > Debug Position** shows your room, x/y/z position, heading and pitch across the top of the view, and turns on or off while you play. The `GE_DEBUGPOS` environment variable still overrides it (`0` hides it, anything else shows it).
-- **Skip Intro (off by default):** **Iron Sights > System > Skip Intro** starts the game at the file select: the legal screen is shown, then the logos, the gun barrel and the GoldenEye logo are left out, and a press ends the legal screen early. Left idle, the file select still plays the whole intro and the demos.
+- **Skip Intro (off by default):** **Port Options > Tweaks > Skip Intro** starts the game at the file select: the legal screen is shown, then the logos, the gun barrel and the GoldenEye logo are left out, and a press ends the legal screen early. Left idle, the file select still plays the whole intro and the demos.
 - **Graphics (on by default on Windows, Linux and desktop browsers, with the Vibrant Look):** **Iron Sights > Graphics** adds **Tone Mapping** (the 3D view regraded for richer colour and contrast without darkening it, with **Brightness**, **Contrast**, **Intensity**, **Vibrance**, **Clarity**, **Sharpen**, **Glow**, **Saturation**, **Temperature**, **Split Tone**, **Fade**, **Vignette**, **Film Grain**, **Auto Exposure** (eye adaptation: bright snow and walls are brought down, dark levels stay dark) and **Adaptation Speed** sliders, and **Looks** that set them all at once: Natural, Vibrant, Cinematic, Noir, Muted, Cold War, Warm Retro and Dark; the HUD keeps its colours), **Baked Lighting** (ray-traced shadowing in corners and under objects, with a touch of colour from nearby surfaces, baked into each level as it loads), **HDR Output** (Windows, while Windows HDR is on: graded highlights brighter than white, with **HDR Peak Brightness** and **HDR Paper White**; on a Mac, as far as the screen has headroom above white, which an XDR display always has and another gains as it is dimmed, starting with the launch after it is first turned on, with **HDR Brightness** for how much of that range the whole picture takes; on an Apple TV with tvOS 26 or later, on an HDR television, which changes to its HDR mode while it is on, with **HDR Brightness** too) and **Gun and Hands** (whether these also reach your gun, hands and arms). Tone Mapping and Baked Lighting start on, and so does HDR Output on Windows, a Mac and an Apple TV, which changes nothing on a screen that cannot show HDR; turn Tone Mapping off for the original look. In the browser they start off on phones and tablets: an older iPad could not draw its full landscape picture 60 times a second with Tone Mapping on. If you turn it on there and the picture becomes slow, the page says so once. See [Graphics hotkeys](#graphics-hotkeys).
 - **Suspend points:** four manual slots, quicksave/quickload, and undo-load for solo missions (Windows and the i686 Linux and Steam Deck builds; 64-bit builds have none).
 - **RetroAchievements (casual mode):** log in under **Options > Achievements** to earn the GoldenEye 007 set's achievements on your RetroAchievements account, with pop-ups, challenge marks and a list by mission. Not in the browser build. See [RetroAchievements](#retroachievements).
@@ -193,7 +193,8 @@ Files next to the executable:
 | --- | --- |
 | `midas.ini` | Settings. Written on first run; delete it to restore the defaults. See `midas_ini_help.txt`. |
 | `Data/` | Your cart image goes here. |
-| `Data/Saves/eeprom.bin` | Save file. |
+| `Data/Saves/midas.sav` | Save file. An `eeprom.bin` from an older build is read into it once and kept; an older build cannot read `midas.sav`. |
+| `Data/Textures/Base/Font/` | Font files of your own (`.ttf`, `.otf`) for **Video > HD > HD Font**: one with "zurich" in its name, one with "bank". Use only font files from someone you trust. |
 | `Data/SaveStates/` | Solo suspend points, quicksave, and undo-load, separated by campaign folder. |
 | `Data/Profiles/` | Player profiles (`.geprofile`) and lifetime multiplayer stats (`.gestats`). |
 | `Data/WeaponSets/` | Custom multiplayer weapon sets (`.gewset`). |
@@ -203,7 +204,7 @@ Files next to the executable:
 | `gamecontrollerdefault.txt` | Built-in controller layouts. |
 | `gamecontrolleruser.txt` | Your saved controller layouts. |
 | `Data/Logs/ge_direct.log` | The run log on Windows (the game opens no console window). |
-| `Data/Logs/crash.log` | Written if the game crashes. |
+| `Data/Logs/crash-<date>_<time>.log` | Written if the game crashes, a file each; the newest 30 are kept. |
 | `Data/CrashReports` | Windows/Linux crash-report queue under the writable data root. Reporting defaults ON; opt out in Iron Sights > System or `[diagnostics] crash_reporting=0` in `midas.ini`. [Payload and privacy details](scripts/port/crash_reporting.md). |
 | `Mods/` | Reserved for modded carts. This build loads the stock cart only. |
 
@@ -633,7 +634,7 @@ Iron Sights can earn [RetroAchievements](https://retroachievements.org) for Gold
 - **Log in once.** You need a free RetroAchievements account. From the main menu open **Options > Achievements > Account**, choose **Log In**, and enter your username and then your password on the on-screen keyboard, with a keyboard, a mouse or a controller. The password is sent to RetroAchievements once and is never kept; the game keeps your username and a login token in its Data folder and logs in by itself from then on. **Log Out** forgets them. Nothing is sent to RetroAchievements until you log in.
 - **While you play:** earning an achievement shows a pop-up and plays a chime, and a challenge under way shows a small mark, which **H** (the left shoulder on the Standard controller layouts) opens into a card. **Options > Achievements > Achievement List** groups the set by mission with what you have earned, and **View on RetroAchievements** opens the game's page in your browser. During a mission the watch has **Gameplay > Achievements**, which lists that mission's achievements; it cannot log in, because it has no keyboard.
 - **Settings:** **Achievement Pop-ups** (All, Unlocks Only or Off), **Challenge Marks** and **Unlock Sound**, on the same page.
-- **What pauses achievements.** Aiming down sights, sprint, leaning, suspend points and the original cheat options leave achievements active. They pause, with a notice that names the setting, while any of these is on: **Allow Noclip**, **Unlock All**, **Enemy Boxes**, **Enemy X-Ray**, **Explosive Rounds** at Explosive (Visual is fine), **Ludicrous Sprint**, **Reinforcements** above Original, **ADS Aim Assist** at Aimbot, **Reload Speed** at 2x or faster, and **Ammo Capacity**, **Ammo Pickups** or **Damage Cooldown** above Original. So does starting the game with a debug switch that changes play. After Allow Noclip, Reinforcements, Ammo Capacity, Ammo Pickups or Damage Cooldown, set it back and start a mission to earn achievements again. A setting that makes the game harder never pauses them.
+- **What pauses achievements.** Aiming down sights, sprint, leaning, suspend points and the original cheat options leave achievements active. They pause, with a notice that names the setting, while any of these is on: **Allow Noclip**, **Unlock All**, **Enemy Boxes**, **Enemy X-Ray**, **Explosive Rounds** at Explosive (Visual is fine), **Ludicrous Sprint**, **Reinforcements** above Original, **ADS Aim Assist** at Aimbot, **Reload Speed** at 2x or faster, and **Ammo Capacity**, **Ammo Pickups** or **Damage Cooldown** above Original, **Train Patch** and **Cutscene Actions**. So does starting the game with a debug switch that changes play. After Allow Noclip, Reinforcements, Ammo Capacity, Ammo Pickups, Damage Cooldown, Train Patch or Cutscene Actions, set it back and start a mission to earn achievements again. A setting that makes the game harder never pauses them.
 - **Good to know:** an achievement earned while you are offline is sent when the connection returns, as long as the game stays open; one still waiting when you quit has to be earned again. A problem with an achievement in this port belongs in [this project's issues](https://github.com/pRizz/Iron-Sights/issues), not in a RetroAchievements ticket.
 
 ## Building
@@ -679,36 +680,36 @@ The commands below are for a Linux shell. On Windows, run them in WSL:
    ```
 4. Build for Windows (x86):
    ```
-   cmake -B build_win -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-i686.cmake -DCMAKE_BUILD_TYPE=Debug -DGE_VIDEO=ON -DGE_RETROACHIEVEMENTS=ON -DSDL2_MINGW_ROOT=$HOME/sdl2-mingw/SDL2-2.30.11/i686-w64-mingw32
+   cmake -B build_win -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-i686.cmake -DCMAKE_BUILD_TYPE=Debug -DGE_VIDEO=ON -DGE_RETROACHIEVEMENTS=ON -DSDL3_MINGW_ROOT=$HOME/sdl3-mingw/SDL3-3.4.18/i686-w64-mingw32
    cmake --build build_win -j$(nproc)
    ```
 5. Build for Linux:
    ```
-   cmake -B build_pc -DCMAKE_BUILD_TYPE=Debug -DGE_VIDEO=ON -DGE_RETROACHIEVEMENTS=ON -DSDL2_LINUX_ROOT=$HOME/sdl2-linux-i686
+   cmake -B build_pc -DCMAKE_BUILD_TYPE=Debug -DGE_VIDEO=ON -DGE_RETROACHIEVEMENTS=ON -DSDL3_LINUX_ROOT=$HOME/sdl3-linux-i686
    cmake --build build_pc -j$(nproc)
    ```
 6. Optionally, build for Windows x64, the build released as `Iron-Sights-windows-x64.zip`. It has no suspend points; for Sentry reports, build and stage the x64 runtime (`sentry_tools.py build --arch x64`, [crash reporting](scripts/port/crash_reporting.md)) ([the Windows x64 plan](scripts/port/windows_x64_plan.md)).
    ```
-   cmake -B build_win64 -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-x86_64.cmake -DGE_POINTER_BITS=64 -DCMAKE_BUILD_TYPE=Debug -DGE_VIDEO=ON -DGE_ROMDATA_FALLBACK=OFF -DGE_RETROACHIEVEMENTS=ON -DSDL2_MINGW_ROOT=$HOME/sdl2-mingw/SDL2-2.30.11/x86_64-w64-mingw32
+   cmake -B build_win64 -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-x86_64.cmake -DGE_POINTER_BITS=64 -DCMAKE_BUILD_TYPE=Debug -DGE_VIDEO=ON -DGE_ROMDATA_FALLBACK=OFF -DGE_RETROACHIEVEMENTS=ON -DSDL3_MINGW_ROOT=$HOME/sdl3-mingw/SDL3-3.4.18/x86_64-w64-mingw32
    cmake --build build_win64 -j$(nproc)
    ```
 
 | Build | Game | Next to it |
 | --- | --- | --- |
-| Windows | `build_win/IronSights.exe` | `SDL2.dll`, the controller files, `Data/` |
-| Windows x64 | `build_win64/IronSights.exe` | `SDL2.dll`, the controller files, `Data/` |
-| Linux | `build_pc/IronSights` | the controller files, `Data/` |
+| Windows | `build_win/IronSights.exe` | `SDL3.dll`, the controller files, `Data/` |
+| Windows x64 | `build_win64/IronSights.exe` | `SDL3.dll`, the controller files, `Data/` |
+| Linux | `build_pc/IronSights` | `libSDL3.so.0`, the controller files, `Data/` |
 
 `-DGE_RETROACHIEVEMENTS=ON` builds the [RetroAchievements](#retroachievements) client, as the released builds have it; leave it out for a game without it.
 
 Working in a Git worktree on Windows? Give each checkout its own `build_win`: `python scripts/port/worktree_build.py` builds the worktree's tree in the container with the main tree's options, and `--install` copies the game into the main checkout's `build_win`. Two checkouts sharing one build tree link each other's objects.
 
-To play, put a copy of `baserom.u.z64` in that build's `Data/` folder. On Windows, copy the whole `build_win` folder somewhere in Windows (from WSL: `explorer.exe build_win`) and run `IronSights.exe` there. The Linux build needs 32-bit SDL2 and OpenGL on the machine that runs it. On Ubuntu or Debian:
+To play, put a copy of `baserom.u.z64` in that build's `Data/` folder. On Windows, copy the whole `build_win` folder somewhere in Windows (from WSL: `explorer.exe build_win`) and run `IronSights.exe` there. The Linux build has its SDL3 beside it and needs 32-bit OpenGL and the X11 and ALSA libraries SDL3 loads on the machine that runs it. On Ubuntu or Debian:
 
 ```
 sudo dpkg --add-architecture i386
 sudo apt update
-sudo apt install libsdl2-2.0-0:i386 libgl1:i386
+sudo apt install libgl1:i386 libx11-6:i386 libxext6:i386 libxcursor1:i386 libxfixes3:i386 libxi6:i386 libxrandr2:i386 libxss1:i386 libxtst6:i386 libasound2:i386
 ```
 
 ## Known issues
@@ -751,7 +752,7 @@ Iron Sights builds on [Project Midas](https://github.com/murkantor/Project-Midas
 - [GE Plus](https://github.com/Joshua-1248/GoldenEye-007-Plus) by Joshua
 - *The DOOM III Network Architecture* by J.M.P. van Waveren (id Software, 2006)
 - Fast3D renderer by Emill and MaikelChan (MIT)
-- [SDL2](https://github.com/libsdl-org/SDL) and [glad](https://github.com/Dav1dde/glad)
+- [SDL3](https://github.com/libsdl-org/SDL) and [glad](https://github.com/Dav1dde/glad)
 - [SDL_GameControllerDB](https://github.com/mdqinc/SDL_GameControllerDB)
 - [ENet](https://github.com/lsalzman/enet)
 - [xdelta3](https://github.com/jmacd/xdelta)

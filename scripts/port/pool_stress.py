@@ -11,7 +11,10 @@ by their fullest moment. It fails when a pool passes 75% of its size, turns a re
 pool nears the blocks it may add, a drawn thing writes more than room is kept for, or a run crashes
 or ends early. A pool that is meant to be fuller has a line in pool_stress_reviewed.txt.
 
-Each level is played three ways (CASES): a tour of every room, a fight, and a fight whose dead stay.
+Each level is played four ways (CASES): a tour of every room, a fight, a fight whose dead stay, and
+a fight by four players in Co-Op, whose four views are each a whole frame. An arena is played
+three ways: a fight by four players, Capture the Flag by four teams in the mirrored arena, and King
+of the Hill.
 Runs are hidden and silent, several at once, each in its own folder with its own copy of the game.
 It needs the ROM, so CI runs only its tests (test_pool_stress.py). scripts/port/pool_stress.md is
 the guide.
@@ -55,7 +58,13 @@ STRESS = {
     'dead_bodies_shootable': 1,
     'dead_bodies_kept': 0,       # Original gives the shared pools the least room; `bodies` keeps 500
 }
-WEAPONS = {'fight': '14', 'bodies': '24'}  # the RC-P90; the grenade launcher, whose arc is drawn
+MODES = {  # an arena's other ways (FORK-148, UPS-010)
+    'versus': {},
+    'flags': {'GE_MPSCENARIO': '13', 'GE_MPTEAMS': 'rbgy', 'GE_MPTEAMCOUNT': '4', 'GE_MPMIRROR': '1',
+              'GE_MPCHEATS': 'highlight'},
+    'hill': {'GE_MPSCENARIO': '11'},
+}
+WEAPONS = {'fight': '14', 'bodies': '24', 'coop': '14'}  # the RC-P90; the grenade launcher, whose arc is drawn
 
 
 @dataclasses.dataclass(frozen=True)
@@ -97,7 +106,7 @@ GROWING = ('graphics buffer', 'vertex pool')  # judged by the blocks they add, n
 def cases(levels):
     found = []
     for level in levels:
-        ways = ('versus',) if level in audit.ARENAS else ('tour', 'fight', 'bodies')
+        ways = tuple(MODES) if level in audit.ARENAS else ('tour', 'fight', 'bodies', 'coop')
         found += [Case(level, way) for way in ways]
     return found
 
@@ -163,6 +172,8 @@ def ini_lines(case):
     settings = dict(STRESS)
     if case.way == 'bodies':
         settings['dead_bodies_kept'] = 2
+    if case.way in MODES:
+        settings['mp_overhead_names'] = 1  # upstream's, so not in STRESS
     display = ['fullscreen=window', 'vsync=0', 'maxfps=0', 'texture_pack=0', 'render_thread=1']
     return ['[display]', *display, *(f'{key}={value}' for key, value in settings.items())]
 
@@ -174,14 +185,17 @@ def run_env(case, rom, options):
                GE_FRAMES='2000000000', GE_BENCH='frames.csv')
     env.update(audit.window_env(options))
     env.update(options.env)
-    if case.way == 'versus':
+    if case.way in MODES:
         env.update(GE_MP=case.level, GE_MPPLAYERS='4', GE_MPDRIVE='1', GE_BENCH_END=str(FIGHT_TICKS))
+        env.update(MODES[case.way])
         return env
     env.update(GE_STAGE=case.level, GE_STAGE_AFTER='1', GE_SKIPINTRO='1', GE_CHEATS='invuln')
     if case.way == 'tour':
         env.update(GE_LOADTOUR='24,60')
     else:  # Bond stands and fires, so the guards come to him and die in view
         env.update(GE_DRIVE='3', GE_BENCH_WEAPON=WEAPONS[case.way], GE_BENCH_END=str(FIGHT_TICKS))
+    if case.way == 'coop':
+        env.update(GE_COOP='4', GE_MPDRIVE='1')
     return env
 
 

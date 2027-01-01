@@ -14,9 +14,11 @@
  *     cutscene never fires later.
  *   - Held actions (walk/run) are plain levels.
  *
- * Game semantics. Everything is per pad: the keyboard is pad 0, and a
- * controller with a launcher custom map (midas.ini padN_reload=b2 ...) feeds its
- * own slot, so player N reads pad N. All actions are gated by
+ * Game semantics. Everything is per pad: the keyboard is pad 0 (a split-screen
+ * player's own keyboard feeds its slot the same way, video.c videoGetPadKbm
+ * via portJoyPortPollPad), and a controller with a launcher custom map
+ * (midas.ini padN_reload=b2 ...) feeds its own slot, so player N reads pad N.
+ * All actions are gated by
  * portBondControlsLive() in bondview2.c, so nothing fires during pause, the
  * watch, death, cutscenes or locked controls.
  *   reload         attempt_reload_item_in_hand(GUNRIGHT/GUNLEFT): what a B tap does
@@ -63,13 +65,14 @@
  * action for one poll at that poll count (headless proof, no keyboard);
  * GE_JOYPORT_DBG=1 logs every action with the state it changed.
  */
-#ifndef TARGET_N64
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <ultra64.h>
 #include <str.h>
+#include "port_input.h"
+#include "port_joyport.h"
 #include "game/bondview.h"
 #include "game/bondinv.h"
 #include "game/gun.h"
@@ -126,180 +129,112 @@ extern void portConLogf(const char *fmt, ...);
 
 /* ---- action table --------------------------------------------------------- */
 
-enum {
-    PORTACT_RELOAD,
-    PORTACT_USE,
-    PORTACT_WALK,
-    PORTACT_RUN,
-    PORTACT_WALK_TOGGLE,
-    PORTACT_PREV_WEAPON,
-    PORTACT_NEXT_WEAPON,
-    PORTACT_PREV_INV,
-    PORTACT_NEXT_INV,
-    PORTACT_CROUCH_TOGGLE,
-    PORTACT_CROUCH_HOLD,
-    PORTACT_WATCH_PREV,
-    PORTACT_WATCH_NEXT,
-    PORTACT_WATCH_OBJECTIVES, /* pause straight onto the Briefing (objectives) page; again = close */
-    PORTACT_DETONATE,         /* remote mines: the A+B detonate as one button */
-    /* Appended actions: zoom, because the C buttons that zoom on N64 are not
-     * bound on a modern pad. Lean stays on the Move input in aim mode, as on
-     * N64; Leaning (FORK-073) appends its own lean_left / lean_right below. */
-    PORTACT_ZOOM_IN,
-    PORTACT_ZOOM_OUT,
-    /* Appended: menu-only Accept and Back. Nothing in play takes them, so an
-     * unclaimed press expires by itself; they do the same jobs as use and the
-     * gadget buttons, under their own names so a player can move them
-     * separately. */
-    PORTACT_MENU_ACCEPT,
-    PORTACT_MENU_BACK,
-    /* Mouse unlock key (appended, keyboard only). It must work on every menu,
-     * so video.c reads the key directly (portVideoMouseUnlockPressed); it is
-     * listed here only so the ini and rebind code treat it as a named bind. */
-    PORTACT_MOUSE_UNLOCK,
-    /* Classic Mode toggle (appended, keyboard only, default Tab). Like
-     * mouse_unlock it skips the latch machinery:
-     * video.c takes the edge off the key (portVideoClassicTogglePressed) and
-     * bondview2.c acts on it in play. */
-    PORTACT_CLASSIC_TOGGLE,
-    PORTACT_AIM_DOWN_SIGHTS,
-    PORTACT_STATE_MENU,
-    PORTACT_QUICKSAVE,
-    PORTACT_QUICKLOAD,
-    PORTACT_UNDO_LOAD,
-    /* Appended: watch (pause) menu up / down, the vertical twin of watch_prev /
-     * watch_next, injected as D-pad up / down edges while the watch is open. */
-    PORTACT_WATCH_UP,
-    PORTACT_WATCH_DOWN,
-    /* Appended: Noclip (FORK-072), which flies only with Allow Noclip on. */
-    PORTACT_NOCLIP,
-    /* Appended: held rise / fall while flying (FORK-072); crouch_hold also falls. */
-    PORTACT_NOCLIP_UP,
-    PORTACT_NOCLIP_DOWN,
-    /* Appended: held stock lean (FORK-073), with Leaning on. */
-    PORTACT_LEAN_LEFT,
-    PORTACT_LEAN_RIGHT,
-    /* Appended: click-to-sprint (FORK-006), the controller layouts' left
-     * stick click. */
-    PORTACT_SPRINT_TOGGLE,
-    /* Appended: the Graphics page's toggles (FORK-082), in port_graphics.h
-     * PORT_GFX_KEY_* order; keyboard F-keys, pads ship unbound. */
-    PORTACT_TOGGLE_TONE_MAPPING,
-    PORTACT_TOGGLE_BAKED_LIGHTING,
-    PORTACT_TOGGLE_HDR_OUTPUT,
-    PORTACT_TOGGLE_GRAPHICS_VIEWMODEL,
-    PORTACT_GRAPHICS_COMPARE,
-    PORTACT_GRAPHICS_SLIDER_NEXT,
-    PORTACT_GRAPHICS_SLIDER_PREV,
-    PORTACT_GRAPHICS_SLIDER_UP,
-    PORTACT_GRAPHICS_SLIDER_DOWN,
-    PORTACT_GRAPHICS_LOOK_NEXT,
-#ifdef GE_RETROACHIEVEMENTS
-    /* FORK-136: opens the achievement challenges under way into cards and
-     * closes them (port_ra_game.c takes it). Only a build with achievements
-     * has it. It is the last, so every action before it keeps its number in
-     * every build. */
-    PORTACT_RA_CHALLENGES,
-#endif
-    PORTACT_COUNT
-};
-
+/* The actions are PORT_ACTIONS in port_joyport.h: the PORTACT_* ids, their
+ * midas.ini keys, default keys and whether each is a latched press or a held
+ * level. Append-only: the pad-map rows of the input layer and the launcher's
+ * BindDefs index the table by position. Notes on the rows:
+ *
+ *   defaults        the owner's keyboard layout: use on E replaces B in play,
+ *                   the wheel replaces A (wheel UP = previous, DOWN = next); the
+ *                   N64 a/b/analog/dpad slots ship unbound (video.c sBindInfo)
+ *   run             retired with Always Walk; the slot stays because the table
+ *                   is indexed
+ *   walk_toggle     retired (was CapsLock); flips nothing
+ *   watch_prev/next the watch (pause) menu's page left / right, the L / R
+ *                   trigger role, as a Port bind because the mouse-bound aim
+ *                   (R) is muted while the watch is up. SDL's "," is the list
+ *                   separator, hence "Comma" (video.c sSepKeyNames)
+ *   watch_objectives pause straight onto the watch's Briefing (objectives)
+ *                   page; again = close
+ *   detonate        remote mines: the N64's A+B as one button. use / reload
+ *                   also trigger it while mines are held (sDetonateUseReload)
+ *   zoom_in/out     appended because the C buttons that zoom on N64 are not
+ *                   bound on a modern pad. HELD levels, not taps. Unbound by
+ *                   default: the C buttons still zoom on the shipped keyboard
+ *                   layout, so a default would give one key two jobs. Lean
+ *                   stays on the Move input in aim mode, as on N64; Leaning
+ *                   (FORK-073) has its own lean_left / lean_right below
+ *   menu_accept/back menu-only. Nothing in play takes them, so an unclaimed
+ *                   press expires by itself. Unbound: use and the gadget
+ *                   buttons already do both jobs, these exist so a player can
+ *                   move them separately
+ *   mouse_unlock    keyboard only; F1 has always been this key and is now just
+ *                   a default. It must work on every menu, so video.c reads the
+ *                   key directly (portVideoMouseUnlockPressed); it is listed
+ *                   here only so the ini and rebind code treat it as a bind
+ *   classic_toggle  keyboard default Tab. Like mouse_unlock it skips the latch
+ *                   machinery: video.c takes the edge off the key
+ *                   (portVideoClassicTogglePressed), bondview2.c acts on it
+ *   watch_up/down   the vertical twin of watch_prev / watch_next, injected as
+ *                   D-pad up / down edges while the watch is open. The arrow
+ *                   keys are free on the shipped layout (look_* ship unbound)
+ *                   and nothing outside the watch takes these presses
+ *   gyro_recenter   GYRO AIMING (input_gyro.c): re-average the pad's still rate
+ *                   into its bias. Unbound; taken by the input poll, not a
+ *                   player's tick, and never a cutscene skip
+ *   screenshot      (Murk 2026-11-01) the main window to Data/Screenshots
+ *   pause           (Murk 2026-11-01, GitHub #108) Escape's job as a bind: open
+ *                   / close the watch, or the MP pause menu. Unbound: binding
+ *                   Return here makes Return pause while start=Return stays the
+ *                   menus' confirm
+ *   chat            (proto 80, netchat.c) open the online text chat line,
+ *                   default T, no pad default. Taken by netChatTick, a
+ *                   spectator's too. Index 26: past the 16 the usercmd carries,
+ *                   so it never goes on the wire
+ *
+ * The fork's rows, after upstream's:
+ *
+ *   aim_down_sights unbound: Aim (Mouse Right) already supplies ADS
+ *   suspend_points, quicksave, quickload, undo_load
+ *                   F6, F5, F9 and F8. No suspend points in the browser, where
+ *                   undo_load ships unbound and F8 is Graphics Compare's
+ *   noclip          (FORK-072) flies only with Allow Noclip on. N is free on the
+ *                   shipped layout; pads ship unbound
+ *   noclip_up/down  held rise / fall while flying. Space is free in play;
+ *                   crouch_hold (Left Ctrl) already falls, so down ships unbound
+ *   lean_left/right (FORK-073) held stock lean, with Leaning on. Z and C are free
+ *                   on the shipped layout (Q / E are gadgets and use)
+ *   sprint_toggle   (FORK-006) click-to-sprint. Shift already holds Walk /
+ *                   Sprint; the controller layouts bind the left stick click
+ *   toggle_tone_mapping ... graphics_look_next
+ *                   (FORK-082) the Graphics page's toggles, in port_graphics.h
+ *                   PORT_GFX_KEY_* order; keyboard F-keys, pads ship unbound.
+ *                   F2-F4, F7 and F11 are free on the shipped layout. The
+ *                   browser keeps F2 (the launcher's Controls; HDR Output does
+ *                   not exist there) and F11 (its fullscreen), so Compare takes
+ *                   F8 there. Every Graphics slider in play: Home / End pick
+ *                   it, Page Up / Page Down step it, Insert is the next Look
+ *                   (those five only act in the console otherwise)
+ *   achievement_challenges
+ *                   (FORK-136, GE_RETROACHIEVEMENTS builds only) opens the
+ *                   achievement challenges under way into cards and closes
+ *                   them (port_ra_game.c takes it). H is free on the shipped
+ *                   layout. It is the last, so every action before it keeps
+ *                   its number in every build
+ */
 static const struct {
     const char *name;    /* midas.ini key */
     const char *defkeys; /* default value (same syntax as the N64 binds) */
     s32 oneshot;         /* 1 = latched press, 0 = held level */
 } sPortActs[PORTACT_COUNT] = {
-    /* Defaults are the owner's keyboard layout: use on E replaces B in play,
-     * the wheel replaces A; the N64 a/b/analog/dpad slots ship unbound (video.c
-     * sBindInfo). */
-    [PORTACT_RELOAD]      = { "reload",         "R",                1 },
-    [PORTACT_USE]         = { "use",            "E",                1 },
-    [PORTACT_WALK]        = { "walk",           "Left Shift",       0 },
-    [PORTACT_RUN]         = { "run",            "",                 0 }, /* retired with Always Walk; slot kept
-                                                                          * because the table is indexed */
-    [PORTACT_WALK_TOGGLE] = { "walk_toggle",    "",                 1 }, /* retired (was CapsLock); flips nothing */
-    /* wheel UP = previous, wheel DOWN = next */
-    [PORTACT_PREV_WEAPON] = { "prev_weapon",    "Mouse Wheel Up",   1 },
-    [PORTACT_NEXT_WEAPON] = { "next_weapon",    "Mouse Wheel Down", 1 },
-    [PORTACT_PREV_INV]    = { "prev_inventory", "[",                1 },
-    [PORTACT_NEXT_INV]    = { "next_inventory", "Q",                1 },
-    [PORTACT_CROUCH_TOGGLE] = { "crouch_toggle", "",               1 },
-    [PORTACT_CROUCH_HOLD]   = { "crouch_hold",   "Left Ctrl",      0 },
-    /* watch (pause) menu page left / right - the L / R trigger role, as a Port
-     * bind because the mouse-bound aim (R) is muted while the watch is up */
-    [PORTACT_WATCH_PREV]    = { "watch_prev",    "Comma",          1 }, /* SDL's "," is the list separator (video.c sSepKeyNames) */
-    [PORTACT_WATCH_NEXT]    = { "watch_next",    ".",              1 },
-    /* pause straight onto the watch's Briefing (objectives) page */
-    [PORTACT_WATCH_OBJECTIVES] = { "watch_objectives", "",         1 },
-    /* Detonate remote mines (A+B on N64); use / reload also trigger it while
-     * mines are held (sDetonateUseReload). Append-only: the input_pc.c pad-map
-     * rows and launcher BindDefs index this table by position. */
-    [PORTACT_DETONATE]         = { "detonate",         "",         1 },
-    /* HELD levels, not taps: you zoom for as long as you hold them. Unbound
-     * by default - the C buttons still zoom on the shipped keyboard layout,
-     * so binding these over the top would give one key two jobs. */
-    [PORTACT_ZOOM_IN]          = { "zoom_in",          "",         0 },
-    [PORTACT_ZOOM_OUT]         = { "zoom_out",         "",         0 },
-    /* unbound: use and the gadget buttons already do both, and a default here
-     * would hand one key two jobs */
-    [PORTACT_MENU_ACCEPT]      = { "menu_accept",      "",         1 },
-    [PORTACT_MENU_BACK]        = { "menu_back",        "",         1 },
-    /* F1 has always been this key; it is now just a default */
-    [PORTACT_MOUSE_UNLOCK]     = { "mouse_unlock",     "F1",       1 },
-    [PORTACT_CLASSIC_TOGGLE]   = { "classic_toggle",   "Tab",      1 },
-    [PORTACT_AIM_DOWN_SIGHTS]  = { "aim_down_sights",  "", 0 }, /* Aim (Mouse Right) already supplies ADS. */
-    [PORTACT_STATE_MENU]      = { "suspend_points", "F6", 1 },
-    [PORTACT_QUICKSAVE]       = { "quicksave", "F5", 1 },
-    [PORTACT_QUICKLOAD]       = { "quickload", "F9", 1 },
-#ifdef __EMSCRIPTEN__ /* no suspend points in the browser: F8 is Graphics Compare's there */
-    [PORTACT_UNDO_LOAD]       = { "undo_load", "", 1 },
-#else
-    [PORTACT_UNDO_LOAD]       = { "undo_load", "F8", 1 },
-#endif
-    /* The arrow keys are free on the shipped layout (look_* ship unbound), and
-     * nothing outside the watch takes these presses. */
-    [PORTACT_WATCH_UP]         = { "watch_up",         "Up",       1 },
-    [PORTACT_WATCH_DOWN]       = { "watch_down",       "Down",     1 },
-    /* N is free on the shipped layout; pads ship unbound */
-    [PORTACT_NOCLIP]           = { "noclip",           "N",        1 },
-    /* Space is free in play; crouch_hold (Left Ctrl) already falls, so down ships unbound */
-    [PORTACT_NOCLIP_UP]        = { "noclip_up",        "Space",    0 },
-    [PORTACT_NOCLIP_DOWN]      = { "noclip_down",      "",         0 },
-    /* Z and C are free on the shipped layout (Q / E are gadgets and use) */
-    [PORTACT_LEAN_LEFT]        = { "lean_left",        "Z",        0 },
-    [PORTACT_LEAN_RIGHT]       = { "lean_right",       "C",        0 },
-    /* Shift already holds Walk / Sprint; the controller layouts bind the left stick click */
-    [PORTACT_SPRINT_TOGGLE]    = { "sprint_toggle",    "",         1 },
-    /* F2-F4, F7 and F11 are free on the shipped layout. The browser keeps F2
-     * (the launcher's Controls; HDR Output does not exist there) and F11 (its
-     * fullscreen), so Compare takes F8 there, free without suspend points. */
-    [PORTACT_TOGGLE_TONE_MAPPING]       = { "toggle_tone_mapping",       "F3",  1 },
-    [PORTACT_TOGGLE_BAKED_LIGHTING]     = { "toggle_baked_lighting",     "F4",  1 },
-    [PORTACT_TOGGLE_HDR_OUTPUT]         = { "toggle_hdr_output",         "F2",  1 },
-    [PORTACT_TOGGLE_GRAPHICS_VIEWMODEL] = { "toggle_graphics_viewmodel", "F7",  1 },
-#ifdef __EMSCRIPTEN__
-    [PORTACT_GRAPHICS_COMPARE]          = { "graphics_compare",          "F8",  1 },
-#else
-    [PORTACT_GRAPHICS_COMPARE]          = { "graphics_compare",          "F11", 1 },
-#endif
-    /* every Graphics slider in play: Home / End pick it, Page Up / Page Down
-     * step it (those four only act in the console otherwise) */
-    [PORTACT_GRAPHICS_SLIDER_NEXT]      = { "graphics_slider_next",      "Home",     1 },
-    [PORTACT_GRAPHICS_SLIDER_PREV]      = { "graphics_slider_prev",      "End",      1 },
-    [PORTACT_GRAPHICS_SLIDER_UP]        = { "graphics_slider_up",        "PageUp",   1 },
-    [PORTACT_GRAPHICS_SLIDER_DOWN]      = { "graphics_slider_down",      "PageDown", 1 },
-    /* the next Look; Insert, like the four above, only acts in the console otherwise */
-    [PORTACT_GRAPHICS_LOOK_NEXT]        = { "graphics_look_next",        "Insert",   1 },
-#ifdef GE_RETROACHIEVEMENTS
-    /* H is free on the shipped layout */
-    [PORTACT_RA_CHALLENGES]             = { "achievement_challenges",    "H",        1 },
-#endif
+#define X(id, name, defkeys, oneshot) [PORTACT_##id] = { name, defkeys, oneshot },
+    PORT_ACTIONS(X)
+#undef X
 };
 
 /* [input] detonate_use_reload (default ON): with remote mines in the right
  * hand a use or reload press DETONATES instead of using / reloading - the
  * two keys a mine has no other job for. Off = only the detonate bind. */
 static s32 sDetonateUseReload = 1;
+
+/* [input] mine_switch_on_trigger (default OFF = vanilla): 0 = throwing the
+ * last remote mine switches to the detonator as soon as the trigger is let go
+ * (gunfire.c, Rare's autoadvance_on_deplete_all_ammo). 1 = the hand stays on
+ * the empty mine slot - A+B / the detonate bind still set the mines off - and
+ * only the next trigger press switches to the detonator. Per player:
+ * padN_mine_switch_on_trigger (sPadMineSwitchOwn), online the owner's userinfo
+ * (portMineSwitchOnTrigger below). */
+static s32 sMineSwitchOnTrigger = 0;
 
 /* [input] shoot_next_prev (default ON): the N64's A+Z chord for the port
  * binds. While next_weapon (or next_inventory) is held, each shoot tap steps
@@ -311,11 +246,15 @@ static s32 sAimMode = 1; /* [display] aim_mode: 1 = ADS, 0 = red reticle */
 static s32 sDualAds = PORT_DUAL_ADS_DEFAULT; /* [display] dual_ads (FORK-108): ADS with a gun in each hand */
 static s32 sSprint = 1;  /* [display] sprint: the Walk bind sprints instead */
 static s32 sLudicrousSprint = 0; /* [display] ludicrous_sprint: sprint at 5x, not 1.5x */
-static s32 sShootPrev[4];   /* shoot was down last tick */
-static s32 sShootTap[4];    /* shoot went down this tick */
+static s32 sShootPrev[8];   /* shoot was down last tick */
+static s32 sShootTap[8];    /* shoot went down this tick */
 /* [input] no_aim_crouch (default OFF = vanilla): 1 = aim + down no longer
  * crouches (bondview2.c); the crouch binds still do. */
 static s32 sNoAimCrouch = 0;
+/* [input] cutscene_actions (default OFF = vanilla): 1 = shoot and use work
+ * during the intro cameras, as the 2.x control styles' second pad always did,
+ * and those two no longer skip them (bondview2.c portCutsceneActionsLive). */
+static s32 sCutsceneActions = 0;
 static s32 joyPortPad(void);
 
 /* Per pad: the keyboard feeds pad 0 (video.c portJoyPortPoll) and a controller
@@ -323,7 +262,7 @@ static s32 joyPortPad(void);
  * portJoyPortPadDown), both OR-ed into sPending. libultra_shim commits once per
  * pad poll (portJoyPortPollCommit), and consumers index by get_cur_playernum(),
  * so player N is pad N. */
-#define PORT_PADS 4
+#define PORT_PADS 8   /* 0-3 physical; 4-7 the virtual pads of online seats 4-7 (joy.h JOY_SEATS) */
 static u8  sPending[PORT_PADS][PORTACT_COUNT];  /* "down" bits gathered this poll */
 static u8  sPrevDown[PORT_PADS][PORTACT_COUNT];
 static u8  sHeld[PORT_PADS][PORTACT_COUNT];
@@ -348,19 +287,21 @@ static s32 sAlwaysWalk[PORT_PADS];    /* per pad, so one player's Walk Toggle
  * padN_detonate_use_reload, where -1 = no key (follow the global) and 0 / 1 =
  * this player's own answer. It is a tri-state so the order of keys in midas.ini
  * cannot matter: the global key skips any pad that has its own. */
-static s32 sPadAlwaysWalkOwn[PORT_PADS] = { -1, -1, -1, -1 };
-static s32 sPadDetonateOwn[PORT_PADS]   = { -1, -1, -1, -1 };
+static s32 sPadAlwaysWalkOwn[PORT_PADS] = { -1, -1, -1, -1, -1, -1, -1, -1 };
+static s32 sPadDetonateOwn[PORT_PADS]   = { -1, -1, -1, -1, -1, -1, -1, -1 };
 /* padN_look_updown, same sense as the global [display] look_updown (1 =
  * upright, 0 = reverse). Read in options.c (portPlayerLookUpright) with two or
  * more players only, so a multiplayer pick never turns a solo game upside down. */
-static s32 sPadLookOwn[PORT_PADS]       = { -1, -1, -1, -1 };
+static s32 sPadLookOwn[PORT_PADS]       = { -1, -1, -1, -1, -1, -1, -1, -1 };
 /* padN_look_ahead: Rare's Look Ahead per player, read in options.c
  * (portPlayerLookAhead) with two or more players only, like look_updown above.
  * -1 = follow the global. */
-static s32 sPadLookAheadOwn[PORT_PADS]  = { -1, -1, -1, -1 };
+static s32 sPadLookAheadOwn[PORT_PADS]  = { -1, -1, -1, -1, -1, -1, -1, -1 };
 /* padN_auto_aim: Rare's Auto-Aim per player, read by front.c
  * copy_aim_settings_to_playerdata when the Multiplayer Options row is PP. */
-static s32 sPadAutoAimOwn[PORT_PADS]    = { -1, -1, -1, -1 };
+static s32 sPadAutoAimOwn[PORT_PADS]    = { -1, -1, -1, -1, -1, -1, -1, -1 };
+/* padN_mine_switch_on_trigger: -1 = follow the global, as detonate above */
+static s32 sPadMineSwitchOwn[PORT_PADS] = { -1, -1, -1, -1, -1, -1, -1, -1 };
 static s32 sDbg = -1;
 
 static s32 joyPortDbg(void)
@@ -474,12 +415,20 @@ s32 portJoyPortSetOption(const char *key, const char *value)
         sDetonateUseReload = atoi(value) != 0;
         return 1;
     }
+    if (strcmp(key, "mine_switch_on_trigger") == 0) {
+        sMineSwitchOnTrigger = atoi(value) != 0;
+        return 1;
+    }
     if (strcmp(key, "shoot_next_prev") == 0) {
         sShootNextPrev = atoi(value) != 0;
         return 1;
     }
     if (strcmp(key, "no_aim_crouch") == 0) {
         sNoAimCrouch = atoi(value) != 0;
+        return 1;
+    }
+    if (strcmp(key, "cutscene_actions") == 0) {
+        sCutsceneActions = atoi(value) != 0;
         return 1;
     }
     /* padN_<the same two>: input_pc.c's padN_ arm is asked first and turns
@@ -506,6 +455,10 @@ s32 portJoyPortSetOption(const char *key, const char *value)
             sPadAutoAimOwn[pad] = joyPortOwnValue(value);
             return 1;
         }
+        if (strcmp(key + 5, "mine_switch_on_trigger") == 0) {
+            sPadMineSwitchOwn[pad] = joyPortOwnValue(value);
+            return 1;
+        }
     }
     {   /* [input] playerN_profile: who is sitting where (port_profiles.c) */
         extern s32 portProfileIniKey(const char *key, const char *value);
@@ -519,6 +472,11 @@ s32 portJoyPortDetonateUseReload(void)
     return sDetonateUseReload;
 }
 
+s32 portJoyPortMineSwitchOnTrigger(void)
+{
+    return sMineSwitchOnTrigger;
+}
+
 s32 portJoyPortShootNextPrev(void)
 {
     return sShootNextPrev;
@@ -527,6 +485,11 @@ s32 portJoyPortShootNextPrev(void)
 s32 portJoyPortNoAimCrouch(void)
 {
     return sNoAimCrouch;
+}
+
+s32 portJoyPortCutsceneActions(void)
+{
+    return sCutsceneActions;
 }
 
 /** bondviewProcessInput, every tick before the trigger is used: `held` = this
@@ -553,9 +516,8 @@ static s32 joyPortChordBack(s32 pad, s32 act)
     return sShootNextPrev && sShootTap[pad] && sPrevDown[pad][act];
 }
 
-/** What is in force for one player: `which` 0 = always walk, 1 = use+reload
-  * detonates, 2 = look up/down, 3 = look
- * ahead. Values 2 and 3 answer the player's OWN value or -1 for none; the
+/** What is in force for one player: `which` is a PORTJOY_PADOPT_* (port_joyport.h).
+ * LOOK_UPDOWN, LOOK_AHEAD and AUTO_AIM answer the player's OWN value or -1 for none; the
  * global they fall back to lives in options.c (portPlayerLookUpright /
  * portPlayerLookAhead). */
 s32 portJoyPortPadOptGet(s32 pad, s32 which)
@@ -563,17 +525,20 @@ s32 portJoyPortPadOptGet(s32 pad, s32 which)
     if (pad < 0 || pad >= PORT_PADS) {
         return 0;
     }
-    if (which == 0) {
+    if (which == PORTJOY_PADOPT_ALWAYS_WALK) {
         return sAlwaysWalk[pad];
     }
-    if (which == 2) {
+    if (which == PORTJOY_PADOPT_LOOK_UPDOWN) {
         return sPadLookOwn[pad];
     }
-    if (which == 3) {
+    if (which == PORTJOY_PADOPT_LOOK_AHEAD) {
         return sPadLookAheadOwn[pad];
     }
-    if (which == 4) {
+    if (which == PORTJOY_PADOPT_AUTO_AIM) {
         return sPadAutoAimOwn[pad];
+    }
+    if (which == PORTJOY_PADOPT_MINE_SWITCH) {
+        return (sPadMineSwitchOwn[pad] >= 0) ? sPadMineSwitchOwn[pad] : sMineSwitchOnTrigger;
     }
     return (sPadDetonateOwn[pad] >= 0) ? sPadDetonateOwn[pad] : sDetonateUseReload;
 }
@@ -589,10 +554,12 @@ void portJoyPortPadOptSet(s32 pad, s32 which, s32 v)
         return;
     }
     snprintf(key, sizeof(key), "pad%d_%s", (int) pad + 1,
-             (which == 0) ? "always_walk" : (which == 2) ? "look_updown"
-             : (which == 3) ? "look_ahead" : (which == 4) ? "auto_aim" : "detonate_use_reload");
+             (which == PORTJOY_PADOPT_ALWAYS_WALK) ? "always_walk" : (which == PORTJOY_PADOPT_LOOK_UPDOWN) ? "look_updown"
+             : (which == PORTJOY_PADOPT_LOOK_AHEAD) ? "look_ahead" : (which == PORTJOY_PADOPT_AUTO_AIM) ? "auto_aim"
+             : (which == PORTJOY_PADOPT_MINE_SWITCH) ? "mine_switch_on_trigger" : "detonate_use_reload");
     portVideoIniSetKey(key, v ? "1" : "0");
 }
+
 
 /** Port Options bridge (port_options.c): the same keys as integers. */
 s32 portJoyPortOptionGet(const char *key, s32 *out)
@@ -657,12 +624,20 @@ s32 portJoyPortOptionGet(const char *key, s32 *out)
         *out = sDetonateUseReload;
         return 1;
     }
+    if (strcmp(key, "mine_switch_on_trigger") == 0) {
+        *out = sMineSwitchOnTrigger;
+        return 1;
+    }
     if (strcmp(key, "shoot_next_prev") == 0) {
         *out = sShootNextPrev;
         return 1;
     }
     if (strcmp(key, "no_aim_crouch") == 0) {
         *out = sNoAimCrouch;
+        return 1;
+    }
+    if (strcmp(key, "cutscene_actions") == 0) {
+        *out = sCutsceneActions;
         return 1;
     }
     return 0;
@@ -734,12 +709,20 @@ s32 portJoyPortOptionSet(const char *key, s32 v)
         sDetonateUseReload = v != 0;
         return 1;
     }
+    if (strcmp(key, "mine_switch_on_trigger") == 0) {
+        sMineSwitchOnTrigger = v != 0;
+        return 1;
+    }
     if (strcmp(key, "shoot_next_prev") == 0) {
         sShootNextPrev = v != 0;
         return 1;
     }
     if (strcmp(key, "no_aim_crouch") == 0) {
         sNoAimCrouch = v != 0;
+        return 1;
+    }
+    if (strcmp(key, "cutscene_actions") == 0) {
+        sCutsceneActions = v != 0;
         return 1;
     }
     return 0;
@@ -790,9 +773,17 @@ static void joyPortAutoParse(void)
  * poll. Gathered into pad 0's pending set; the edge/latch work happens in
  * portJoyPortPollCommit.
  */
+#define joyPortSpectating() 0
+
 void portJoyPortPoll(const u8 *down)
 {
     s32 i;
+    if (joyPortSpectating()) {
+        if (down[PORTACT_CHAT]) {
+            sPending[0][PORTACT_CHAT] = 1;   /* a spectator chats too (netchat.c) */
+        }
+        return;
+    }
     for (i = 0; i < PORTACT_COUNT; i++) {
         if (down[i]) {
             sPending[0][i] = 1;
@@ -800,9 +791,27 @@ void portJoyPortPoll(const u8 *down)
     }
 }
 
+/** video.c, a split-screen player's own keyboard: portJoyPortPoll for pad `pad`. */
+void portJoyPortPollPad(s32 pad, const u8 *down)
+{
+    s32 i;
+
+    if (pad < 0 || pad >= PORT_PADS) {
+        return;
+    }
+    for (i = 0; i < PORTACT_COUNT; i++) {
+        if (down[i]) {
+            sPending[pad][i] = 1;
+        }
+    }
+}
+
 /** input_pc.c, a controller's custom map: action `act` is held on pad `pad` this poll. */
 void portJoyPortPadDown(s32 pad, s32 act)
 {
+    if (joyPortSpectating() && act != PORTACT_CHAT) {
+        return;
+    }
     if (pad >= 0 && pad < PORT_PADS && act >= 0 && act < PORTACT_COUNT) {
         sPending[pad][act] = 1;
     }
@@ -861,9 +870,24 @@ void portJoyPortPollCommit(void)
 }
 
 /** Consume a fresh latched press of a one-shot action on a pad (1 = fired). */
+#define joyPortReplayHeld(pad, act, held) 0
+#define joyPortReplaying() 0
+
+static s32 joyPortHeld(s32 pad, s32 act)
+{
+    s32 h;
+    if (joyPortReplayHeld(pad, act, &h)) {
+        return h;
+    }
+    return sHeld[pad][act];
+}
+
 static s32 portJoyPortTake(s32 pad, s32 act)
 {
     u32 p = sLatchPoll[pad][act];
+    if (joyPortReplaying()) {
+        return 0;
+    }
     if (p == 0 || sLatchN[pad][act] == 0) {
         sLatchPoll[pad][act] = 0;
         sLatchN[pad][act] = 0;
@@ -881,6 +905,29 @@ static s32 portJoyPortTake(s32 pad, s32 act)
         sLatchPoll[pad][act] = 0; /* drained: one press per call */
     }
     return 1;
+}
+
+/* the same for a pad number handed in from outside: out of range = no press */
+static s32 portJoyPortTakePad(s32 pad, s32 act)
+{
+    if (pad < 0 || pad >= PORT_PADS) {
+        return 0;
+    }
+    return portJoyPortTake(pad, act);
+}
+
+/* one step from a pair of actions on the menu pad: +1 = `pos` pressed, -1 =
+ * `neg`, 0 = neither (both are taken, so neither lingers) */
+static s32 portJoyPortStepPair(s32 neg, s32 pos)
+{
+    s32 n, p;
+    s32 pad = joyPortPad();
+    if (pad < 0) {
+        return 0;
+    }
+    n = portJoyPortTake(pad, neg);
+    p = portJoyPortTake(pad, pos);
+    return p ? 1 : (n ? -1 : 0);
 }
 
 /** Drop every banked press of a menu-only action. In play nothing takes
@@ -944,11 +991,33 @@ extern int bondinvGetCurEquippedItem(void);
 extern void bondinvSetCurEquippedItem(int current_item);
 extern s32 bondinvGetTextbyInvIndex(s32 index);
 
+/**
+ * The PHYSICAL pad that drives player p (player N = pad N), -1 if none.
+ * Port-Netplay: in a netgame the one physical pad (slot 0, merged by the
+ * shim) is relocated to whatever SEAT this machine plays (net.c
+ * netInjectPads), so the local seat reads pad 0's Port actions and every
+ * remote seat - a replica driven from the wire - reads none. Without this a
+ * client at seat 1-3 lost its reload/use/wheel binds and applied them to
+ * its local sim of the host's pawn instead (same family as the F33 mouse
+ * seat fix in bondview2.c). Offline / in the lobby: identity.
+ */
+static s32 joyPortPhysPad(s32 p)
+{
+    return (p >= 0 && p < PORT_PADS) ? p : -1;
+}
+
+/* the PHYSICAL pad only: remote seats have none (twin-stick reads must never
+ * touch this machine's controller for another player's pawn) */
+static s32 joyPortPhysPadStrict(s32 p)
+{
+    return (p >= 0 && p < PORT_PADS) ? p : -1;
+}
+
+
 /** The pad of the player whose tick this is (player N = pad N), -1 if none. */
 static s32 joyPortPad(void)
 {
-    s32 p = get_cur_playernum();
-    return (p >= 0 && p < PORT_PADS) ? p : -1;
+    return joyPortPhysPad(get_cur_playernum());
 }
 
 static s32 joyPortPermitted(void)
@@ -1592,14 +1661,7 @@ void portAdsTick(void)
  */
 s32 portJoyPortWatchStep(void)
 {
-    s32 prev, next;
-    s32 pad = joyPortPad();
-    if (pad < 0) {
-        return 0;
-    }
-    prev = portJoyPortTake(pad, PORTACT_WATCH_PREV);
-    next = portJoyPortTake(pad, PORTACT_WATCH_NEXT);
-    return next ? 1 : (prev ? -1 : 0);
+    return portJoyPortStepPair(PORTACT_WATCH_PREV, PORTACT_WATCH_NEXT);
 }
 
 /**
@@ -1608,14 +1670,39 @@ s32 portJoyPortWatchStep(void)
  */
 s32 portJoyPortWatchStepUpDown(void)
 {
-    s32 up, down;
-    s32 pad = joyPortPad();
-    if (pad < 0) {
-        return 0;
-    }
-    up = portJoyPortTake(pad, PORTACT_WATCH_UP);
-    down = portJoyPortTake(pad, PORTACT_WATCH_DOWN);
-    return down ? 1 : (up ? -1 : 0);
+    return portJoyPortStepPair(PORTACT_WATCH_UP, PORTACT_WATCH_DOWN);
+}
+
+/**
+ * input_pc.c gyro poll: a fresh gyro_recenter press on this pad. Not gated by
+ * joyPortPermitted: recalibrating is harmless anywhere and wants a still pad,
+ * which a pause is good for.
+ */
+s32 portJoyPortGyroRecenterTake(s32 pad)
+{
+    return portJoyPortTakePad(pad, PORTACT_GYRO_RECENTER);
+}
+
+/** bondview2.c: a fresh pause press for this player (pad N = player N), handled
+ *  exactly as that player's Escape. */
+s32 portJoyPortPauseTake(s32 pad)
+{
+    return portJoyPortTakePad(pad, PORTACT_PAUSE);
+}
+
+/** netchat.c netChatTick, every frame: a fresh Chat press on pad 0 (this
+ *  machine's player online, a spectator included). Not gated: it opens the
+ *  line wherever netchat.c allows, and is drained when it does not. */
+s32 portJoyPortChatTake(void)
+{
+    return portJoyPortTake(0, PORTACT_CHAT);
+}
+
+/** input_pc.c poll: a fresh screenshot press on this pad. Not gated: a
+ *  screenshot is wanted anywhere, menus and pauses included. */
+s32 portJoyPortScreenshotTake(s32 pad)
+{
+    return portJoyPortTakePad(pad, PORTACT_SCREENSHOT);
 }
 
 /** options.c portWatchHoldRepeatTick: whether watch_up / watch_down are held now. */
@@ -1627,21 +1714,6 @@ void portJoyPortWatchHeldUpDown(s32 *up, s32 *down)
     }
     *up |= sPrevDown[pad][PORTACT_WATCH_UP] != 0;
     *down |= sPrevDown[pad][PORTACT_WATCH_DOWN] != 0;
-}
-
-/**
- * bondviewProcessInput, aim mode: 1 while the player is asking to lean or
- * zoom with a PORT binding rather than a C button. `act` is a PORTACT_*.
- */
-s32 portJoyPortHeld(s32 act)
-{
-    s32 pad = joyPortPad();
-
-    if (pad < 0 || act < 0 || act >= PORTACT_COUNT)
-    {
-        return 0;
-    }
-    return sHeld[pad][act] != 0;
 }
 
 /**
@@ -1659,7 +1731,6 @@ f32 portJoyPortLevel(s32 act)
     }
 #ifdef GE_VIDEO
     {
-        extern f32 portInputPadActionLevel(s32 slot, s32 act);
         const f32 l = portInputPadActionLevel(pad, act);
 
         if (l > 0.0f)
@@ -1674,6 +1745,7 @@ f32 portJoyPortLevel(s32 act)
 /** video.c: which bind index is the mouse unlock key. */
 s32 portJoyPortActMouseUnlock(void) { return PORTACT_MOUSE_UNLOCK; }
 s32 portJoyPortActClassicToggle(void) { return PORTACT_CLASSIC_TOGGLE; }
+s32 portJoyPortActChat(void) { return PORTACT_CHAT; }   /* video.c: p1_hybrid=0 reads it off the real keys */
 
 #ifdef GE_RETROACHIEVEMENTS
 /** FORK-136: a press of Achievement Challenges, the key's or player 1's pad's, taken. */
@@ -1688,10 +1760,7 @@ s32 portJoyPortRaChallengesPressed(void)
  * edge (portVideoClassicTogglePressed). */
 s32 portJoyPortClassicTogglePressed(s32 pad)
 {
-    if (pad < 0 || pad >= PORT_PADS) {
-        return 0;
-    }
-    return portJoyPortTake(pad, PORTACT_CLASSIC_TOGGLE);
+    return portJoyPortTakePad(pad, PORTACT_CLASSIC_TOGGLE);
 }
 
 /** port_noclip.c: a fresh Noclip press on a pad (the keyboard is pad 0), taken. */
@@ -1790,7 +1859,7 @@ f32 portJoyPortMoveScale(s32 crouched)
     if (portAdsActive()) {
         return 0.5f;
     }
-    if (sHeld[pad][PORTACT_WALK]) {
+    if (joyPortHeld(pad, PORTACT_WALK)) {
         if (!sSprint) return 0.5f;
         if (!crouched && !g_CurrentPlayer->insightaimmode) return joyPortSprintBoost(pad);
     }
@@ -1814,7 +1883,11 @@ s32 portJoyPortWeaponStep(void)
     prev = portJoyPortTake(pad, PORTACT_PREV_WEAPON);
     next = portJoyPortTake(pad, PORTACT_NEXT_WEAPON);
     if (!joyPortPermitted()) {
-        return 0;
+        extern s32 portCutsceneActionsLive(void);   /* bondview2.c: Cutscene Actions */
+
+        if (!portCutsceneActionsLive()) {
+            return 0;
+        }
     }
     if (joyPortDbg() && (prev || next)) {
         portConLogf("ge: joyport: weapon %s (right=%d left=%d before)\n", next ? "NEXT" : "PREV",
@@ -1843,9 +1916,14 @@ s32 portJoyPortUseTap(void)
     }
     /* permission FIRST: while the watch is up the latch must survive for
      * portJoyPortUseMenuPressed (use = Confirm there); a press nobody
-     * takes expires by itself (PORT_LATCH_MAX_POLLS) */
+     * takes expires by itself (PORT_LATCH_MAX_POLLS). Cutscene Actions
+     * lets it through on an intro camera (bondview2.c). */
     if (!joyPortPermitted()) {
-        return 0;
+        extern s32 portCutsceneActionsLive(void);
+
+        if (!portCutsceneActionsLive()) {
+            return 0;
+        }
     }
     joyPortDrop(pad, PORTACT_MENU_ACCEPT); /* menu-only: drop banked presses */
     p = portJoyPortTake(pad, PORTACT_USE);
@@ -1868,9 +1946,41 @@ s32 portJoyPortUseTap(void)
  * detonate_use_reload on, USE and RELOAD pressed together detonate, and that
  * press is taken here so lv.c never sees the reload and no B tap is injected.
  */
+/* detonate_use_reload for the player whose tick this is, on `pad`: online a
+ * remote seat's slot is only the carrier of its owner's actions, so the
+ * owner's own answer comes from its userinfo, never this machine's padN_ */
+static s32 joyPortSeatDetonate(s32 pad)
+{
+    return portJoyPortPadOptGet(pad, 1);
+}
+
+/**
+ * gunfire.c (the empty-magazine idle arm): does the player whose tick this is
+ * keep the empty remote mine slot until a trigger press (1), or switch to the
+ * detonator when the trigger is let go after the last throw (0, vanilla)?
+ * It changes the simulation, so every machine must answer it alike for a seat:
+ * solo the global row; two or more players their own padN_ value; online a
+ * remote seat its owner's userinfo (NETUI_MINESWITCH, proto 109) and an owner
+ * that never said plays vanilla - never this machine's own keys.
+ */
+s32 portMineSwitchOnTrigger(void)
+{
+    extern s32 portMultiRegime(void);   /* player.c: getPlayerCount() >= 2, or a 1-seat Co-Op */
+    extern s32 portPlayerSettingsSlot(s32 pn);   /* options.c: this machine's slot for pn, -1 = a remote seat */
+    const s32 pn = get_cur_playernum();
+    s32 slot;
+
+    if (!portMultiRegime()) {
+        return sMineSwitchOnTrigger;
+    }
+    slot = portPlayerSettingsSlot(pn);
+    return portJoyPortPadOptGet(slot, PORTJOY_PADOPT_MINE_SWITCH);
+}
+
 s32 portJoyPortDetonate(s32 minesInHand)
 {
     extern s32 getPlayerCount(void);
+    extern s32 portMultiRegime(void);   /* player.c: getPlayerCount() >= 2, or a 1-seat Co-Op */
     s32 pad = joyPortPad();
     s32 fired = 0;
     if (pad < 0) {
@@ -1888,7 +1998,7 @@ s32 portJoyPortDetonate(s32 minesInHand)
     }
     /* a player's OWN value is a multiplayer pick: in solo the global row
      * rules, as for look_updown */
-    if (minesInHand && ((getPlayerCount() >= 2) ? portJoyPortPadOptGet(pad, 1) : sDetonateUseReload)) {
+    if (minesInHand && ((portMultiRegime()) ? joyPortSeatDetonate(pad) : sDetonateUseReload)) {
         /* A chord, not either key alone: the second of use / reload is pressed
          * while the first is still down (sPrevDown is the level for a one-shot
          * action). The second press is taken so it does not also reload or use;
@@ -1918,7 +2028,8 @@ s32 portJoyPortDetonate(s32 minesInHand)
  */
 s32 portJoyPortUseMenuPressed(s32 pad)
 {
-    if (pad < 0 || pad >= PORT_PADS) {
+    pad = joyPortPhysPad(pad); /* the argument is a PLAYER number */
+    if (pad < 0) {
         return 0;
     }
     { /* both taken, so one press never fires twice */
@@ -1956,7 +2067,8 @@ s32 portJoyPortUseHeld(s32 pad)
 s32 portJoyPortBackMenuPressed(s32 pad)
 {
     s32 a, b;
-    if (pad < 0 || pad >= PORT_PADS) {
+    pad = joyPortPhysPad(pad); /* the argument is a PLAYER number */
+    if (pad < 0) {
         return 0;
     }
     a = portJoyPortTake(pad, PORTACT_PREV_INV);
@@ -1979,10 +2091,7 @@ s32 portJoyPortBackMenuPressed(s32 pad)
  */
 s32 portJoyPortMenuBackPressed(s32 pad)
 {
-    if (pad < 0 || pad >= PORT_PADS) {
-        return 0;
-    }
-    return portJoyPortTake(pad, PORTACT_MENU_BACK);
+    return portJoyPortTakePad(pad, PORTACT_MENU_BACK);
 }
 
 /**
@@ -1996,16 +2105,22 @@ s32 portJoyPortSkipPressed(s32 pad)
 {
     s32 hit = 0;
     s32 i;
-    if (pad < 0 || pad >= PORT_PADS) {
+    pad = joyPortPhysPad(pad); /* the argument is a PLAYER number */
+    if (pad < 0) {
         return 0;
     }
     /* Every one-shot Port action counts as a skip (reload, use, walk toggle,
      * weapon and gadget cycling, crouch toggle, watch pages, objectives); held
      * movement modifiers (walk / run / crouch hold) and the sticks do not.
-     * watch_up / watch_down act only in the watch, so they do not skip either. */
+     * watch_up / watch_down act only in the watch, so they do not skip either,
+     * nor does gyro_recenter (a calibration, not a press at the game). */
     for (i = 0; i < PORTACT_COUNT; i++) {
-        if (i == PORTACT_WATCH_UP || i == PORTACT_WATCH_DOWN) {
+        if (i == PORTACT_WATCH_UP || i == PORTACT_WATCH_DOWN || i == PORTACT_GYRO_RECENTER
+            || i == PORTACT_SCREENSHOT) {   /* a screenshot never skips what it is taking */
             continue;
+        }
+        if ((i == PORTACT_USE || i == PORTACT_PREV_WEAPON || i == PORTACT_NEXT_WEAPON) && sCutsceneActions) {
+            continue;   /* Cutscene Actions: use and the weapon binds act instead (bondview2.c) */
         }
         if (sPortActs[i].oneshot && portJoyPortTake(pad, i)) {
             hit = 1;
@@ -2023,7 +2138,8 @@ s32 portJoyPortSkipPressed(s32 pad)
  */
 s32 portJoyPortWatchObjectivesPressed(s32 pad)
 {
-    if (pad < 0 || pad >= PORT_PADS) {
+    pad = joyPortPhysPad(pad); /* the argument is a PLAYER number */
+    if (pad < 0) {
         return 0;
     }
     if (!portJoyPortTake(pad, PORTACT_WATCH_OBJECTIVES)) {
@@ -2102,7 +2218,7 @@ s32 portJoyPortCrouchStep(void)
     }
     c = &sCrouch[pad];
     toggle = portJoyPortTake(pad, PORTACT_CROUCH_TOGGLE);
-    hold = sHeld[pad][PORTACT_CROUCH_HOLD];
+    hold = joyPortHeld(pad, PORTACT_CROUCH_HOLD);
     if (portNoclipActive()) {
         /* Noclip (FORK-072): crouch_hold falls instead, so Bond stays standing */
         c->wanted = 0;
@@ -2500,8 +2616,6 @@ void portJoyPortPlayerTick(void)
  * style at the hook - headless proof without a controller.
  */
 #ifdef GE_VIDEO
-extern s32 portInputPadTwinStickCapable(s32 idx);
-extern s32 portInputPadTwinStick(s32 idx, s8 *x, s8 *y, s32 muteC, s32 lookOnPad1);
 #endif
 
 static s32 sTwinAuto = -1;      /* -1 unparsed, 0 off, 1 on */
@@ -2537,6 +2651,10 @@ static void joyPortTwinAutoParse(void)
 /** 1 = pad has a right stick to twin-stick with (menus: 2.x allowed for that player). */
 s32 portJoyTwinStickCapable(s32 pad)
 {
+    pad = joyPortPhysPadStrict(pad); /* the argument is a PLAYER number: remote seats own no pad */
+    if (pad < 0) {
+        return 0;
+    }
     if (sTwinAuto < 0) {
         joyPortTwinAutoParse();
     }
@@ -2566,6 +2684,10 @@ s32 portJoyTwinStickCapable(s32 pad)
  */
 s32 portJoyTwinStickRead(s32 pad, s8 *x, s8 *y, s32 muteC, s32 lookOnPad1)
 {
+    pad = joyPortPhysPadStrict(pad); /* PLAYER number in; a remote seat's second pad comes off the wire instead */
+    if (pad < 0) {
+        return 0;
+    }
     s32 ok = 0;
     if (sTwinAuto < 0) {
         joyPortTwinAutoParse();
@@ -2599,4 +2721,3 @@ s32 portJoyTwinStickAutoStyle(void)
     return sTwinAuto ? sTwinAutoStyle : -1;
 }
 
-#endif /* !TARGET_N64 */

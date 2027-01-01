@@ -29,6 +29,16 @@ class Receiver(http.server.BaseHTTPRequestHandler):
         pass
 
 
+def crash_log(directory):
+    """The run's crash log. Since the merge of upstream 1.1.0 (FORK-148) each crash writes a dated
+    Data/Logs/crash-DATE_TIME.log and names it in crash-latest.txt; a build from before it wrote crash.log."""
+    logs = directory / "Data/Logs"
+    latest = logs / "crash-latest.txt"
+    if latest.is_file():
+        return logs / latest.read_text().split()[0]
+    return logs / "crash.log"
+
+
 def run(exe, directory, receiver, arguments, overrides=None):
     env = {key: value for key, value in os.environ.items() if not key.startswith("GE_")}
     env.update(GE_SENTRY_DSN=f"http://public@127.0.0.1:{receiver.server_port}/1",
@@ -134,7 +144,9 @@ def check(package, build, output):
                 with zipfile.ZipFile(package) as archive:
                     archive.extractall(directory)
             else:
-                for filename in ("IronSights.exe", "SDL2.dll", "sentry.dll", "sentry-crash.exe", "sentry-wer.dll"):
+                # SDL3.dll since the merge of upstream 1.1.0 (FORK-148); SDL2.dll for a build from before it
+                sdl = "SDL3.dll" if (build / "SDL3.dll").exists() else "SDL2.dll"
+                for filename in ("IronSights.exe", sdl, "sentry.dll", "sentry-crash.exe", "sentry-wer.dll"):
                     shutil.copy2(build / filename, directory / filename)
             exe = directory / "IronSights.exe"
             if name == "optout":
@@ -168,14 +180,14 @@ def check(package, build, output):
             if name == "watchdog":
                 check_stall(json.loads(server.envelopes[-1].split(b"\n")[2]))
                 (output / "stall.envelope").write_bytes(server.envelopes[-1])
-                assert "ge: STALL thread ge-render" in (directory / "Data/Logs/crash.log").read_text()
+                assert "ge: STALL thread ge-render" in crash_log(directory).read_text()
             if name == "slow-step":
                 check_slow_step(json.loads(server.envelopes[-1].split(b"\n")[2]))
             if name.startswith("null-call"):
                 check_fault(json.loads(server.envelopes[-1].split(b"\n")[2]), name, exe)
             if arguments[0].startswith("--test-crash-"):
                 assert code != 0, (name, code)
-                assert (directory / "Data/Logs/crash.log").is_file(), name
+                assert crash_log(directory).is_file(), name
             else:
                 assert code == (3 if name in ("watchdog", "slow-step") else 0), (name, code)  # the watchdog's own exit
             if name == "optout":
@@ -190,7 +202,8 @@ def check(package, build, output):
             with zipfile.ZipFile(package) as archive:
                 archive.extractall(directory)
         else:
-            for filename in ("IronSights.exe", "SDL2.dll", "sentry.dll", "sentry-crash.exe", "sentry-wer.dll"):
+            sdl = "SDL3.dll" if (build / "SDL3.dll").exists() else "SDL2.dll"
+            for filename in ("IronSights.exe", sdl, "sentry.dll", "sentry-crash.exe", "sentry-wer.dll"):
                 shutil.copy2(build / filename, directory / filename)
         server.reject_uploads = True
         before = len(server.envelopes)

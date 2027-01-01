@@ -198,6 +198,9 @@ struct hand
   f32 field_A3C;
   f32 field_A40;
   ALSoundState * audioHandle;
+  /* PORT: the second fire-sound handle; sndPlaySfx stores an ALSoundState *
+   * through &field_A48, which on 64-bit overran into field_A4C (the re-trigger
+   * time) and made full-auto fire restart its sound every shot */
   struct ALSoundState *field_A48;
   s32 field_A4C;
   s32 field_A50;
@@ -215,12 +218,19 @@ struct hand
   Mtxf throw_item_pos_related_prev;
   coord3d field_B58;
   f32 field_B64;
+  /* PORT: on N64 field_B68..field_C04 is a Model's first 0x20 bytes (the
+   * gun model, gunfire.c) followed by its 32-word rwdata run (modeldatas);
+   * mtxlist is the Model's render_pos. With 8-byte pointers the Model is
+   * wider, so both get their real shape here (HAND_MODEL below). */
+  /* FORK (upstream 1.1.0 merge, FORK-148): a 32-bit build keeps the console's
+   * eight words here, not a whole Model, which is 0x9C bytes longer: the
+   * RetroAchievements memory map asserts struct player's console layout at
+   * 32 bits (port_ra_memmap_us.c, FORK-136). HAND_MODEL casts field_B68, and
+   * only the Model's first 0x20 bytes are ever used for the gun. At 64 bits
+   * the eight words share their storage with a whole Model, handmodel
+   * (UPS-003): the words stay first, so that the records' positional
+   * initializers (unk_092E50.c, initBondDATA.c) fill both widths alike. */
 #if IS_64_BIT
-  /* gunfire.c views field_B68 as the gun's Model and passes &modeldatas as
-   * its read-write data (32 records at most). At 64 bits a Model and each
-   * read-write slot are larger, so both runs share their storage with ones
-   * of the right size (LP64-003); the 32-bit layout is unchanged. mtxlist is
-   * the Model's render_pos only at 32 bits: name it GUN_MODEL_RENDER_POS. */
   union {
     struct {
 #endif
@@ -234,48 +244,12 @@ struct hand
   s32 field_B84;
 #if IS_64_BIT
     };
-    Model field_B68_model;
-  };
-  union {
-    struct {
-#endif
-  s32 modeldatas;
-  s32 field_B8C;
-  s32 field_B90;
-  s32 field_B94;
-  s32 field_B98;
-  s32 field_B9C;
-  s32 field_BA0;
-  s32 field_BA4;
-  s32 field_BA8;
-  s32 field_BAC;
-  s32 field_BB0;
-  s32 field_BB4;
-  s32 field_BB8;
-  s32 field_BBC;
-  s32 field_BC0;
-  s32 field_BC4;
-  s32 field_BC8;
-  s32 field_BCC;
-  s32 field_BD0;
-  s32 field_BD4;
-  s32 field_BD8;
-  s32 field_BDC;
-  s32 field_BE0;
-  s32 field_BE4;
-  s32 field_BE8;
-  s32 field_BEC;
-  s32 field_BF0;
-  s32 field_BF4;
-  s32 field_BF8;
-  s32 field_BFC;
-  s32 field_C00;
-  s32 field_C04;
-#if IS_64_BIT
-    };
-    union ModelRwData *modeldatas_slots[32];
+    Model handmodel;
   };
 #endif
+  /* FORK-148, UPS-003: the read-write data slots are pointers at both widths (upstream's were
+   * u32), so that a 64-bit build holds whole addresses; likewise watchrwdata and bodyrwdata */
+  union ModelRwData *modeldatas[32];
   s32 volley;  // Number of bullets discharged in a row. For pistols, it's always 1 even if the fire button is held.
   coord3d item_related;
 };
@@ -714,133 +688,12 @@ struct player
    */
   f32 pause_watch_related_scaled;
 
-#if IS_64_BIT
-  /* bondview2.c builds the pause watch's Model here (offset 0x230 at 32
-   * bits) with its read-write data from field_2EC (50 slots). At 64 bits a
-   * Model and each read-write slot are larger, so both runs share their
-   * storage with ones of the right size (LP64-003); the 32-bit layout is
-   * unchanged. field_23C, watch_scale_destination and
-   * pause_watch_related_adjust are the Model's render_pos, scale and
-   * animframe1 only at 32 bits: read them as WATCH_MODEL_RENDER_POS,
-   * WATCH_MODEL_SCALE and WATCH_MODEL_ANIMFRAME1 (after this struct). */
-  union {
-    struct {
-#endif
-  s32 something_with_watch_object_instance;
-
-  s32 field_234;
-  s32 field_238;
-  RenderPosView *field_23C;
-  s32 field_240;
-  f32 watch_scale_destination;
-  s32 field_248;
-  s32 field_24C;
-  s32 field_250;
-  s32 field_254;
-
-  /**
-   * Some kind of adjustment applied before scaling to set pause_watch_related_scaled.
-   * Offset 0x0258.
-   */
-  f32 pause_watch_related_adjust;
-  s32 field_25C;
-  s32 field_260;
-  s32 field_264;
-  s32 field_268;
-  s32 field_26C;
-  s32 field_270;
-  s32 field_274;
-  s32 field_278;
-  s32 field_27C;
-  s32 field_280;
-  s32 field_284;
-  s32 field_288;
-  s32 field_28C;
-  s32 field_290;
-  s32 field_294;
-  s32 field_298;
-  s32 field_29C;
-  s32 field_2A0;
-  s32 field_2A4;
-  s32 field_2A8;
-  s32 field_2AC;
-  s32 field_2B0;
-  s32 field_2B4;
-  s32 field_2B8;
-  s32 field_2BC;
-  s32 field_2C0;
-  s32 field_2C4;
-  s32 field_2C8;
-  s32 field_2CC;
-  s32 field_2D0;
-  s32 field_2D4;
-  s32 field_2D8;
-  s32 field_2DC;
-  s32 field_2E0;
-  s32 field_2E4;
-  s32 field_2E8;
-#if IS_64_BIT
-    };
-    Model watch_model;
-  };
-  union {
-    struct {
-#endif
-  s32 field_2EC;
-  s32 field_2F0;
-  s32 field_2F4;
-  s32 field_2F8;
-  s32 field_2FC;
-  s32 field_300;
-  s32 field_304;
-  s32 field_308;
-  s32 field_30C;
-  s32 field_310;
-  s32 field_314;
-  s32 field_318;
-  s32 field_31C;
-  s32 field_320;
-  s32 field_324;
-  s32 field_328;
-  s32 field_32C;
-  s32 field_330;
-  s32 field_334;
-  s32 field_338;
-  s32 field_33C;
-  s32 field_340;
-  s32 field_344;
-  s32 field_348;
-  s32 field_34C;
-  s32 field_350;
-  s32 field_354;
-  s32 field_358;
-  s32 field_35C;
-  s32 field_360;
-  s32 field_364;
-  s32 field_368;
-  s32 field_36C;
-  s32 field_370;
-  s32 field_374;
-  s32 field_378;
-  s32 field_37C;
-  s32 field_380;
-  s32 field_384;
-  s32 field_388;
-  s32 field_38C;
-  s32 field_390;
-  s32 field_394;
-  s32 field_398;
-  s32 field_39C;
-  s32 field_3A0;
-  s32 field_3A4;
-  s32 field_3A8;
-  s32 field_3AC;
-  s32 field_3B0;
-#if IS_64_BIT
-    };
-    union ModelRwData *watch_rwdata_slots[50];
-  };
-#endif
+  /* PORT: on N64 something_with_watch_object_instance..field_2E8 is the watch
+   * Model (0xbc bytes) and field_2EC..field_3B0 its 0x32-word rwdata
+   * (bondview2.c sub_GAME_7F07E7CC). With 8-byte pointers the Model is
+   * wider, so both get their real shape here (PLAYER_WATCH_MODEL below). */
+  Model watchmodel;
+  union ModelRwData *watchrwdata[0x32];
 
   /**
    * Copy of buttons pressed.
@@ -946,113 +799,14 @@ struct player
 
   // offset 0x594
   s32 standcnt;
-#if IS_64_BIT
-  /* initBondDATAdefaults.c and bondhead.c use &model as the gait model
-   * itself, held in the words from here to field_650 (0xBC bytes at 32 bits).
-   * The 64-bit Model is larger, so the storage is a union with one; otherwise
-   * the gait model's tail runs into its read-write data after field_650. */
-  union {
-    struct {
-#endif
-  Model *model;
-  s32 field_59C;
-  s32 field_5A0;
-  s32 field_5A4;
-  s32 field_5A8;
-  s32 field_5AC;
-  s32 field_5B0;
-  s32 field_5B4;
-  s32 field_5B8;
-  s8 animFlipFlag;
-  s8 field_5BD;
-  s8 field_5BE;
-  s8 field_5BF;
-
-  f32 field_5C0;
-
-  s32 field_5C4;
-  s32 field_5C8;
-  s32 field_5CC;
-  s32 field_5D0;
-  s32 field_5D4;
-  s32 field_5D8;
-  s32 field_5DC;
-  s32 field_5E0;
-  s32 field_5E4;
-  s32 field_5E8;
-  s32 field_5EC;
-  s32 field_5F0;
-  s32 field_5F4;
-  s32 field_5F8;
-  s32 field_5FC;
-  s32 field_600;
-  s32 field_604;
-  s32 field_608;
-  s32 field_60C;
-  s32 field_610;
-  s32 field_614;
-  s32 field_618;
-  s32 field_61C;
-  s32 field_620;
-  s32 field_624;
-  s32 field_628;
-  s32 field_62C;
-  s32 field_630;
-  s32 field_634;
-  s32 field_638;
-  s32 field_63C;
-  s32 field_640;
-  s32 field_644;
-  s32 field_648;
-  s32 field_64C;
-  s32 field_650;
-#if IS_64_BIT
-    };
-    Model gait_model_storage;
-  };
-  /* initBondDATAdefaults.c passes &field_654 as the gait model's read-write
-   * data (31 records at most). At 64 bits each slot is pointer-sized, so the
-   * run shares its storage with 31 slots (LP64-003); the 32-bit layout is
-   * unchanged. */
-  union {
-    struct {
-#endif
-  s32 field_654;
-  s32 field_658;
-  s32 field_65C;
-  s32 field_660;
-  s32 field_664;
-  s32 field_668;
-  s32 field_66C;
-  s32 field_670;
-  s32 field_674;
-  s32 field_678;
-  s32 field_67C;
-  s32 field_680;
-  s32 field_684;
-  s32 field_688;
-  s32 field_68C;
-  s32 field_690;
-  s32 field_694;
-  s32 field_698;
-  s32 field_69C;
-  s32 field_6A0;
-  s32 field_6A4;
-  s32 field_6A8;
-  s32 field_6AC;
-  s32 field_6B0;
-  s32 field_6B4;
-  s32 field_6B8;
-  s32 field_6BC;
-  s32 field_6C0;
-  s32 field_6C4;
-  s32 field_6C8;
-  s32 field_6CC;
-#if IS_64_BIT
-    };
-    union ModelRwData *gait_rwdata_slots[31];
-  };
-#endif
+  /* PORT: on N64 model..field_650 is Bond's own gait Model (0xbc bytes) and
+   * field_654..field_6CC its 31-word rwdata (initBondDATAdefaults.c animInit).
+   * With 8-byte pointers the Model is wider, so both get their real shape;
+   * animFlipFlag (0x5bc) and field_5C0 are the Model's gunhand and animframe1. */
+  Model model;
+  union ModelRwData *bodyrwdata[31];
+#define animFlipFlag model.gunhand
+#define field_5C0 model.animframe1
 
   Mtxf bondheadmatrices[4];
 
@@ -2421,20 +2175,19 @@ struct player
 };
 
 /*
- * Member names for the fields that are a Model's members only at 32 bits
- * (LP64-003): the pause watch's in struct player and the gun's in struct
- * hand. Written after -> or ., e.g. g_CurrentPlayer->WATCH_MODEL_SCALE: at 32
- * bits each is the field's own name, at 64 bits the Model member.
+ * Member names for the pause watch's Model in struct player and the gun's in
+ * struct hand (LP64-003). Written after -> or ., e.g.
+ * g_CurrentPlayer->WATCH_MODEL_SCALE. Since the upstream 1.1.0 merge
+ * (FORK-148) the watch's Model is upstream's member watchmodel at both
+ * widths; the gun's is handmodel at 64 bits and the console's words at 32
+ * (see struct hand), where its render_pos is mtxlist, an Mtxf *.
  */
+#define WATCH_MODEL_RENDER_POS watchmodel.render_pos
+#define WATCH_MODEL_SCALE watchmodel.scale
+#define WATCH_MODEL_ANIMFRAME1 watchmodel.animframe1
 #if IS_64_BIT
-#define WATCH_MODEL_RENDER_POS watch_model.render_pos
-#define WATCH_MODEL_SCALE watch_model.scale
-#define WATCH_MODEL_ANIMFRAME1 watch_model.animframe1
-#define GUN_MODEL_RENDER_POS field_B68_model.render_pos
+#define GUN_MODEL_RENDER_POS handmodel.render_pos
 #else
-#define WATCH_MODEL_RENDER_POS field_23C
-#define WATCH_MODEL_SCALE watch_scale_destination
-#define WATCH_MODEL_ANIMFRAME1 pause_watch_related_adjust
 #define GUN_MODEL_RENDER_POS mtxlist
 #endif
 
@@ -2512,12 +2265,10 @@ struct move_bond_temp_struct {
 #else
     s32 unk00;
     s32 unk04;
-#ifndef TARGET_N64
     /* Padded to 16 bytes because the stan locus walk writes a full
      * StandTileLocusCallbackRecord through this; N64 keeps the 8-byte layout. */
     s32 pad08;
     s32 pad0C;
-#endif
 #endif
 };
 
@@ -2582,6 +2333,48 @@ extern f32 g_TankTurretTurn;
 extern s32 g_ExplodeTankOnDeathFlag;
 //D:80036490
 extern s32 g_TankDamagePenaltyTicks;
+
+/* PER-SEAT TANK (2026-11-07, Co-Op tank): every tank global above (and the
+ * bondview2.c bss ones) belongs to ONE player - Rare only ever ran one. With
+ * several seats ticking (local or online Co-Op on Streets) they are swapped
+ * per seat in set_cur_player, so the globals always hold the CURRENT
+ * player's tank state (g_TankSfxState stays global: the audio thread owns
+ * those handles). bondview2.c portTankSeat*; docs/port/netplay-coop.md
+ * "The tank in Co-Op". */
+struct portTankSeat
+{
+    s32 intank;               /* g_PlayerIsInTank */
+    struct PropRecord *world; /* g_WorldTankProp */
+    struct PropRecord *tank;  /* g_PlayerTankProp */
+    f32 yoff;                 /* g_PlayerTankYOffset */
+    f32 turnspeed;            /* g_TankTurnSpeed */
+    f32 hull;                 /* g_TankOrientationAngle */
+    f32 unusedangle;          /* tank_turret_unused_angle */
+    f32 vert;                 /* g_TankTurretVerticalAngle */
+    f32 vertrel;              /* g_TankTurretVerticalAngleRelated */
+    f32 turretrad;            /* g_TankTurretOrientationAngleRad */
+    f32 turretdeg;            /* g_TankTurretOrientationAngleDeg */
+    f32 turretspeed;          /* tank_turret_turn_speed */
+    s32 canenter;             /* g_BondCanEnterTank */
+    f32 turretangle;          /* g_TankTurretAngle */
+    f32 turretturn;           /* g_TankTurretTurn */
+    s32 explode;              /* g_ExplodeTankOnDeathFlag */
+    s32 penalty;              /* g_TankDamagePenaltyTicks */
+    struct coord3d modeloff;  /* g_TankModelPositionOffset */
+    s32 enginevol;            /* g_TankEngineSfxVolume */
+    s32 runstate;             /* g_EnterTankAudioState */
+    f32 sit;                  /* g_TankEnteringSitHeight */
+    f32 sitremain;            /* g_TankEnteringSitHeightRemain */
+    f32 enterh;               /* g_TankEnterBondHorizAngleDeg */
+    f32 enterv;               /* g_TankEnterBondVertAngleDeg */
+    struct coord3d entercoord;/* g_EnterTankCoord */
+};
+void portTankSeatSwap(s32 from, s32 to);
+void portTankSeatsReset(void);
+void portTankSeatRead(s32 seat, struct portTankSeat *out);
+void portTankSeatWrite(s32 seat, const struct portTankSeat *in);
+s32 portTankDriverSeat(const struct PropRecord *tank);
+void portTankEject(s32 seat);
 //D:80036494
 extern enum CAMERAMODE g_CameraMode;
 //D:80036498
@@ -2592,11 +2385,7 @@ extern s32 camera_fade_active;
 /* Intro records' type words are packed with _mkword, which byte-swaps on PC,
  * but the intro walkers read the type as a whole s32, so unswap it here;
  * without this no type matches and the walker corrupts the waypoint tables. */
-#ifdef TARGET_N64
-#define INTRO_TYPE(rec) ((rec)->type)
-#else
 #define INTRO_TYPE(rec) ((s32) (((u32) (rec)->type) >> 24))
-#endif
 
 extern s32 stop_time_flag;
 //D:800364A4
@@ -2936,6 +2725,11 @@ void     bondviewSetUpperTextDisplayFlag(PLAYERFLAG flag);
 void     bondviewSetCameraMode(s32 arg0);
 bool     isBondInTank(void);
 void     hudmsgTopShow(char* string);
+void portCoopTopLoad(s32 p);     /* Co-Op talk text: one top text window per player */
+void portCoopTopStore(s32 p);
+void hudmsgTopShowCoop(char *mess, u32 players);
+void hudmsgBottomShowCoop(char *mess, u32 players);
+s32 portCoopHudFlagsOn(void);    /* Co-Op: the top text's / countdown's hide reasons are per player */
 void     SurroundWithExplosions(int delay);
 s32 check_watch_page_transistion_running(void);
 f32 bondviewWatchAnimationRelated(void);
@@ -2947,12 +2741,10 @@ void sub_GAME_7F089718(f32);
 void bondviewResetUpperTextDisplay(void);
 Mtxf *currentPlayerGetProjectionMatrixF(void);
 void transform3Dto2DCoords(coord3d *in, coord2d *out);
-#ifndef TARGET_N64
 /* WIDESCREEN aim mapping between the pinned 2D band and the wide 3D
  * projection (identity at 4:3) - see bondview.c beside transform3Dto2DCoords */
 f32 bondviewAimUnpinX(f32 x);
 f32 bondviewAimPinX(f32 x);
-#endif
 void bondviewRemovePlayerBody(void);
 void currentPlayerAdjustFade(f32 maxfadetime, s32 r, s32 g, s32 b, f32 frac);
 void bondviewSelectCuff(Model *model, ModelFileHeader *header, s32 switchindex);
@@ -2970,4 +2762,21 @@ void currentPlayerSetProjectionMatrix(Mtx *matrix);
 void currentPlayerSetProjectionMatrixF(Mtxf *matrix);
 void bondviewUpdateCameraMatrices(coord3d* cam_pos, coord3d* cam_look_dir, coord3d* cam_up); /* bondview2.c */
 s32 playerTick(PropRecord *prop); /* bondview2.c */
+/* the gun-hand and watch Models embedded in struct player (see the PORT notes
+ * at handmodel / watchmodel) */
+#if IS_64_BIT
+#define HAND_MODEL(h) (&(h)->handmodel)
+#else
+#define HAND_MODEL(h) ((Model *) &(h)->field_B68) /* FORK: see struct hand */
+#endif
+#define PLAYER_WATCH_MODEL(p) (&(p)->watchmodel)
+/* the two named fields inside that N64 region are the watch Model's own:
+ * offset 0x244 is its scale, 0x258 its animframe1 */
+#define watch_scale_destination watchmodel.scale
+#define pause_watch_related_adjust watchmodel.animframe1
+
+/* upstream's prototypes of currentPlayerGetMatrix10C8, currentPlayerSetMatrix10CC
+ * and bondviewGetCurrentPlayersPosition3 would go here: the fork's, above, are
+ * the same */
+
 #endif

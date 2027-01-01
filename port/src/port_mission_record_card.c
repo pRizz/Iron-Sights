@@ -267,12 +267,11 @@ static Gfx *cardRun(Gfx *dl, const PortMissionRun *run, s32 y2)
 }
 
 /* A best time with no run behind it: set before the records were kept. */
-static Gfx *cardTimeOnly(Gfx *dl, s32 seconds)
+static Gfx *cardTimeOnly(Gfx *dl, s32 seconds, s32 untimed)
 {
     char text[32];
     dl = labelled(dl, TITLE_STR_105_TIME, LEFT_X, 0xA7);
-    snprintf(text, sizeof(text), "%02d:%02d%s", seconds / 60, seconds % 60,
-        seconds >= PORT_MISSION_STATS_UNTIMED ? "+" : "");
+    snprintf(text, sizeof(text), "%02d:%02d%s", seconds / 60, seconds % 60, untimed ? "+" : "");
     dl = ink(dl, text, VALUE_X, 0xA7, 1.0f, PAPER_INK);
     dl = ink(dl, "No run details: this best time was set", LEFT_X, 0xCC, NOTE_SCALE, PAPER_INK);
     return ink(dl, "before this build kept mission records.", LEFT_X, 0xCC + 12, NOTE_SCALE, PAPER_INK);
@@ -322,7 +321,12 @@ Gfx *portMissionRecordCardDraw(Gfx *dl)
         const s32 seconds = cardRecord == PORT_MISSION_RECORD_HEADSHOTS
             ? portHeadshotsRecordGet(cardFolder, cardMission, cardDifficulty)
             : portMissionStatsShownSeconds(cardFolder, cardMission, cardDifficulty);
-        dl = cardTimeOnly(dl, seconds);
+        /* UPS-002: headshots.ini keeps the stock cap; the save's mark follows the save in use */
+        if (cardRecord == PORT_MISSION_RECORD_HEADSHOTS) {
+            dl = cardTimeOnly(dl, seconds, seconds >= PORT_MISSION_STATS_UNTIMED);
+        } else {
+            dl = cardTimeOnly(dl, portMissionStatsPrintSeconds(seconds), portMissionStatsIsUntimed(seconds));
+        }
     }
     return cardCounts(dl, y2 * 4 + 0xF4 + 4);
 }

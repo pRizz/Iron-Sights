@@ -88,12 +88,40 @@ class ResetSectionsTest(unittest.TestCase):
 
         self.assertIn('port_sheet_rows_pad shows mipmaps but no reset section covers it', errors(folder=folder))
 
+    def test_a_section_covers_the_pages_under_it(self):
+        # Arrange: Stereo Pan has moved to a page of its own in the folder, under Audio; the watch shows both on Audio
+        reset_c = RESET_C.replace('"music_volume", "stereo_pan",\n};',
+                                  '"music_volume",\n};\nstatic const char *const sResetPan[] = { "stereo_pan" };')
+        reset_c = reset_c.replace('RESET_KEYS(sResetAudio) },',
+                                  'RESET_KEYS(sResetAudio), RESET_PAGES(PORT_RESET_PAN, PORT_RESET_ALL) },\n'
+                                  '    [PORT_RESET_PAN] = { "Pan\\n", "@reset_audio", RESET_KEYS(sResetPan) },')
+        folder = FOLDER.replace(' { SHROW_OPT, "stereo_pan" },\n};',
+                                '\n};\nstatic const struct PortSheetRow port_sheet_rows_pan[] = {\n'
+                                '    { SHROW_OPT, "stereo_pan" },\n};')
+        PAGES['sResetPan'] = (['port_sheet_rows_pan'], [])
+
+        # Act
+        try:
+            found = errors(reset_c=reset_c, folder=folder)
+        finally:
+            del PAGES['sResetPan']
+
+        # Assert
+        self.assertEqual(found, [])
+
     def test_rejects_a_missing_help_line(self):
         self.assertEqual(errors(help_c='{ "@reset_audio", "x" },'),
                          [f'@reset_hud: reset help line missing from {reset.HELP}'])
 
     def test_repository_sections_match_the_menus(self):
         self.assertEqual(reset.check(), [])
+
+    def test_a_page_kept_for_the_sitting_needs_no_section(self):
+        keys = reset.session_keys('TOGGLE("mpcheat_a", "[session]", "A\\n", X), TOGGLE("saved", "[display]", "S\\n", X)')
+        self.assertEqual(keys, {'mpcheat_a'})
+        for page, wanted in (({'mpcheat_a'}, 0), ({'mpcheat_a', 'saved'}, 1)):
+            found = reset.reset_errors({'mpcheat_a', 'saved'}, {}, {'cheats': page}, {}, '', '', keys)
+            self.assertEqual(len([e for e in found if 'no reset section covers' in e]), wanted)
 
 
 if __name__ == '__main__':

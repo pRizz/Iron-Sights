@@ -6,7 +6,6 @@
 #ifndef PORT_CONSOLE_H
 #define PORT_CONSOLE_H
 
-#ifndef TARGET_N64
 
 #include <ultra64.h>
 
@@ -35,8 +34,8 @@ void portConLogf(const char *fmt, ...);
 Gfx *portConRender(Gfx *gdl);
 
 s32  portConIsOpen(void);
+void portConRunLine(const char *line);   /* as typed; harness runs only (FORK-149) */
 void portConToggle(void);
-void portConClose(void);
 void portConKey(s32 key);      /* enum PortConKey */
 
 /* A line typed in secret (FORK-136: a RetroAchievements password). The next
@@ -48,5 +47,4 @@ typedef void (*PortConSecretFn)(const char *maybe_text, void *user);
 void portConAskSecret(PortConSecretFn fn, void *user);
 void portConTextChar(s32 ch);  /* one printable ASCII byte */
 
-#endif /* TARGET_N64 */
 #endif /* PORT_CONSOLE_H */

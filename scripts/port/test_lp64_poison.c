@@ -27,6 +27,8 @@ char *strstr(const char *haystack, const char *needle);
 
 void sysFatalError(const char *format, ...) { fprintf(stderr, "fatal: %s\n", format); abort(); }
 void portTexCrosshairForget(const void *low, const void *high) { (void)low; (void)high; }
+/* romfile_widen.c's release of a reset bank's copies (upstream 1.1.0): there are none here. */
+void portWidenReleaseRange(const void *low, const void *high) { (void)low; (void)high; }
 void debTryAdd(void *data, const char *name) { (void)data; (void)name; }
 s32 portRoomAuditEnabled(void) { return 0; }
 void portRoomAuditOnHeapReset(void) {}

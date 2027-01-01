@@ -6,6 +6,7 @@
 #include "port_memp.h"
 #include "port_poison.h"
 #endif
+#include "port_game.h"
 
 /**
  * EU .data, offset from start of data_seg : 0x3640
@@ -294,15 +295,13 @@ void *mempAllocPackedBytesInBank(u32 sizeandbank) {
 }
 
 void mempResetBank(u8 bank) {
-#ifndef TARGET_N64
     portMempPool(bank);
     { /* the frontend's crosshair copy lives here; crosshair_color must forget it */
-        extern void portTexCrosshairForget(const void *lo, const void *hi);
 
         portTexCrosshairForget(g_mempPools[bank].start, g_mempPools[bank].end);
+        portWidenReleaseRange(g_mempPools[bank].start, g_mempPools[bank].end);
     }
     PORT_POISON(g_mempPools[bank].start, g_mempPools[bank].end - g_mempPools[bank].start);
-#endif
     g_mempPools[bank].prevpos = 0;
     g_mempPools[bank].pos = g_mempPools[bank].start;
 }

@@ -373,6 +373,7 @@ static int claimHead(struct ModelWalk *w)
     {
         u32 at = w->numSwitches * 4 + i * (u32) sizeof(RomModelTexture), id = modelBe32(w, at);
         u32 depth = w->file[at + offsetof(RomModelTexture, renderdepth)], texels;
+        u32 levels = w->file[at + offsetof(RomModelTexture, mipmaptiles)], l;
 
         if (!claim(w, at, sizeof(RomModelTexture), MODEL_TEXTURE, "texture entry"))
         {
@@ -394,6 +395,23 @@ static int claimHead(struct ModelWalk *w)
         {
             modelRefuse(w, "texture entry %u names inline texels but has none", i);
             return 0;
+        }
+        /* The block is the picture with its smaller levels, each half the size and never
+         * below 1x1, as objecthandler_2.c's portSwapInlineTextures sizes it and as
+         * romfile_model.c's in-place pass checks it (FORK-148, UPS-003): a chain that runs
+         * past the file is refused here as there. */
+        levels = levels ? levels : 1;
+        if (levels > 32)
+        {
+            modelRefuse(w, "texture entry %u has %u levels of inline texels, more than 32", i, levels);
+            return 0;
+        }
+        for (texels = 0, l = 0; l < levels; l++)
+        {
+            u32 lw = (u32) w->file[at + offsetof(RomModelTexture, width)] >> l;
+            u32 lh = (u32) w->file[at + offsetof(RomModelTexture, height)] >> l;
+
+            texels += (((lw ? lw : 1) * (lh ? lh : 1)) << depth) >> 1;
         }
         if (!claim(w, id & 0x00FFFFFFu, (texels + 3) & ~3u, MODEL_TEXEL, "inline texture"))
         {

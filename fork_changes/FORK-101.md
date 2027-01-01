@@ -88,3 +88,20 @@ intro on camera 0, which both widths change alike. No Dam line in
 
 `late_load_audit.py` was not run: the change loads nothing and adds no
 texture, shader, pass, file read or GL object.
+
+**Since upstream 1.1.0 (FORK-148, UPS-005 Task 2, 2026-12-30):**
+upstream took the `#ifndef TARGET_N64` guard from around its new-view marker
+in `bgLevelRender`, and `portNearDepthTag`'s call after it went outside with
+it. Every build of the fork compiled the guarded lines already.
+
+**VSync's help on the branch (UPS-005 Task 4, 2026-12-30):** the row has
+upstream's four choices, and its help says what they do on each platform.
+Measured on the laptop's 300 Hz screen, hidden, Max FPS off: Off 375 frames
+a second, On 296, Adaptive 294, VRR 297, and VRR with Max FPS 60 does not
+wait. While HDR Output presents (`GE_HDR_FORCE=1`): 392, 296 and 296, so
+Adaptive is On there, as DXGI's present has the one wait. SDL 3.4.18 has no
+Adaptive in the browser and the game falls back to On; on a Mac it has its
+own; on X11 it needs the driver's `GLX_EXT_swap_control_tear`. Read in
+SDL's source, not timed there. **Fixed:** VRR was chosen before the game
+asked for the screen's rate, so a game started with VRR waited as with On
+until a setting changed (`videoSwapInterval` in `port/src/video.c`).

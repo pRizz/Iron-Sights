@@ -256,3 +256,20 @@ Guides: [late loads](../scripts/port/late_loads.md#pipelines-on-macos),
 - Not measured: a Retina window (the audits run at one pixel a point,
   which does not change a target's formats), HDR Output, Classic Mode,
   an HD texture pack, and Apple hardware other than this Mac.
+
+**Since upstream 1.1.0 (FORK-148, UPS-004 Task 8):** upstream
+1.1.0's solid-core pass (`port/fast3d/gfx_dxlu.inl`, the programs with
+`SHADER_OPT_GE_XLU_CUT`) draws a cut-out's opaque core with blending off
+through a program whose options say it blends. On a Mac that asks such a
+program for a second Metal pipeline, which the walk did not make: a cold
+audit of the branch's game logged one of 52.6 ms in play on Bunker 1
+(`010d020d0a0c818a 18000011` into the scene) and one of 2.2 ms on Dam. The
+walk in `gfx_mac_pipelines.inl` now draws each such program once more with
+blending off, after each of its three draws (the program into the scene,
+its twin into the scene, its twin into the level cube); 23 of the 119
+programs in `tools/shaders_base.txt` have the option. After it a cold audit
+of all 26 stages (`late_load_audit.py --no-pack`, a freshly built game,
+hidden, M4 Max) logs no late pipeline; `main`'s Mac game, audited beside it
+on the same Mac, logs five (Facility 2, Control 2, Surface 1). The walk's
+own time was not measured again, and the Apple TV, which this file also
+serves, was not audited.

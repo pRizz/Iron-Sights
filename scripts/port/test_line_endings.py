@@ -24,7 +24,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 PINNED = {
     'scripts/test_files_readme.md': 'crlf',
     'src/game/bondwalk2.c': 'mixed',
-    'src/game/objecthandler_2.c': 'crlf',
+    # src/game/objecthandler_2.c left this list with upstream 1.1.0, which stores it with LF (FORK-148)
     'src/game/stan.c': 'mixed',
     'src/libultra/libc/bcopy.s': 'crlf',
     'src/libultra/os/exception.s': 'crlf',

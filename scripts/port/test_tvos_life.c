@@ -67,6 +67,42 @@ static void becoming_active_ends_the_wait(void)
     CHECK(!portTvosLifeWaiting(&life));
 }
 
+static void an_event_sent_twice_is_taken_once(void)
+{
+    // Arrange (SDL3 sends each event twice: UPS-004)
+    PortTvosLife life = { 0 };
+
+    // Act
+    const int first = portTvosLifeEvent(&life, PORT_TVOS_WILL_BACKGROUND);
+    (void) portTvosLifeStartHeld(&life, 1);
+    portTvosLifeTick(&life);
+    portTvosLifeTick(&life);
+    const int second = portTvosLifeEvent(&life, PORT_TVOS_WILL_BACKGROUND);
+    const int held_again = portTvosLifeStartHeld(&life, 1);
+    const int next = portTvosLifeEvent(&life, PORT_TVOS_DID_BACKGROUND);
+    const int next_again = portTvosLifeEvent(&life, PORT_TVOS_DID_BACKGROUND);
+
+    // Assert
+    CHECK(first && !second && !held_again);
+    CHECK(next && !next_again && portTvosLifeWaiting(&life));
+}
+
+static void leaving_again_after_a_return_is_taken(void)
+{
+    // Arrange
+    PortTvosLife life = { 0 };
+
+    (void) portTvosLifeEvent(&life, PORT_TVOS_WILL_BACKGROUND);
+    (void) portTvosLifeEvent(&life, PORT_TVOS_DID_FOREGROUND);
+    (void) portTvosLifeStartHeld(&life, 0);
+
+    // Act
+    const int again = portTvosLifeEvent(&life, PORT_TVOS_WILL_BACKGROUND);
+
+    // Assert
+    CHECK(again && portTvosLifeStartHeld(&life, 1));
+}
+
 static PortTvosLife came_back(void)
 {
     PortTvosLife life = { 0 };
@@ -153,9 +189,11 @@ int main(void)
     the_start_press_lasts_two_ticks();
     leaving_outside_live_play_is_dropped();
     staying_presses_nothing();
+    an_event_sent_twice_is_taken_once();
+    leaving_again_after_a_return_is_taken();
     menu_reaches_home_on_the_intro_screens();
     menu_reaches_home_on_the_idle_files_screen();
     menu_stays_in_the_game_elsewhere();
-    puts("test_tvos_life: 11 cases");
+    puts("test_tvos_life: 13 cases");
     return 0;
 }

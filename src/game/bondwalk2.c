@@ -3,8 +3,8 @@
 #ifndef TARGET_N64
 #include "port_hud.h"
 #endif
+#include "port_game.h"
 
-#ifndef TARGET_N64
 /* CROSSHAIR PRECISION (murkantor/Project-Midas#7): set by gunfire.c around the
  * aim sight. The texrect's 10.2 corners are sent with their dropped fractions
  * (G_NOOP tag 0x59, gfx_pc.cpp), so the sight moves by display pixel rather
@@ -26,7 +26,6 @@ Gfx *portRectPreciseTag(Gfx *gdl, f32 ulx, f32 uly, f32 lrx, f32 lry, s32 iulx, 
                       | (portRectFrac6(lrx, ilrx) << 6) | portRectFrac6(lry, ilry));
     return gdl;
 }
-#endif
 
 /**
  * Draws a textured rectangle on the screen.
@@ -112,10 +111,6 @@ void draw_textured_rectangle(Gfx **gdlptr, f32 *position, f32 *size, s32 width, 
             // Flip texture horizontally if needed
             if (flipX)
             {
-#ifdef TARGET_N64
-                dsdx = 0x10000 - dsdx;
-                s = ((width - 1) << 5) - s;
-#else
                 /* PORT: start the flip at the full dim<<5 rather than
                  * (dim-1)<<5, so under the port's bilinear sampling the
                  * coordinate runs dim..0 and every row lands on a texel centre.
@@ -123,22 +118,15 @@ void draw_textured_rectangle(Gfx **gdlptr, f32 *position, f32 *size, s32 width, 
                  * (the mine icon drew one pixel too long). */
                 dsdx = 0x10000 - dsdx;
                 s = (width << 5) - s;
-#endif
             }
 
             // Flip texture vertically if needed
             if (flipY)
             {
-#ifdef TARGET_N64
-                dtdy = 0x10000 - dtdy;
-                t = ((height - 1) << 5) - t;
-#else
                 dtdy = 0x10000 - dtdy;
                 t = (height << 5) - t;   /* see flipX note */
-#endif
             }
 
-#ifndef TARGET_N64
             if (g_portRectPrecise)
             {   /* a clipped edge (xl or yl forced to 0 above) keeps no fraction */
                 gdl = portRectPreciseTag(gdl,
@@ -147,7 +135,6 @@ void draw_textured_rectangle(Gfx **gdlptr, f32 *position, f32 *size, s32 width, 
                                          (position[0] + size[0]) * 4.0f, (position[1] + size[1]) * 4.0f,
                                          xl, yl, xh, yh);
             }
-#endif
             // Draw the textured rectangle with optional flipping
             if (flipXY)
             {

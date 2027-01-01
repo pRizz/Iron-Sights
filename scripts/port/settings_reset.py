@@ -3,9 +3,11 @@
 
 port/src/port_settings_reset.c lists, for each menu page, the keys its Reset
 This Page row puts back. Each list must hold every setting that page shows in
-the Options folder (src/game/front.c port_sheet_rows_*) and on the watch
+the Options folder (port/src/menu_sheet.c port_sheet_rows_*) and on the watch
 (port/src/port_watchpages.c), except the keys it never resets (sResetNever),
-and may add only keys that no page shows (mipmaps). A page that shows settings
+and may add only keys that no page shows (mipmaps). A section may take in the
+pages under its own (RESET_PAGES): their keys count as its own, since the watch
+shows them on one page. A page that shows settings
 and has no section fails, so a new page gets its reset. Every section's help
 line must exist in port/src/port_option_help.c.
 
@@ -28,6 +30,8 @@ SECTION_PAGES = {
     'sResetGeneral': (['port_sheet_rows_general'], ['sGenSettings']),
     'sResetHud': (['port_sheet_rows_hud'], ['sHud']),
     'sResetPortOpts': (['port_sheet_rows_portopts'], ['sPortOpts']),
+    'sResetTweaks': (['port_sheet_rows_tweaks'], ['sTweaks']),
+    'sResetFixes': (['port_sheet_rows_fixes'], ['sFixes']),
     'sResetMpOpts': (['port_sheet_rows_mpopts'], []),
     'sResetIsAim': (['port_sheet_rows_is_aim'], ['sIsAim']),
     'sResetIsFeedback': (['port_sheet_rows_is_feedback'], ['sIsFeedback']),
@@ -38,18 +42,24 @@ SECTION_PAGES = {
     'sResetIsGraphics': (['port_sheet_rows_is_graphics'], ['sIsGraphics']),
     'sResetIsAchievements': (['port_sheet_rows_is_achievements'], ['sIsAchievements']),
     'sResetVideo': (['port_sheet_rows_video'], ['sVideo']),
+    'sResetHd': (['port_sheet_rows_hd'], []),
+    'sResetRenderer': (['port_sheet_rows_renderer'], []),
     'sResetClassic': (['port_sheet_rows_classic'], []),
     'sResetAudio': (['port_sheet_rows_audio'], ['sAudio']),
     'sResetMouseKb': (['port_sheet_rows_mousekb'], ['sControllerMoreMouse']),
-    'sResetPad': (['port_sheet_rows_pad'], ['sControllerPad', 'sControllerMoreN64']),
+    'sResetPad': (['port_sheet_rows_pad'], ['sControllerPad', 'sControllerExtras', 'sControllerMoreN64']),
+    'sResetHaptics': (['port_sheet_rows_haptics'], []),
+    'sResetGyro': (['port_sheet_rows_gyro'], []),
     'sResetCtlGeneral': (['port_sheet_rows_ctlgeneral'], ['sCtlGeneral']),
 }
 
 KEY_LIST = re.compile(r'static const char \*const (sReset\w+)\[\] = \{(.*?)\};', re.S)
 STRING = re.compile(r'"([a-z0-9_]+)"|\bRESET_XHAIR\b')
+SECTION_ROW = re.compile(r'\[(PORT_RESET_\w+)\]\s*=\s*\{[^\n]*?RESET_KEYS\((\w+)\)(?:, RESET_PAGES\((\w+), (\w+)\))?')
 HELP_KEY = re.compile(r'"(@reset_\w+)"')
 FOLDER_XHAIR = re.compile(r'\{\s*SHROW_XHAIR\b')
 WATCH_XHAIR = re.compile(r'\{\s*PWROW_XHAIR\b')
+SESSION_ROW = re.compile(r'\b[A-Z_]+\("(\w+)",\s*"\[session\]"')
 
 
 def key_lists(source):
@@ -61,10 +71,17 @@ def key_lists(source):
     return lists
 
 
+def sub_sections(source):
+    """{section's list: the lists of the pages under it}, from the section table's RESET_PAGES."""
+    rows = SECTION_ROW.findall(source)
+    lists = {section: name for section, name, *_ in rows} | {"PORT_RESET_ALL": None}
+    return {name: [lists[page] for page in pages if page and lists[page]] for _, name, *pages in rows}
+
+
 def page_keys(source, table, key, xhair):
     """{table name: keys the page shows}, a crosshair colour row as its key."""
     pages = {}
-    for name, body in table.findall(source):
+    for name, body in table.findall(placement.without_gpu(source)):
         keys = set(key.findall(body))
         if xhair.search(body):
             keys.add(XHAIR)
@@ -72,11 +89,21 @@ def page_keys(source, table, key, xhair):
     return pages
 
 
-def reset_errors(options, lists, folder, watch, help_source, reset_source):
-    """Every disagreement, as readable lines; empty when the sections fit the menus."""
+def session_keys(source):
+    """Option keys kept for the sitting only ("[session]", never written to midas.ini)."""
+    return set(SESSION_ROW.findall(placement.without_gpu(source)))
+
+
+def reset_errors(options, lists, folder, watch, help_source, reset_source, session=frozenset()):
+    """Every disagreement, as readable lines; empty when the sections fit the menus.
+
+    A page of nothing but SESSION keys needs no section: closing the game clears it, as it does
+    the original's Cheats page.
+    """
     never = set(lists.get('sResetNever', []))
     sections = {name: keys for name, keys in lists.items() if name != 'sResetNever'}
     known = options | {XHAIR}
+    under = sub_sections(reset_source)
     shown_by = {}
     for menu, pages in (('folder', folder), ('watch', watch)):
         for name, keys in pages.items():
@@ -99,7 +126,8 @@ def reset_errors(options, lists, folder, watch, help_source, reset_source):
             own |= pages[table]
             mapped.add(table)
         keys = set(sections[name])
-        for key in sorted(own - keys - never):
+        below = set().union(*(sections.get(page, []) for page in under.get(name, [])))
+        for key in sorted(own - keys - below - never):
             errors.append(f'{name} leaves out {key}, which its page shows')
         for key in sorted(keys - known):
             errors.append(f'{name} names {key}, which is not an option key')
@@ -110,20 +138,25 @@ def reset_errors(options, lists, folder, watch, help_source, reset_source):
             errors.append(f'{name} names {key}, which is never reset')
     for pages in (folder, watch):
         for table, keys in sorted(pages.items()):
-            if table not in mapped and keys - never:
-                errors.append(f'{table} shows {", ".join(sorted(keys - never))} but no reset section covers it')
+            if table not in mapped and keys - never - session:
+                errors.append(f'{table} shows {", ".join(sorted(keys - never - session))} but no reset section covers it')
     for key in sorted(set(HELP_KEY.findall(reset_source)) - set(HELP_KEY.findall(help_source))):
         errors.append(f'{key}: reset help line missing from {HELP}')
     return errors
 
 
 def check(root=ROOT):
+    return found(root)
+
+
+def found(root=ROOT):
     read = lambda name: (root / name).read_text(encoding='utf-8')
     reset_source = read(RESET)
-    return reset_errors(placement.option_keys(read(placement.OPTIONS)), key_lists(reset_source),
-                        page_keys(read(placement.FOLDER), placement.FOLDER_TABLE, placement.FOLDER_KEY, FOLDER_XHAIR),
+    options = read(placement.OPTIONS)
+    return reset_errors(placement.option_keys(options), key_lists(reset_source),
+                        page_keys(placement.folder_source(root), placement.FOLDER_TABLE, placement.FOLDER_KEY, FOLDER_XHAIR),
                         page_keys(read(placement.WATCH), placement.WATCH_TABLE, placement.WATCH_KEY, WATCH_XHAIR),
-                        read(HELP), reset_source)
+                        read(HELP), reset_source, session_keys(options))
 
 
 def main(argv):

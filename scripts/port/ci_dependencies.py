@@ -28,10 +28,14 @@ WINDOWS_TRIPLES = {"windows": "i686-w64-mingw32", "windows-x64": "x86_64-w64-min
 
 def packages(profile):
     if profile == "tests":
-        # libsdl2-dev is the native (64-bit) SDL2 for the 64-bit video compile gate;
+        # The X11, OpenGL, ALSA and udev headers are what the workflow builds the native
+        # (64-bit) SDL3 on, for the 64-bit video compile gate (libsdl2-dev brought them
+        # before upstream 1.1.0; Ubuntu 24.04 has no libsdl3-dev, FORK-148);
         # the x86_64 MinGW compilers build the Windows x64 gate tree and the layout
         # probe's Windows half (WIN64-001).
-        return ["gcc-multilib", "g++-multilib", "libsdl2-dev",
+        return ["gcc-multilib", "g++-multilib",
+                "libx11-dev", "libxext-dev", "libxrandr-dev", "libxcursor-dev", "libxfixes-dev",
+                "libxi-dev", "libxss-dev", "libxtst-dev", "libasound2-dev", "libudev-dev", "libgl-dev",
                 "gcc-mingw-w64-x86-64-win32", "g++-mingw-w64-x86-64-win32",
                 "binutils-mingw-w64-x86-64"]
     if profile == "windows-x64":

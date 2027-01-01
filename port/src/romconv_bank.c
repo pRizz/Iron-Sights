@@ -3,7 +3,7 @@
  *
  * A bank file (sfxctl, instrumentsctl) has five kinds of record with 4-byte
  * offsets: the header, banks, instruments, sounds and wave tables. At 32 bits
- * alBnkfNew (audio_stubs.c) rewrites the offsets in place as addresses; at 64
+ * alBnkfNew (audio_bnkf.c) rewrites the offsets in place as addresses; at 64
  * bits the records grow, so they are built in new memory, each distinct one
  * once, while envelopes, key maps, ADPCM books and loops stay in the file,
  * turned to native byte order there once each, as alBnkfNew does.

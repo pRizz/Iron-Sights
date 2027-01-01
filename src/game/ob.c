@@ -10,10 +10,10 @@
 #include <stdio.h> /* printf: the missing-data warning */
 #include <str.h>
 #include "assets/obseg/file_resource_id_enums.h"
-#ifndef TARGET_N64
+/* PORT: these declare functions this file called undeclared (implicit int on 64-bit) */
+#include <string.h>
 #include "romdata.h" /* ROM loader: romdataFilesApply / romdataFileServed / romdataFilePreprocess */
 void portHwNoteFile(s32 index); /* frametiming.c: records load hitches for tickhz=hw */
-#endif
 
 //bss
 //800888b0
@@ -27,6 +27,7 @@ s32 ob_c_debug_notice_list_entry = 0;
 
 
 #include <assets/obseg/file_resource_table.inc.c>
+#include "port_game.h"
 /* struct fileentry file_resource_table[] =
    {
        blah;
@@ -133,14 +134,10 @@ void obInit(void)
     
     for (i = 1; i < file_entry_max - 1; i++)
     {
-#ifdef TARGET_N64
-        size = (file_resource_table[i + 1].hw_address - file_resource_table[i].hw_address);
-#else
         /* PORT: hw_address is a linked-data pointer, not a consecutive ROM
          * address, so adjacent-entry arithmetic is meaningless; loads return
          * the linked data directly and never consult rom_size, so report 0. */
         size = 0;
-#endif
 
         resource_lookup_data_array[i].rom_size = size;
         resource_lookup_data_array[i].poolRemaining = 0;
@@ -150,12 +147,10 @@ void obInit(void)
         if (size);
     }
 
-#ifndef TARGET_N64
     /* Files served from the ROM (port/src/romdata.c) get their ROM bytes and
      * rom_size here so the vanilla paths below run on them; everything else
      * keeps the compiled-in data. */
     romdataFilesApply();
-#endif
 }
 
 
@@ -215,7 +210,6 @@ void * _fileNameLoadToAddr(char *filename, FILELOADMETHOD loadMethod, u8 *ptrdat
  * 0F18AC 7F0BCD7C
  * loads data stored at an offset of a bg file
  */
-#ifndef TARGET_N64
 /**
  * PC: the compiled-in bg file used in place (typed C with real pointers -
  * no copy, no rebase; see load_bg_file's PC arm).
@@ -224,7 +218,6 @@ u8 *obGetBGFileData(u8 *bgname)
 {
     return file_resource_table[fileGetIndex(bgname)].hw_address;
 }
-#endif
 
 void obLoadBGFileBytesAtOffset(u8 *bgname, u8 *target, s32 offset, s32 len)
 {
@@ -234,9 +227,7 @@ void obLoadBGFileBytesAtOffset(u8 *bgname, u8 *target, s32 offset, s32 len)
   index = fileGetIndex(bgname);
   fileentry = &file_resource_table[index];
 
-#ifndef TARGET_N64
   { /* tickhz=hw load hitch: a room's compressed chunk off the cart (frametiming.c) */
-    extern void portHwNoteLoad(u32 romBytes, s32 compressed);
     portHwNoteLoad((u32) len, 1);
   }
   /* PORT: compiled-in bg file (rom_size is 0), so skip the size gate and copy
@@ -270,7 +261,6 @@ void obLoadBGFileBytesAtOffset(u8 *bgname, u8 *target, s32 offset, s32 len)
   }
   romCopy(target, &fileentry->hw_address[offset], len);
   return;
-#endif
 
   if (resource_lookup_data_array[index].rom_size != 0)
   {
@@ -295,7 +285,6 @@ void *fileIndexLoadToBank(s32 index, FILELOADMETHOD loadMethod, s32 size, u8 ban
     s32                         bytes;
     void                       *ptrdata = NULL;
 
-#ifndef TARGET_N64
     portHwNoteFile(index); /* tickhz=hw load hitch (frametiming.c) */
     romdataRequireServed(index); /* LP64-004: stops a 64-bit build on a file the ROM does not serve */
     /* PORT: compiled-in assets are returned directly (hw_address is the linked
@@ -312,7 +301,6 @@ void *fileIndexLoadToBank(s32 index, FILELOADMETHOD loadMethod, s32 size, u8 ban
         printf("ge: fileIndexLoadToBank: NO LINKED DATA for file index %d (bank %d)\n",
                index, bank);
     }
-#endif
 
     if (loadMethod == FILELOADMETHOD_EXTRAMEM || loadMethod == FILELOADMETHOD_DEFAULT || loadMethod == 2)
     {
@@ -322,7 +310,6 @@ void *fileIndexLoadToBank(s32 index, FILELOADMETHOD loadMethod, s32 size, u8 ban
             info->poolRemaining = mempGetBankSizeLeft(bank);
             // info->poolRemaining = bytes;
         }
-#ifndef TARGET_N64
         else if (romdataFileServed(index))
         {
             /* Reloading a served file: the buffer is exactly the inflated size
@@ -332,7 +319,6 @@ void *fileIndexLoadToBank(s32 index, FILELOADMETHOD loadMethod, s32 size, u8 ban
              * back. */
             info->poolRemaining += (info->rom_size + 7) & ~7;
         }
-#endif
         // bytes = info->poolRemaining;
         ptrdata             = mempAllocBytesInBank(info->poolRemaining, bank); // get pointer to allocated space in bank
         info->rom_remaining = info->poolRemaining;
@@ -345,9 +331,7 @@ void *fileIndexLoadToBank(s32 index, FILELOADMETHOD loadMethod, s32 size, u8 ban
         {
             load_resource(ptrdata, info->poolRemaining, &file_resource_table[index], info);
         }
-#ifndef TARGET_N64
         romdataFilePreprocess(index, ptrdata, info->poolRemaining); /* ROM-served files only */
-#endif
         if (loadMethod != FILELOADMETHOD_EXTRAMEM)
         {
             // mempRealloc
@@ -378,9 +362,7 @@ void *fileIndexLoadToBank(s32 index, FILELOADMETHOD loadMethod, s32 size, u8 ban
         {
             load_resource(ptrdata, 0, &file_resource_table[index], info);
         }
-#ifndef TARGET_N64
         romdataFilePreprocess(index, ptrdata, info->poolRemaining); /* ROM-served files only */
-#endif
         if (size == 0)
         {
             info->loaded_bank = bank;
@@ -397,7 +379,6 @@ void *fileIndexLoadToAddr(s32 index, FILELOADMETHOD loadMethod, void *ptrdata, s
 {
     resource_lookup_data_entry *info = &resource_lookup_data_array[index];
 
-#ifndef TARGET_N64
     portHwNoteFile(index); /* tickhz=hw load hitch (frametiming.c) */
     romdataRequireServed(index); /* LP64-004: stops a 64-bit build on a file the ROM does not serve */
     /* PORT: compiled-in assets return the linked data and ignore the caller's
@@ -407,7 +388,6 @@ void *fileIndexLoadToAddr(s32 index, FILELOADMETHOD loadMethod, void *ptrdata, s
     {
         return file_resource_table[index].hw_address;
     }
-#endif
 
     if (!info->poolRemaining)
     {
@@ -445,9 +425,7 @@ void *fileIndexLoadToAddr(s32 index, FILELOADMETHOD loadMethod, void *ptrdata, s
             load_resource(ptrdata, 0, &file_resource_table[index], &resource_lookup_data_array[index]);
         }
     }
-#ifndef TARGET_N64
     romdataFilePreprocess(index, ptrdata, info->poolRemaining); /* ROM-served files only */
-#endif
 
     return ptrdata;
 }
@@ -468,14 +446,12 @@ s32 get_rom_remaining_buffer_for_index(s32 index)
     return resource_lookup_data_array[index].rom_remaining;
 }
 
-#ifndef TARGET_N64
 /* The served bg's ROM span, for romfileBgConvert's bounds checks
  * (bg.c cannot see resource_lookup_data_array's type). */
 u32 obGetFileRomSize(s32 index)
 {
     return resource_lookup_data_array[index].rom_size;
 }
-#endif
 
 
 void fileSetSize(s32 filenum, u8* ptr, u32 size, s32 reallocate)
@@ -547,11 +523,9 @@ s32 fileGetIndex(u8 *resname)
     
     i = file_entry_max;
 
-#ifndef TARGET_N64
     /* a miss here routes to the dead indy path - always worth naming
      * (printf already declared via this TU's stdio) */
     printf("ge: fileGetIndex MISS \"%s\" (searched 1..%d)\n", resname, file_entry_max - 1);
-#endif
 
     //too many files exist
     if (i >= OBJ_INDEX_MAX)
@@ -630,6 +604,7 @@ void sub_GAME_7F0BD410(void)
         }    
     }
 }
+
 
 
 

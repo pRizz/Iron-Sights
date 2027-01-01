@@ -347,7 +347,7 @@ and off the window on its right.
 [Dear ImGui](../tools/pose_lab/third_party/imgui/VENDORED.md),
 [launcher](../scripts/port/pose_lab.py), [guide](../scripts/port/pose_lab.md),
 hooks in [ads_hands.c](../port/src/ads_hands.c), [joy_port.c](../port/src/joy_port.c),
-[gunfire.c](../src/game/gunfire.c), [gfx_sdl2.cpp](../port/fast3d/gfx_sdl2.cpp),
+[gunfire.c](../src/game/gunfire.c), [gfx_sdl3.cpp](../port/fast3d/gfx_sdl3.cpp),
 [gfx_pc.cpp](../port/fast3d/gfx_pc.cpp) and
 [CMakeLists.txt](../CMakeLists.txt); tests
 [test_pose_lab.sh](../scripts/port/test_pose_lab.sh) with
@@ -526,3 +526,20 @@ would then have stopped at that refusal. `lab_options` in
 `GE_RA_STUDY` off whatever the main tree has
 (`test_a_lab_never_has_the_retroachievements_client`). No lab was built
 for this change.
+
+Since upstream 1.1.0 (FORK-148, UPS-002 Tasks 9 and 10) the lab is
+on SDL3. The vendored Dear ImGui's SDL2 backend is replaced by its SDL3 one
+from the same tag (`imgui_impl_sdl3.cpp`, `.h`; `VENDORED.md` has their
+hashes), `pose_lab_ui.cpp` uses SDL3's event names and float mouse
+coordinates, and upstream's soft-reset table tool
+(`scripts/port/gen_softreset_ranges.py`) counts the labs' files under `tools/`
+as port state, without which the lab's link failed. The lab was built in the
+worktree's own `build_win/pose-lab`; `test_pose_lab.sh`, `test_pose_lab.py`
+and `pose_lab.py selftest` pass, and the self-test's picture shows the panel,
+the orbit view and a handle. The text above describes the game before it.
+
+**Since upstream 1.1.0 (FORK-148, UPS-004 Task 6):** the Mac
+branch of `tools/pose_lab/pose_lab.cmake` names `SDL3_MACOS_ROOT`'s
+`include` where it named SDL2's, so that a Mac video tree still configures
+with the lab's rules read. Pose Lab is the Windows laptop's tool and was
+not built on a Mac; its Windows build on SDL3 is UPS-002's.

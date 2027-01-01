@@ -57,6 +57,12 @@ void portConLogf(const char *fmt, ...)
 }
 
 /* video.c's box, which the stops open through port_lp64_notice.c: printed. */
+/* sysstubs.c hands each log line to the crash report's ring (upstream 1.1.0, FORK-148) */
+void portCrashCaptureLine(const char *line)
+{
+    (void) line;
+}
+
 void portShowErrorBox(const char *title, const char *text)
 {
     printf("box: %s: %s\n", title, text);

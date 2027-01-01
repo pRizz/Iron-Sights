@@ -102,41 +102,42 @@ class TvosToolchain(unittest.TestCase):
         """A prefix shaped like tvos_build.py's, holding empty files: enough to configure."""
         prefix = Path(tempfile.mkdtemp(prefix="midas-tvos-sdl-"))
         self.addCleanup(shutil.rmtree, prefix, ignore_errors=True)
-        (prefix / "include" / "SDL2").mkdir(parents=True)
+        (prefix / "include" / "SDL3").mkdir(parents=True)
         (prefix / "lib").mkdir()
-        for name in ("libSDL2.a", "libSDL2main.a"):
-            (prefix / "lib" / name).write_bytes(b"")
+        (prefix / "lib" / "libSDL3.a").write_bytes(b"")
         return prefix
 
-    def test_the_video_build_without_its_sdl2_is_refused_naming_the_tool(self):
+    def test_the_video_build_without_its_sdl_is_refused_naming_the_tool(self):
         # Arrange
         empty = Path(tempfile.mkdtemp(prefix="midas-tvos-nosdl-"))
         self.addCleanup(shutil.rmtree, empty, ignore_errors=True)
         # Act
         done = configure(self.folder, f"-DCMAKE_TOOLCHAIN_FILE={TOOLCHAIN}", "-DCMAKE_BUILD_TYPE=Debug",
-                         "-DGE_POINTER_BITS=64", "-DGE_VIDEO=ON", f"-DSDL2_TVOS_ROOT={empty}")
+                         "-DGE_POINTER_BITS=64", "-DGE_VIDEO=ON", f"-DSDL3_TVOS_ROOT={empty}")
         # Assert
         self.assertNotEqual(done.returncode, 0)
         # CMake wraps its messages, so the words are compared without the line breaks.
         self.assertIn("tvos_build.py sdl --sdk appletvsimulator", " ".join(done.stderr.split()))
 
-    def test_the_video_build_links_sdl2_static_with_uikit_and_no_appkit_panel(self):
+    def test_the_video_build_links_sdl3_static_with_uikit_and_no_appkit_panel(self):
         # Arrange
         prefix = self.fake_sdl()
         # Act
         folder = self.configured(f"-DCMAKE_TOOLCHAIN_FILE={TOOLCHAIN}", "-DCMAKE_BUILD_TYPE=Debug",
-                                 "-DGE_POINTER_BITS=64", "-DGE_VIDEO=ON", f"-DSDL2_TVOS_ROOT={prefix}")
+                                 "-DGE_POINTER_BITS=64", "-DGE_VIDEO=ON", f"-DSDL3_TVOS_ROOT={prefix}")
         ninja = (folder / "build.ninja").read_text()
         # Assert
-        self.assertIn(f"{prefix}/lib/libSDL2.a", ninja)
+        self.assertIn(f"{prefix}/lib/libSDL3.a", ninja)
+        self.assertNotIn("libSDL2", ninja)
+        self.assertNotIn("SDL3main", ninja)
         self.assertIn("-framework UIKit", ninja)
         self.assertIn("-framework OpenGLES", ninja)
-        self.assertNotIn("libSDL2.dylib", ninja)
+        self.assertNotIn("libSDL3.dylib", ninja)
         self.assertNotIn("port_macos_panel.c", ninja)
 
     def video_tree(self, *arguments: str) -> Path:
         return self.configured(f"-DCMAKE_TOOLCHAIN_FILE={TOOLCHAIN}", "-DCMAKE_BUILD_TYPE=Debug",
-                               "-DGE_POINTER_BITS=64", "-DGE_VIDEO=ON", f"-DSDL2_TVOS_ROOT={self.fake_sdl()}",
+                               "-DGE_POINTER_BITS=64", "-DGE_VIDEO=ON", f"-DSDL3_TVOS_ROOT={self.fake_sdl()}",
                                *arguments)
 
     def test_the_video_build_embeds_its_info_plist_for_a_bare_run(self):
@@ -152,12 +153,26 @@ class TvosToolchain(unittest.TestCase):
         self.assertEqual(info["UIDeviceFamily"], [3])
         self.assertTrue(info["UIApplicationSupportsIndirectInputEvents"])
         scenes = info["UIApplicationSceneManifest"]["UISceneConfigurations"]["UIWindowSceneSessionRoleApplication"]
-        self.assertEqual([scene["UISceneDelegateClassName"] for scene in scenes], ["IronSightsSceneDelegate"])
+        self.assertEqual([scene["UISceneDelegateClassName"] for scene in scenes], ["SDLUIKitSceneDelegate"])
         # CMake spells LINKER:-sectcreate,... as one -Xlinker for each word.
         embedded = re.search(r"-Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker (\S+)", ninja)
         self.assertIsNotNone(embedded)
         self.assertEqual(Path(embedded.group(1)).resolve(), (folder / "tvos" / "Info.plist").resolve())
         self.assertIn("port/src/port_tvos.m", ninja)
+
+    def test_a_bare_run_takes_sdls_delegate_without_scenes(self):
+        # Arrange: UPS-004 (FORK-148). SDL3 starts the game's main when a scene connects, and the
+        # bare executable a tool spawns in the simulator is given none, so port_tvos.m's category
+        # gives SDL_RunApp no scene delegate's name for a process whose bundle is no .app. The
+        # embedded Info.plist above has the scene manifest either way, so it cannot be the test.
+        source = (ROOT / "port" / "src" / "port_tvos.m").read_text()
+        # Act
+        category = re.search(r"@implementation SDLUIKitSceneDelegate \(IronSightsBareRun\)(.*?)@end", source, re.S)
+        # Assert
+        self.assertIsNotNone(category)
+        self.assertIn("+ (NSString *)getSceneDelegateClassName", category.group(1))
+        self.assertRegex(category.group(1), r'hasSuffix:@"\.app"\]\) \{\s*return nil;')
+        self.assertIn('return @"SDLUIKitSceneDelegate";', category.group(1))
 
     def test_the_bundle_identifier_and_platform_follow_the_configuration(self):
         # Arrange / Act
@@ -210,7 +225,7 @@ class TvosToolchain(unittest.TestCase):
     def test_a_tvos_video_tree_takes_retroachievements(self):
         # Arrange / Act (RA-TV: the Apple TV's request code can POST, so the client is built for it)
         done = configure(self.folder, f"-DCMAKE_TOOLCHAIN_FILE={TOOLCHAIN}", "-DCMAKE_BUILD_TYPE=Debug",
-                         "-DGE_POINTER_BITS=64", "-DGE_VIDEO=ON", f"-DSDL2_TVOS_ROOT={self.fake_sdl()}",
+                         "-DGE_POINTER_BITS=64", "-DGE_VIDEO=ON", f"-DSDL3_TVOS_ROOT={self.fake_sdl()}",
                          "-DGE_RETROACHIEVEMENTS=ON")
         # Assert
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)

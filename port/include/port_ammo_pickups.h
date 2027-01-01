@@ -75,4 +75,8 @@ s32 portAmmoPickupsOptionSet(const char *key, s32 value);
  * player under the setting and demo playback. */
 s32 portAmmoPickupsScale(s32 type, s32 qty);
 
+/* game_swop.c: two players trade bodies, and the share below one round goes
+ * with the body, as its ammo does. */
+void portAmmoPickupsSwap(s32 a, s32 b);
+
 #endif

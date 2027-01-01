@@ -229,3 +229,12 @@ D5K sight poses across the two different muzzle references.
 The final audit captured all 20 ADS weapons in wide/4:3 at 60 Hz and the five
 changed guns at wide FOV 110/120 Hz, with 11 transition captures each. Visual
 review, ADS regression tests, and Windows/Linux builds passed.
+
+**Gyro aiming (upstream 1.1.0, since
+2026-12-30, FORK-148):** upstream's gyro has a While Aiming mode that asks
+for the game's own aim mode. Aim Down Sights never enters that mode, so the
+gyro did nothing with the sights up. `portGyroAddDeg` in
+`src/game/bondview2.c` now counts `portAdsActive()` as aiming too. Measured
+with a made-up pad (FORK-149) turning at 0.5 rad/s for a second: nothing at
+the hip, 43 degrees with the sights up at 60 and at 144 fps (57 less ADS
+Sensitivity's share), and the same at the hip in the Always mode as before.

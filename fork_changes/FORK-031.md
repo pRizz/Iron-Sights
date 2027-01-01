@@ -379,3 +379,65 @@ are unchanged. FORK-093 has the details.
 UPD-005 Task 6 (2026-12-26): `publish` also releases the Mac's update
 archive, so a release holds 26 files and `test_distribution.py`'s Linux
 publish test counts them. FORK-095 has the details.
+
+Since upstream 1.1.0 (FORK-148, UPS-003 Tasks 1 to 3, 2026-12-28)
+the build image has SDL3 3.4.18 for Linux at both widths beside SDL2, built
+from source as upstream's own image builds it, under the image name
+`goldeneye-ups`, and `CMakeLists.txt` gives the save transfer and the ROM
+setup window SDL3's headers on Linux. FORK-089 has the recipe and the
+names. No Linux game was linked or packaged from the branch:
+`linux_build.py` and `package_linux.py` are still on SDL2 there (UPS-003
+Task 10). The text above describes the game before it.
+
+Since upstream 1.1.0 (FORK-148, UPS-003 Task 10, 2026-12-29) the
+Linux build and package tools name SDL3, as upstream 1.1.0's code needs.
+`scripts/port/linux_build.py` builds SDL 3.4.18 from the source archive
+upstream pins (SHA-256 `9c75cf16...34a3`, the one the root `Dockerfile`
+checks), installs it to `lib` at either width, passes
+`-DSDL3_LINUX_ROOT`, copies `lib/libSDL3.so.0` and writes
+`SDL3-LICENSE.txt`. The switches are this fork's X11-only set carried to
+SDL3's names (no Wayland, PipeWire, PulseAudio or camera; X11 loaded at
+run time), with SDL3's Vulkan and GPU parts built at x86_64 only, as in the
+development image; whether the release should take more of SDL3 is asked
+at UPS-005, when upstream's SDL_GPU renderer arrives.
+`scripts/port/package_linux.py` lists `libSDL3.so.0` and
+`SDL3-LICENSE.txt`, `steamdeck_run.sh` and the two `START-HERE` texts say
+SDL3, and both release Dockerfiles add `libxtst-dev`, which SDL3's X11
+driver looks for. `test_linux_build.py`, `test_native_tool_launchers.py`
+and, in the branch's image, the bundling case of `test_distribution.py`
+pass. Not done: no Linux package was built from the branch. The build
+fetches the Sentry SDK's source, the AppImage runtime and its licence, and
+the release images need the new package, none of which the stage's plan
+names as a download; CI's Linux jobs run on `main` alone. The Linux
+x86_64 game with video and the 32-bit comparison game were built and run
+in the branch's development images (FORK-089). The text above describes
+the game before it.
+
+Since upstream 1.1.0 (FORK-148, UPS-003, the Linux packages,
+2026-12-29) both packages were built and checked on the owner's laptop at
+`f95d441f`, none published. `linux_build.py` built SDL 3.4.18, the Sentry
+SDK and the game for x86_64 and for i686, each in a release image made
+from the laptop's existing one with `libxtst-dev` added
+(`midas-linux-release-x86_64-ups`, `midas-linux-release-ups`) and not from
+the Dockerfile from scratch, as CI does. A full build of both at once took
+13 minutes. The x86_64 game has 16 compiler warnings under the image's GCC
+11.4, the i686 game none.
+
+- The i686 build first failed in the icon cache's two files, a fault of
+  the move to SDL3 (FORK-019); the x86_64 build passed as it was.
+- `package_linux.py` made the tarball, AppImage and Steam Deck zip of each
+  (16.2 to 17.7 MB), each tarball with 56 bundled libraries.
+- `test_sentry_linux.py` passes for each: the allowlist and identity of
+  all three packages, and its ten cases with real crashes, four of which
+  must upload a report to the test's own receiver (the tarball's game,
+  the retry after a refused upload, the AppImage and the Steam Deck
+  launcher). `rom_leak.py scan` finds no ROM in them.
+- Each tarball was unpacked in a development container with no network,
+  its checksums verified, and its game played Dam for 900 frames on Mesa's
+  software renderer through SDL3's offscreen driver (890 and 892
+  pictures); a picture from each was looked at.
+- Not done: the packages were not tried on a Linux desktop or a Steam
+  Deck, so no window was opened on X11, no sound device was used, and
+  the X11 extension libraries SDL3 loads by name from the player's
+  system were never loaded from one; CI's own Linux jobs run on `main`
+  alone and have not built the branch.

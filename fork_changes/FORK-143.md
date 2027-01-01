@@ -102,3 +102,9 @@ Original (358 and 325). Health was not topped up, so a death may have ended
 a run's count early. Captures of both menus' Challenges pages read well. A
 gameplay-only change needs no benchmark and loads nothing. Not checked: a
 mission played at each setting, multiplayer, and the browser build.
+
+Since upstream 1.1.0 (FORK-148, UPS-010, 2027-01-01) two
+players who trade bodies in Swop 'n' Pop trade this timer with them
+(`portDamageCooldownSwap`, called by `port/src/game_swop.c`): a body hit a
+moment ago stays protected, whoever plays it. The original's own timer is
+part of the body already. `test_damage_cooldown.c` covers it.

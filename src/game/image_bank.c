@@ -3,11 +3,11 @@
 #include <memp.h>
 #include "image_bank.h"
 #include "image.h"
+#include "port_game.h"
+#include "image.h"
 
-#ifndef TARGET_N64
 #include <stdlib.h> /* texReset pristine-bank snapshot */
 #include <string.h>
-#endif
 
 // bss
 //8008D0A0
@@ -170,25 +170,102 @@ extern Gfx globalDL_0x900[];
 extern Gfx globalDL_0x9a8[];
 extern Gfx globalDL_0xa50[];
 
+/* THE MP ARENA PHOTOS FROM THE CART. s_mpstageselimages is compiled in (17
+ * photos); a mod that adds arenas grows the cart's copy (Tournament Edition:
+ * 71). The cart's own texReset says where it is: the Globalimagetable ROM
+ * start it romCopies from (lui/addiu at 7F0CC000/7F0CC008) and the photo
+ * table's offset in the segment (7F0CC29C/7F0CC2A4, 0x0200xxxx). The entries
+ * (12-byte sImageTableEntry, big-endian) are copied into a host array on
+ * every texReset - texSelect overwrites each index with a pointer in place.
+ * port_mp_photo_count bounds a row's photo (front.c portMpStagePhoto). A
+ * cart whose code no longer has those pairs keeps the compiled photos. */
+#define PORT_MP_PHOTOS_CAP 128
+s32 port_mp_photo_count = 17;
+static sImageTableEntry sPortMpPhotos[PORT_MP_PHOTOS_CAP];
+
+static void portMpPhotosFromRom(void)
+{
+    static u32 logged;
+    u32 romsize = 0, seg, ofs, n = 0, differ = 0;
+    int ok1 = 1, ok2 = 1;
+    const u8 *rom = romdataRom(&romsize);
+
+    port_mp_photo_count = 17;
+    if (rom == NULL || !romdataCdataEnabled())
+    {
+        return;
+    }
+    seg = romdataCodeLuiAddiu(0x7F0CC000u, 0x7F0CC008u, &ok1);
+    ofs = romdataCodeLuiAddiu(0x7F0CC29Cu, 0x7F0CC2A4u, &ok2);
+    if (!ok1 || !ok2 || (ofs >> 24) != 0x02u || seg + (ofs & 0xFFFFFFu) >= romsize)
+    {
+        if (!logged++)
+        {
+            portConLogf("ge: romdata: MP photos: this cart's texReset no longer has the stock address pairs - compiled photos kept\n");
+        }
+        return;
+    }
+    {
+        const u8 *p = rom + seg + (ofs & 0xFFFFFFu);
+        while (n < PORT_MP_PHOTOS_CAP && p + 12 <= rom + romsize && p[5] == 0x2C && p[4] != 0 && p[0] == 0 && p[1] == 0)
+        {
+            sImageTableEntry *e = &sPortMpPhotos[n];
+            e->index = ((u32) p[2] << 8) | p[3];
+            e->width = p[4];
+            e->height = p[5];
+            e->level = p[6];
+            e->format = p[7];
+            e->depth = p[8];
+            e->flagsS = p[9];
+            e->flagsT = p[10];
+            e->pad = p[11];
+            if (n < 17 && e->index != (((const sImageTableEntry *) &s_mpstageselimages)[n].index))
+            {
+                differ++;
+            }
+            n++;
+            p += 12;
+        }
+    }
+    if (n < 17)
+    {
+        if (!logged++)
+        {
+            portConLogf("ge: romdata: MP photos: only %u entries at ROM 0x%X - compiled photos kept\n", n, seg + (ofs & 0xFFFFFFu));
+        }
+        return;
+    }
+    mpstageselimages = sPortMpPhotos;
+    port_mp_photo_count = (s32) n;
+    if (!logged++)
+    {
+        portConLogf("ge: romdata: MP photos: %u from the cart (ROM 0x%X)%s\n", n, seg + (ofs & 0xFFFFFFu),
+                    (n == 17 && differ == 0) ? ", identical to the compiled 17" : " - differs from the compiled 17");
+    }
+}
+
 void texReset(void)
 {
     u32 size;
     s32 i;
 
-#ifndef TARGET_N64
     /* texLoad replaces IDs with pointers. Snapshot each real object, because
      * compilers/linkers may order or align the bank objects differently. */
     { extern void portResetImageBank(void); portResetImageBank(); }
+
+    /* then THIS cart's sImageTableEntry records over the compiled ones
+     * (port/src/global_images.c): a mod's own icon sizes and texture numbers */
+    {
+        portGlobalImagesServe();
+    }
 
     /* Stage boundary = the moment pool addresses start getting recycled
      * with new pixels; fast3d's address-keyed texture cache must drop its
      * entries or stale GL textures surface (post-mission menu cursor drew the
      * COPY icon). See gfx_texture_cache_clear_c. */
     {
-        extern void gfx_texture_cache_clear_c(void);
         gfx_texture_cache_clear_c();
     }
-#endif
 
     size = (uintptr_t)&_GlobalimagetableSegmentEnd - (uintptr_t)&_GlobalimagetableSegmentStart;
     pGlobalimagetable = mempAllocBytesInBank(size + 0x1000, MEMPOOL_STAGE);
@@ -196,13 +273,9 @@ void texReset(void)
 
     romCopy(pGlobalimagetable, &_GlobalimagetableSegmentRomStart, size);
 
-#ifdef TARGET_N64
-    globalbank_rdram_offset = (u32)pGlobalimagetable + 0xFE000000;
-#else
     /* PORT: oddtextures.c is compiled in, so &s_*image and &globalDL_* below
      * are already real addresses -- no segment rebase. */
     globalbank_rdram_offset = 0;
-#endif
     genericimage = (void *) ((u8 *)&s_genericimage + globalbank_rdram_offset);
     impactimages = (void *) ((u8 *)&s_impactimages + globalbank_rdram_offset);
     explosion_smokeimages = (void *) ((u8 *)&s_explosion_smokeimages + globalbank_rdram_offset);
@@ -235,6 +308,12 @@ void texReset(void)
     mpradarimages = (void *) ((u8 *)&s_mpradarimages + globalbank_rdram_offset);
     mpcharselimages = (void *) ((u8 *)&s_mpcharselimages + globalbank_rdram_offset);
     mpstageselimages = (void *) ((u8 *)&s_mpstageselimages + globalbank_rdram_offset);
+    {
+        /* the served arrays read ONE contiguous copy of the cart's table, as
+         * the N64 segment is (port/src/global_images.c) */
+        portGlobalImagesPoint();
+    }
+    portMpPhotosFromRom();
 
     texLoadFromDisplayList((Gfx *) ((u8 *)&globalDL_0x000 + globalbank_rdram_offset), 0);
     texLoadFromDisplayList((Gfx *) ((u8 *)&globalDL_0x078 + globalbank_rdram_offset), 0);

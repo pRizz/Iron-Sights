@@ -22,7 +22,7 @@ New-Item -ItemType Directory -Path $dir | Out-Null
 $auditExe = [IO.Path]::GetFullPath((Join-Path $dir 'IronSights.exe'))
 if (!$auditExe.StartsWith($repoDir+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)) { throw 'Audit must stay inside the workspace.' }
 Copy-Item -LiteralPath $Executable -Destination $auditExe
-Copy-Item -LiteralPath (Join-Path (Split-Path $Executable) 'SDL2.dll') -Destination $dir
+Copy-Item -Path (Join-Path (Split-Path $Executable) 'SDL*.dll') -Destination $dir
 $aimMode = if ($Mode -eq 'RedReticle') {'0'} else {'1'}
 Set-Content -LiteralPath (Join-Path $dir 'midas.ini') -Value @('[display]', 'fullscreen=window', 'vsync=0',
     'maxfps=60', 'tickhz=60', 'render_thread=0', 'watch_static=0', 'msaa=0', "aim_mode=$aimMode", 'aim_control=0', 'always_crosshair=1',

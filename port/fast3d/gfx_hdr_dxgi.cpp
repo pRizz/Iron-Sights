@@ -24,8 +24,7 @@
 #include <windows.h>
 #include <d3d11.h>
 #include <dxgi1_6.h>
-#include <SDL.h>
-#include <SDL_syswm.h>
+#include <SDL3/SDL.h>
 #include <string.h>
 
 #include "system.h"
@@ -97,14 +96,14 @@ static bool load_entry_points(void) {
 }
 
 static bool create_device(SDL_Window* window) {
-    SDL_SysWMinfo info;
-    SDL_VERSION(&info.version);
-    if (!SDL_GetWindowWMInfo(window, &info) || info.subsystem != SDL_SYSWM_WINDOWS) {
+    /* SDL3 (UPS-002): the window's handle is a property; SDL_GetWindowWMInfo is gone */
+    HWND hwnd = (HWND) SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_WIN32_HWND_POINTER, NULL);
+    if (!hwnd) {
         sysLogPrintf(LOG_WARNING, "HDR Output: no Win32 window handle - unavailable");
         s_failed = true;
         return false;
     }
-    s_hwnd = info.info.win.window;
+    s_hwnd = hwnd;
 
     HMODULE d3d11 = LoadLibraryA("d3d11.dll");
     HMODULE dxgi = LoadLibraryA("dxgi.dll");
@@ -295,10 +294,9 @@ static float sdr_white_nits(const WCHAR* gdi_name) {
 extern "C" bool gfx_hdr_dxgi_display(SDL_Window* window, float* peak_nits, float* white_nits) {
     *peak_nits = 0.0f;
     *white_nits = 0.0f;
-    SDL_SysWMinfo info;
-    SDL_VERSION(&info.version);
-    if (!SDL_GetWindowWMInfo(window, &info) || info.subsystem != SDL_SYSWM_WINDOWS) return false;
-    HMONITOR mon = MonitorFromWindow(info.info.win.window, MONITOR_DEFAULTTONEAREST);
+    HWND hwnd = (HWND) SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_WIN32_HWND_POINTER, NULL);
+    if (!hwnd) return false;
+    HMONITOR mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
     HMODULE dxgi = LoadLibraryA("dxgi.dll");
     PfnCreateDXGIFactory1 factory =
         dxgi ? (PfnCreateDXGIFactory1) (void*) GetProcAddress(dxgi, "CreateDXGIFactory1") : NULL;

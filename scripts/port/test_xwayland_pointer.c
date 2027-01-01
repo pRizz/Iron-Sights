@@ -1,13 +1,13 @@
 /* ROM-free tests of the XWayland pointer reset (FORK-091, on release FORK-092,
  * port/src/port_xwayland_pointer.c): when regaining focus resets the cursor,
  * and that a reset shows, then hides, the system cursor and leaves it hidden.
- * Built by scripts/port/test_xwayland_pointer.sh against a stand-in SDL.h
- * that declares the two calls the module makes; this file defines them and
- * records each call. */
+ * Built by scripts/port/test_xwayland_pointer.sh against a stand-in SDL3/SDL.h
+ * that declares the calls the module makes; this file defines them and
+ * records each show (1) and hide (0). */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <SDL.h>
+#include <SDL3/SDL.h>
 #include "port_xwayland_pointer.h"
 
 static int s_failures;
@@ -25,19 +25,33 @@ static void expect(int condition, const char *what)
     }
 }
 
-int SDL_ShowCursor(int toggle)
+#define CURSOR_SHOW 1
+#define CURSOR_HIDE 0
+
+static bool cursorSet(int shown)
 {
-    if (toggle == SDL_QUERY)
-    {
-        return s_cursorShown ? SDL_ENABLE : SDL_DISABLE;
-    }
     if (s_callCount < (int) (sizeof(s_calls) / sizeof(s_calls[0])))
     {
-        s_calls[s_callCount] = toggle;
+        s_calls[s_callCount] = shown;
     }
     s_callCount++;
-    s_cursorShown = (toggle == SDL_ENABLE);
-    return toggle;
+    s_cursorShown = shown;
+    return true;
+}
+
+bool SDL_CursorVisible(void)
+{
+    return s_cursorShown != 0;
+}
+
+bool SDL_ShowCursor(void)
+{
+    return cursorSet(CURSOR_SHOW);
+}
+
+bool SDL_HideCursor(void)
+{
+    return cursorSet(CURSOR_HIDE);
 }
 
 const char *SDL_GetCurrentVideoDriver(void)
@@ -87,7 +101,7 @@ static void runCase(const ResetCase *c, void (*reset)(void), const char *when)
     if (c->wantReset)
     {
         snprintf(what, sizeof(what), "%s (%s): shows, then hides, the cursor", c->name, when);
-        expect(s_callCount == 2 && s_calls[0] == SDL_ENABLE && s_calls[1] == SDL_DISABLE, what);
+        expect(s_callCount == 2 && s_calls[0] == CURSOR_SHOW && s_calls[1] == CURSOR_HIDE, what);
     }
     else
     {

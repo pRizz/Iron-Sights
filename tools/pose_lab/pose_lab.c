@@ -414,7 +414,7 @@ int portPoseLabHandleGizmo(float *origin, float axes[3][2])
 }
 
 /* Pictures. */
-extern int ge_shot_force; /* gfx_sdl2.cpp: capture the next frame */
+extern int ge_shot_force; /* gfx_sdl3.cpp: capture the next frame */
 static int sShotPending;
 static int sShotSerial;
 

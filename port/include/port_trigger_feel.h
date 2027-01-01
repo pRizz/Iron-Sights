@@ -38,7 +38,7 @@ typedef struct
 /* The three settings on Iron Sights > Combat Feedback. */
 typedef struct
 {
-    int32_t level;      /* 0 Off, 1 Light, 2 Standard, 3 Heavy */
+    int32_t level;      /* Trigger Break: 0 Off, 1 Light, 2 Standard, 3 Heavy */
     int32_t breakShift; /* -1 Early, 0 Middle, 1 Late */
     int32_t rattle;     /* automatic fire rattles the trigger */
 } PortTrigSettings;
@@ -170,7 +170,7 @@ typedef struct
     int32_t firstMs, firstLen;   /* pulse 1's start and length */
     int32_t secondMs, secondLen; /* pulse 2's */
     int32_t thudLow, thudHigh;   /* the thud's motors, 0-65535 */
-    int32_t tickStrength;        /* 1-8, before the Adaptive Triggers level */
+    int32_t tickStrength;        /* 1-8, before the Trigger Break level */
     int32_t tickHz;
     int32_t thudOn, tickOn;
 } PortReloadFeelFigures;
@@ -194,7 +194,35 @@ int32_t portTrigClickPulse(uint32_t sinceMs);
  * once over; while it lasts the trigger's own report carries it. */
 uint32_t portTrigThudLeftMs(uint32_t nowMs, uint32_t untilMs);
 
-/* The DualSense effects block SDL_GameControllerSendEffect takes. */
+/* Upstream 1.1.0's own trigger effects ([input] padN_adaptive_triggers,
+ * input_padfx.c) drive the same triggers. One of the two holds a pad at a
+ * time (FORK-148): this feature while its level is above Off, upstream's
+ * otherwise. */
+typedef struct
+{
+    int32_t level;     /* PortTrigSettings.level */
+    int32_t forkHolds; /* this feature's effect is still on the pad */
+    int32_t on;        /* padN_adaptive_triggers */
+    int32_t focused;   /* the window has the focus */
+    int32_t feel;      /* upstream's feel for the gun, 0 out of live play */
+} PortTrigPadFeel;
+
+/* The feel upstream's side wants on the pad now, 0 for a free trigger. */
+int32_t portTrigPadFeelWanted(const PortTrigPadFeel *p);
+
+/* Whether upstream's side writes that to the pad: `sent` is what it last
+ * decided (-1 for nothing yet), `held` whether its effect is on the pad.
+ * It clears a pad it holds, and one it has just taken over; a pad that is
+ * the other side's, or no side's, is left alone. */
+int32_t portTrigPadFeelSends(const PortTrigPadFeel *p, int32_t sent,
+                             int32_t held);
+
+/* Reload Feel's thud at a pad's Rumble Strength (padN_rumble_strength):
+ * the figure as placed at 75, the row's default. */
+#define PORT_TRIG_RUMBLE_PCT_DEFAULT 75
+uint16_t portTrigThudMotor(int32_t figure, int32_t rumblePct);
+
+/* The DualSense effects block SDL_SendGamepadEffect takes. */
 #define PORT_TRIG_DS5_EFFECTS_SIZE 47
 /* Adds the motors to `report` as SDL 2.32's own rumble writes them
  * (SDL_hidapi_ps5.c, HIDAPI_DriverPS5_UpdateEffects): firmware 2.24 and

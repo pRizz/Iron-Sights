@@ -2,7 +2,7 @@
  * back (env->removing in port_update.h, FORK-095 UPD-008). It comes before any
  * window, as main.c's portMacStopWithoutRoot's does. */
 /* SDL first and no <string.h>, as in port_update_ui.c. */
-#include <SDL.h>
+#include <SDL3/SDL.h>
 #include <stdlib.h>
 
 #include "port_modal.h"
@@ -20,7 +20,8 @@ void portUpdateRemovedShow(const char *app)
     }
     portUpdateNoticeRemoved(text, sizeof(text), app);
     portModalBegin();
-    if (SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Iron Sights", text, NULL) != 0) {
+    /* SDL3 (FORK-148, UPS-003): true when the box was shown. */
+    if (!SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Iron Sights", text, NULL)) {
         portUpdateAppNote("the message box could not be shown: %s", SDL_GetError());
     }
     portModalEnd();

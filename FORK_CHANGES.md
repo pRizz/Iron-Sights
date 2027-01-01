@@ -21,11 +21,12 @@ while merging `main` into the branch, as
 ## Comparison baseline and scope
 
 - **Upstream project:** [murkantor/Project-Midas](https://github.com/murkantor/Project-Midas).
-- **Current inherited baseline:** Project Midas `main` of 2026-11-08,
-  [`adfbbf817cda21fe5918a56cf3292f84ed93e9e4`](https://github.com/murkantor/Project-Midas/commit/adfbbf817cda21fe5918a56cf3292f84ed93e9e4):
-  1.0.2b and its pull request 114 (Random Blood). Upstream has given this
-  commit no tag or release; 1.0.2b is still its latest release.
-- **Previous baselines:** Project Midas 1.0.2b,
+- **Current inherited baseline:** Project Midas 1.1.0,
+  [`9930e8cc922476274940f2c0f8b5c22e29961cbc`](https://github.com/murkantor/Project-Midas/commit/9930e8cc922476274940f2c0f8b5c22e29961cbc).
+- **Previous baselines:** Project Midas `main` of 2026-11-08, 1.0.2b and its
+  pull request 114 (Random Blood),
+  [`adfbbf817cda21fe5918a56cf3292f84ed93e9e4`](https://github.com/murkantor/Project-Midas/commit/adfbbf817cda21fe5918a56cf3292f84ed93e9e4);
+  before it Project Midas 1.0.2b,
   [`9062f9f120b7f64d39e5db59500ed50e8e7a6686`](https://github.com/murkantor/Project-Midas/commit/9062f9f120b7f64d39e5db59500ed50e8e7a6686),
   and before it Project Midas 1.0.1,
   [`6be5920beed453b6a81fdf9935fb9851928b718d`](https://github.com/murkantor/Project-Midas/commit/6be5920beed453b6a81fdf9935fb9851928b718d).
@@ -39,7 +40,10 @@ The baseline advances deliberately from 1.0.1 to 1.0.2b with FORK-026 on
 work belongs to upstream. FORK-026 records overlaps and fork-specific resolutions.
 It advances again, from 1.0.2b to `adfbbf81`, with FORK-118 on 2026-12-05; the
 Random Blood option that commit adds belongs to upstream, and FORK-118 records
-what the fork changed to carry it. The benchmark tools' stock build
+what the fork changed to carry it. It advances to upstream's 1.1.0 release with
+FORK-150, merged one upstream commit at a time under FORK-148's plan; what
+that release adds belongs to upstream, and FORK-150 records what the fork
+changed to carry it. The benchmark tools' stock build
 (`scripts/port/bench/stock.py`) stays at the 1.0.2b release.
 This describes our differences from the inherited baseline, rather than a live
 comparison with upstream's latest branch. The original PC port, its existing
@@ -53,6 +57,8 @@ publication state.
 
 ## Inventory
 
+- [FORK-150](fork_changes/FORK-150.md) — Upstream 1.1.0 integration (baseline 9930e8cc)
+- [FORK-149](fork_changes/FORK-149.md) — A made-up DualSense for harness runs
 - [FORK-148](fork_changes/FORK-148.md) — Upstream 1.1.0 merge plan
 - [FORK-147](fork_changes/FORK-147.md) — Mission Status Mark: a check when the mission can be finished, a cross when it has failed
 - [FORK-146](fork_changes/FORK-146.md) — Frame pools that grow, and one report of how full every pool is

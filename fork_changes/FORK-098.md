@@ -284,3 +284,36 @@ FORK-048's hit-map layout rearranges the debrief's counts.
 
   No render pass or per-frame work beyond the page's own text was added; the
   HUD BEST's lookup reads memory after the preload.
+
+Since upstream 1.1.0 (FORK-148, UPS-002 Task 7) the records follow
+whichever save the game uses. Upstream 1.1.0's `midas.sav` keeps a best time
+up to 59:59 and marks "completed, no time kept" apart, where the stock save
+has one value for both, its cap of 1,023 seconds. `port_mission_stats.h`
+asks `port_mission_stats.c` for the save's cap and mark
+(`portMissionStatsSaveCap`, `portMissionStatsUntimedMark`), so under
+`midas.sav` a time of 17:03 or more is shown as its time with no "+", a
+run's seconds for comparison go up to 59:59, and a completion carried over
+from the stock save with no time still reads `17:03+` where a completion
+was recorded and unplayed where a harder one left it. A first timed run
+over such a mark is a new best with nothing to compare it with. The
+headshot records keep their own cap. `port_mission_times.c`,
+`port_mission_clock.c` and `port_mission_record_card.c` print through
+`portMissionStatsPrintSeconds` and `portMissionStatsIsUntimed`.
+`test_mission_times.sh` has the new case (`testMidasSave`) and passes at
+both widths in the container; no mission was completed in a run of the
+game to see it. The text above describes the game before it.
+
+Since upstream 1.1.0 (FORK-148, UPS-007, 2026-12-31) the
+difficulty page's times follow its rows, four or six. A License to Kill or
+Dark LTK row shows the best time upstream's save keeps for it, `--:--` in the
+headshot column, and opens no record card, as 007 does not. Upstream's own
+times column is not drawn beside this one. `test_mission_times.c` checks both
+layouts: each row's place, which times open a card, and the settings line's
+place.
+
+Since upstream 1.1.0 (FORK-148, UPS-009, 2026-12-31) Co-Op shows no
+best times and opens no record card on the difficulty page, as upstream's page
+does, and writes no mission record. Upstream's save does keep a Co-Op win as a
+completed mission with its time and the number of players (`dam.00.coop=2`),
+so a faster Co-Op time is the best time the solo page then shows. Its record
+card stays shut, since the card opens only for a time this entry recorded.

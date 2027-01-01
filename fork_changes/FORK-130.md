@@ -471,7 +471,7 @@ batches read the same before and after on Windows and in the browser.
   hash of each captured frame (FORK-085). A browser `GE_SHOT` frame was
   black until now: the capture read `GL_RGB`, which WebGL refuses
   (`gfx_sdl_maybe_screenshot` in
-  [gfx_sdl2.cpp](../port/fast3d/gfx_sdl2.cpp), browser build only).
+  [gfx_sdl3.cpp](../port/fast3d/gfx_sdl3.cpp), browser build only).
 - **Losers and leads set aside,** with their figures on the page: the
   room cache in the browser changes Render ms by -22% (Dam), -6%
   (Cradle), +26% (Streets) and +13% (four-player Temple) and lengthens
@@ -675,13 +675,13 @@ count in `rebuild`, `find` and `take_ready`); in
 [hd_texture_ahead.cpp](../port/fast3d/hd_texture_ahead.cpp), the waiting
 textures as a multimap; in
 [hd_texture_pack.cpp](../port/fast3d/hd_texture_pack.cpp), `Remap::group`;
-in [gfx_sdl2.cpp](../port/fast3d/gfx_sdl2.cpp), `__EMSCRIPTEN__` beside
+in [gfx_sdl3.cpp](../port/fast3d/gfx_sdl3.cpp), `__EMSCRIPTEN__` beside
 tvOS at the capture's read.
 The fourth round's hooks, all under `__EMSCRIPTEN__` and marked
 `PERF(FORK-130)`: in inherited [gfx_pc.cpp](../port/fast3d/gfx_pc.cpp),
 the declaration of `gfx_sdl_web_swap_buffers_begin` and its call in
 `gfx_run` in place of `gfx_wapi->swap_buffers_begin()`; in inherited
-[gfx_sdl2.cpp](../port/fast3d/gfx_sdl2.cpp), `web_swap_yield`, the hint
+[gfx_sdl3.cpp](../port/fast3d/gfx_sdl3.cpp), `web_swap_yield`, the hint
 in `gfx_sdl_init`, the `emscripten_sleep(0)` after `SDL_GL_SwapWindow`,
 `gfx_sdl_web_swap_buffers_begin` and the empty `swap_buffers_begin`
 entry of `gfx_sdl`; in [emscripten.cmake](../cmake/emscripten.cmake),
@@ -699,7 +699,8 @@ record and the three arguments of `portWebSamplerSync` and
 [sampler.cpp](../port/web/sampler.cpp), `samplerMode` and
 `samplerChecked`. A change to what `gfx_sp_tri1` writes first for a
 vertex (x, then y, turned over when the framebuffer is) makes the kept
-block fail its own check, and the outline then goes the long way. An upstream change that adds a wait to the
+block fail its own check, and the outline then goes the long way. An upstream
+change that adds a wait to the
 browser's frame, or calls the swap from a second place, meets the check.
 
 **Sources:** [gfx_gpuprof.inl](../port/fast3d/gfx_gpuprof.inl),
@@ -723,7 +724,7 @@ browser's frame, or calls the swap from a second place, meets the check.
 [web_asyncify_reviewed.txt](../scripts/port/web_asyncify_reviewed.txt),
 [test_web_asyncify.py](../scripts/port/test_web_asyncify.py),
 [web_build.py](../scripts/port/web_build.py),
-[gfx_sdl2.cpp](../port/fast3d/gfx_sdl2.cpp),
+[gfx_sdl3.cpp](../port/fast3d/gfx_sdl3.cpp),
 [shader_parallel.inl](../port/web/shader_parallel.inl),
 [shader_prewarm.inl](../port/web/shader_prewarm.inl),
 [hd_texture_pack.cpp](../port/fast3d/hd_texture_pack.cpp),
@@ -939,7 +940,8 @@ browser's frame, or calls the swap from a second place, meets the check.
   `unprototyped` 3 allowed, 121 pointer types as pinned);
   `lp64_casts.py`, `lp64_overlays.py` (1,662 sites), the bench, marker,
   late-load and inventory tests, the settings checks, Prettier on the
-  runner, the web app's 308 unit tests and the Bright Builds checks pass; the gallery was regenerated
+  runner, the web app's 308 unit tests and the Bright Builds checks pass; the
+  gallery was regenerated
   with 0 changed image cells. Not run: a visible window, another GPU,
   driver or browser, a phone or tablet, the Linux, macOS and 64-bit
   Windows games, a custom pack, the wardrobe, ADS and Pose Lab harnesses
@@ -1057,3 +1059,114 @@ were deleted after the runs; these figures and the six pages are the
 record.
 
 **Input idioms:** no menu, prompt or setting was added.
+
+**Since upstream 1.1.0 (FORK-148, UPS-002 Task 5):** upstream
+1.1.0 broke `gfx_pc.cpp` into `gfx_pc.cpp`, `gfx_pc_internal.h` and a set of
+`.inl` files, and replaced `gfx_sdl2.cpp` with `gfx_sdl3.cpp`. This entry's
+`PERF(FORK-130)` markers moved with their code and are the same in number:
+14 where `gfx_pc.cpp` had them (3 in `gfx_pc.cpp`, 1 in `gfx_pc_internal.h`,
+6 in `gfx_tri.inl`, 2 in `gfx_rect.inl`, 2 in `gfx_texture.inl`) and 5 in
+`gfx_sdl3.cpp`. The text above still names the files as `main` has them; it
+is brought up to date when the branch lands.
+
+**Since upstream 1.1.0 (FORK-148, UPS-004 Task 4):** SDL3 and
+upstream 1.1.0 each brought a new way to a pause, and the check found both
+(505 functions reaching a pause and 104 of them called through a pointer,
+on the first link).
+
+- **SDL3's delay.** `SDL_SYS_DelayNS` calls `emscripten_sleep` when
+  `SDL_HINT_EMSCRIPTEN_ASYNCIFY` is on, and `SDL_Delay` is called from all
+  over SDL. The game does not want that pause: its one hand-over a frame
+  is the swap's. `portWebSwapYield` (`port/web/lifecycle.c`), called at the
+  top of `main` before SDL's first call, reads what the hint was and turns
+  it off at override priority; `gfx_sdl_init` takes its answer for the
+  swap's own yield. With the hint off the delay waits without leaving the
+  game, so the link is told it never pauses (`-sASYNCIFY_REMOVE`), from a
+  new list, `scripts/port/web_asyncify_removed.txt` (a function, a bar and
+  the reason; one line). `web_asyncify.py` cuts a listed function out of
+  the ways to a pause, and fails when one is not in the runtime or calls
+  no pause itself, so a stale line cannot stay;
+  `cmake/emscripten.cmake` reads the same file. With the hint off SDL's
+  message box is the page's `alert`, which gets its reviewed line.
+- **`main`'s `setjmp`.** Upstream's soft reset jumps back into `main`
+  (`port/src/main.c`). Emscripten then makes every later call in `main` a
+  call through a table, which the link is told never pauses, and the game
+  would stop at its first frame. The soft reset works on Windows only and
+  says it is unavailable elsewhere (`port/src/softreset.c`), so the browser
+  build compiles the `setjmp` out and `abort`s in the jump nothing reaches.
+- **The second player's window.** `gfx_sdl_player_present_swap` is called
+  through a pointer and reached the icon capture's pause. A page has one
+  canvas: `pw_create` returns at once and the swap does nothing under
+  `__EMSCRIPTEN__` (`port/fast3d/gfx_sdl3.cpp`).
+
+`scripts/port/web_asyncify_reviewed.txt` is written anew for SDL3's names:
+13 lines where `main` has 23. The check reads 4,294 functions, 143 reaching
+a pause by direct calls, 13 of those called through a pointer and all 13
+reviewed, 1 told to the link as never pausing (`main`: 3,753, 163, 23, 23).
+`test_web_asyncify.py` has four more tests (14). A recorded run of the
+three smoke scenarios (`MIDAS_BENCH_YIELDS=1`) made 25,940 pauses on 6
+different stacks, every one of direct calls (`web_asyncify.py stacks`):
+the frame's hand-over in `bossEntry`, the message wait's event pump, the
+start-up's progress, and the icon capture.
+
+Cost, in headless Chrome on ANGLE's Direct3D 11 (`bench-audit.mjs`, the
+three smoke scenarios, three repeats, 1280x960, 2026-12-29), the branch's
+runtime and `main`'s each played twice, in the order branch, `main`,
+`main`, branch:
+
+| Scenario | Render ms, `main` | branch | Game ms, `main` | branch | Draws | Load ms, `main` | branch |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Cradle | 1.34, 1.36 | 1.24, 1.21 | 0.50, 0.53 | 0.51, 0.50 | 208 to 203 | 99, 125 | 104, 112 |
+| Dam | 0.88, 0.89 | 0.82, 0.82 | 0.49, 0.50 | 0.49, 0.51 | 94 to 96 | 127, 123 | 206, 205 |
+| Temple, four players | 1.18, 1.19 | 1.04, 1.04 | 0.78, 0.78 | 0.79, 0.78 | 165 to 130 | 61, 62 | 62, 64 |
+
+Render ms is lower on the branch in every scenario, by 7 to 12%, beyond the
+runs' range; Game ms is level. The draw counts move as the desktop game's
+did in UPS-003 (upstream 1.1.0's own drawing), so the figures
+are of the merge as a whole and not of SDL3 alone. Dam loads 80 ms longer,
+as the desktop game's does: upstream's work at load, before play. These
+are headless figures on one laptop; no phone or tablet was measured.
+
+**Since upstream 1.1.0 (FORK-148, UPS-004 Task 11):** in the
+owner's sitting the browser build ran at 5 to 10 frames a second on an iPad,
+menus included, and well on the Windows laptop. Upstream 1.1.0's vertex ring
+(`GE_GLSTREAM`, `port/fast3d/gfx_opengl.cpp`) is the likely cause: a browser
+on an Apple device draws WebGL through Metal, where the ring's
+`glBufferSubData` waits for the GPU, as it did in the Mac game (FORK-093).
+`GL_STREAM_DEFAULT` is now 0, a `glBufferData` a draw as `main` has it, in
+the browser build as well as on Apple's platforms. One runtime serves every
+device and cannot tell which it is on, and the choice costs Windows nothing:
+
+| Browser, Dam walk | ring (1) | per draw (0) |
+| --- | --- | --- |
+| WebKit on the M4 Max Mac, median interval | 39.0 ms | 20.0 ms |
+| the same, `run` / `swap` | 30.0 / 30.0 ms | 10.0 / 7.0 ms |
+| Chrome on the Mac, the run's whole time | 29 and 28 s | 14 and 14 s |
+| Chrome on the Windows laptop, mean interval | 10.74, 10.75 ms | 10.72, 10.83 ms |
+
+WebKit is Playwright's, with one short run of each; the Chrome runs were in
+the order 1, 0, 0, 1. Chrome's frame times on the Mac do not show the
+difference (13 and 14 ms), only the time the run took. On the owner's second
+try the iPad was faster, still slower than the published game, and touch did
+not move the menu cursor.
+
+The speed, and part of the cursor's fault, come from one more line of
+upstream's: `allow_hidpi`, on for
+every platform (`port/src/video.c`). The page sizes the framebuffer in the
+screen's real pixels (`portWebResizeFramebuffer`), and SDL3 multiplied that
+by the screen's density again, so at an iPad's density of 2 the game drew
+4096x3072 for 2048x1536, with the pointer on another scale than the page's.
+The line is compiled out in the browser build now, as it already was on
+Apple's platforms (FORK-093). `touch-game-audit.mjs` at an iPad's size
+(`MIDAS_TABLET=1`) failed on the framebuffer's size before; after, it passes
+whole in Chrome on the laptop and in WebKit on the Mac. Run in Tasks 1 to 5
+it would have found this: the benchmark's page has a density of 1, and so had
+the laptop's sitting. The dead menu cursor had a second cause, which that
+audit did not see: the page's event was one SDL3 does not listen to
+([FORK-028](FORK-028.md)).
+
+Beside the published game in WebKit on the Mac (600 ticks of the Dam walk,
+mean frame interval): 19.2 and 19.0 ms published, 17.6 ms the branch at
+1024x768. At 2048x1536 the branch takes 18.9 and 18.6 ms; the published
+game's run at that size gave no result in three tries (not looked into), so
+it is not compared there.

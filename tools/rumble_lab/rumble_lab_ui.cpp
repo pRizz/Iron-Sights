@@ -1,5 +1,5 @@
 /* Rumble Lab (FORK-129): the panel, drawn with Dear ImGui (Pose Lab's
- * vendored copy) over the game's finished frame. gfx_sdl2.cpp passes it the
+ * vendored copy) over the game's finished frame. gfx_sdl3.cpp passes it the
  * window's events and calls it once before each swap.
  *
  * It changes Reload Feel's live figures, replays the reload's click, and
@@ -10,11 +10,11 @@
 #include <cstdlib>
 #include <cstring>
 
-#include <SDL.h>
+#include <SDL3/SDL.h>
 
 #include "imgui.h"
 #include "imgui_impl_opengl3.h"
-#include "imgui_impl_sdl2.h"
+#include "imgui_impl_sdl3.h"
 #include "port_rumble_lab.h"
 
 #ifdef _WIN32
@@ -78,7 +78,7 @@ void init(SDL_Window *window)
     SDL_GL_GetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, &profile);
     const char *glsl = profile == SDL_GL_CONTEXT_PROFILE_CORE ? "#version 150"
         : profile == SDL_GL_CONTEXT_PROFILE_ES ? "#version 300 es" : "#version 130";
-    if (!ImGui_ImplSDL2_InitForOpenGL(window, context) || !ImGui_ImplOpenGL3_Init(glsl)) { sFailed = true; return; }
+    if (!ImGui_ImplSDL3_InitForOpenGL(window, context) || !ImGui_ImplOpenGL3_Init(glsl)) { sFailed = true; return; }
     sGetIntegerv = (LabGetIntegerv)SDL_GL_GetProcAddress("glGetIntegerv");
     sBindFramebuffer = (LabBindFramebuffer)SDL_GL_GetProcAddress("glBindFramebuffer");
     sReady = true;
@@ -272,12 +272,12 @@ void selftest()
 
 bool is_keyboard(Uint32 type)
 {
-    return type == SDL_KEYDOWN || type == SDL_KEYUP || type == SDL_TEXTINPUT || type == SDL_TEXTEDITING;
+    return type == SDL_EVENT_KEY_DOWN || type == SDL_EVENT_KEY_UP || type == SDL_EVENT_TEXT_INPUT || type == SDL_EVENT_TEXT_EDITING;
 }
 
 bool is_mouse(Uint32 type)
 {
-    return type == SDL_MOUSEMOTION || type == SDL_MOUSEBUTTONDOWN || type == SDL_MOUSEBUTTONUP || type == SDL_MOUSEWHEEL;
+    return type == SDL_EVENT_MOUSE_MOTION || type == SDL_EVENT_MOUSE_BUTTON_DOWN || type == SDL_EVENT_MOUSE_BUTTON_UP || type == SDL_EVENT_MOUSE_WHEEL;
 }
 
 } // namespace
@@ -286,7 +286,7 @@ extern "C" int portRumbleLabUiEvent(const void *sdlEvent)
 {
     if (!sReady) return 0;
     const SDL_Event *event = (const SDL_Event *)sdlEvent;
-    ImGui_ImplSDL2_ProcessEvent(event); /* hidden too, so F2 brings it back */
+    ImGui_ImplSDL3_ProcessEvent(event); /* hidden too, so F2 brings it back */
     if (!sShown) return 0;
     const ImGuiIO &io = ImGui::GetIO();
     return (is_keyboard(event->type) && io.WantCaptureKeyboard) || (is_mouse(event->type) && io.WantCaptureMouse);
@@ -313,14 +313,14 @@ extern "C" void portRumbleLabUiFrame(void *sdlWindow)
     }
     if (sShown) {
         /* The game grabs the pointer for play; the panel needs it. */
-        if (SDL_GetRelativeMouseMode()) SDL_SetRelativeMouseMode(SDL_FALSE);
-        SDL_ShowCursor(SDL_ENABLE);
+        if (SDL_GetWindowRelativeMouseMode((SDL_Window *)sdlWindow)) SDL_SetWindowRelativeMouseMode((SDL_Window *)sdlWindow, false);
+        SDL_ShowCursor();
     }
     int framebuffer = 0;
     if (sGetIntegerv != nullptr) sGetIntegerv(LAB_GL_DRAW_FRAMEBUFFER_BINDING, &framebuffer);
     if (sBindFramebuffer != nullptr && framebuffer != 0) sBindFramebuffer(LAB_GL_DRAW_FRAMEBUFFER, 0);
     ImGui_ImplOpenGL3_NewFrame();
-    ImGui_ImplSDL2_NewFrame();
+    ImGui_ImplSDL3_NewFrame();
     ImGui::NewFrame();
     keys();
     if (sShown) panel();

@@ -231,3 +231,48 @@ and `hand_gallery.py verify` and `test_hand_gallery.py` passed. On the Apple TV,
 built from `main` at `f2b92132`, the owner found each gun's pull and break,
 one shot a pull, the automatic rattle, the reload's thuds and tick, and
 the plain trigger in a pause and the watch all working (2026-12-11).
+
+Since upstream 1.1.0 (FORK-148, UPS-002 Task 6)
+`port_trigger_sdl.c` and its header call SDL3: `SDL_Gamepad`,
+`SDL_GamepadAxis`, `SDL_SendGamepadEffect` and `SDL_RumbleGamepad` (both
+answer true when sent), `SDL_GetGamepadType` and
+`SDL_GetGamepadFirmwareVersion`; `GE_TRIGGERTEST` opens the pad by the id
+SDL3 lists at the given index. The calls from the input code are in
+upstream's split files (`input_pc.c`, `input_kbm.c`, `input_options.c`),
+where the four settings are read again. Upstream 1.1.0 has its own
+DualSense trigger effects and trigger rumble (`padN_adaptive_triggers`,
+`padN_trigger_rumble`), still stand-ins at this commit; which of the two
+drives a pad is settled when upstream's arrive (UPS-006). The build and
+`test_trigger_feel.sh` pass; no controller was used in a run. The text
+above describes the game before it.
+
+**One owner for each trigger (upstream 1.1.0, UPS-006 Task 2).**
+Upstream's Input and sound commit brought its own trigger effects
+(`padN_adaptive_triggers`, `port/src/input_padfx.c`), so both would have
+written the same trigger. The owner's decisions of 2026-12-30: both are
+kept, one at a time; upstream's starts Off, as this one does; and this
+entry's row is shown as **Trigger Break** (Off, Light, Standard, Heavy),
+its key `adaptive_triggers` unchanged, while upstream's row keeps the name
+Adaptive Triggers. With Trigger Break above Off it alone drives every pad;
+with it Off, each pad's own Adaptive Triggers decides. The rule is
+`portTrigPadFeelWanted` and `portTrigPadFeelSends` in
+`port_trigger_feel.c`: upstream's side waits until this one's Off has gone
+out, clears a pad it holds before this one takes over, frees it when the
+window loses the focus (upstream's code did not ask), and writes nothing
+to a pad while its own row is Off, so a Bluetooth DualSense with both rows
+Off is sent no trigger report.
+Both send through `trigSendReport` in `port_trigger_sdl.c`
+(`portTrigSdlSendFeel` for upstream's bytes). A trigger report without the
+motors stops a DualSense's rumble. Only Reload Feel's thud had been
+carried, so a report sent during the game's own rumble cut it short; now
+`portTrigSdlNoteMotors` records whichever was set last and every report
+carries it. `inputPadFxAtExit` releases this entry's hold on a pad before it
+closes it.
+Checked with FORK-149's made-up DualSense in Bunker, the KF7 Soviet, one
+run for each pairing of the two rows: one sender at a time, an Off before
+each change of owner in play, both free at a focus loss, in the watch, on a
+change of setting and at exit, and a report in the middle of a rumble
+carrying its motors (`effect enable 06 ... motors 191 191`).
+`test_trigger_feel.sh` has six new cases (`test_trigger_feel_owner.c`) that
+walk every change between the pairings, and passes at both widths. How
+either feels on a real pad is the owner's to say in this stage's play.

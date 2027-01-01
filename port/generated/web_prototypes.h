@@ -269,6 +269,9 @@ void fileUpdateSelectedBondInSave(s32);
 /* src/game/bgfog.c */
 void fogLoadLevelEnvironment(s32, s32);
 
+/* src/game/front.c */
+void frontUpdateControlStickPosition(void);
+
 /* src/game/gun.c */
 void generate_player_thrown_grenade(s32);
 
@@ -383,6 +386,9 @@ void lightFixtureInitTables(void);
 /* src/game/ramromreplay.c */
 void load_ramrom_from_devtool(void);
 
+/* src/game/front.c */
+void load_walletbond(void);
+
 /* src/game/chrai.c */
 void loop_set_sound_effect_all_slots(void);
 
@@ -439,6 +445,18 @@ void piCreateManager(void);
 
 /* src/game/bondwalk2.c */
 void portDisplayCrosshairImage(Gfx **, f32 *, f32 *, s32, s32, u32, u32);
+
+/* port/fast3d/weapon_cache.cpp */
+void portIconStageFrontTick(void);
+
+/* port/src/input_layouts.c */
+void portInputLayoutReconcileMode(s32);
+
+/* port/src/joy_port.c */
+void portJoyPortPadOptSet(s32, s32, s32);
+
+/* src/game/options.c */
+void portWatchGotoPage(s32);
 
 /* src/game/lightfixture.c */
 void redarken_lights_in_room(s32);

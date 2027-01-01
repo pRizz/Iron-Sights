@@ -21,8 +21,9 @@
 extern "C" {
 #endif
 
-/* The settings that pause achievements, as the game holds them now. */
+/* What pauses achievements, as the game holds it now: a Co-Op mission, then the settings. */
 typedef struct PortRaFairInput {
+    int coop;             /* a Co-Op mission is loaded: teammates who come back after a death */
     int allow_noclip;     /* Allow Noclip: the Noclip bind flies through walls; now or earlier in this mission */
     int unlock_all;       /* Unlock All: every mission, difficulty and cheat without earning it */
     int enemy_boxes;      /* Enemy Boxes: a box around each guard, through walls */
@@ -35,10 +36,13 @@ typedef struct PortRaFairInput {
     int ammo_capacity;    /* Ammo Capacity: above Original, now or earlier in this mission */
     int ammo_pickups;     /* Ammo Pickups: above Original, now or earlier in this mission */
     int damage_cooldown;  /* Damage Cooldown: above Original, now or earlier in this mission */
+    int train_patch;      /* Train Patch: a longer bomb timer on Train; now or earlier in this mission */
+    int cutscene_actions; /* Cutscene Actions: shots and doors while a mission opens; now or earlier in it */
 } PortRaFairInput;
 
 enum {
     PORT_RA_FAIR_ACTIVE = 0, /* achievements are active */
+    PORT_RA_FAIR_COOP,       /* not a setting: the mission is played in Co-Op */
     PORT_RA_FAIR_NOCLIP,
     PORT_RA_FAIR_UNLOCK_ALL,
     PORT_RA_FAIR_ENEMY_BOXES,
@@ -51,6 +55,8 @@ enum {
     PORT_RA_FAIR_AMMO_CAPACITY,
     PORT_RA_FAIR_AMMO_PICKUPS,
     PORT_RA_FAIR_DAMAGE_COOLDOWN,
+    PORT_RA_FAIR_TRAIN_PATCH,
+    PORT_RA_FAIR_CUTSCENE_ACTIONS,
     PORT_RA_FAIR_DEBUG_SWITCH, /* a GE_ variable that changes play is set for this run */
     PORT_RA_FAIR_REASONS
 };
@@ -63,15 +69,18 @@ enum {
 const char *portRaFairDebugSwitch(const char *(*get)(const char *name));
 
 /* Why achievements are paused, or PORT_RA_FAIR_ACTIVE. A debug switch comes
- * first, since nothing in the menus can lift it; then the settings in the
- * order above. Explosive Rounds pauses only at Explosive: Visual draws the
+ * first, since nothing in the menus can lift it; then Co-Op, which pauses for
+ * the whole mission (owner decision, 2026-12-31) and which no setting lifts;
+ * then the settings in the order above. Explosive Rounds pauses only at Explosive: Visual draws the
  * blasts and changes nothing a guard feels. Reinforcements pauses above
  * Original (owner decision, 2026-12-23): it sends guards the mission does not
  * have, and a mission loaded with it numbers its props differently, which
  * achievements that read a prop by its number would misread. ADS Aim Assist
  * pauses at Aimbot, and Reload Speed, Ammo Capacity, Ammo Pickups and Damage
- * Cooldown above Original (owner decisions, 2026-12-23). Allow Noclip, the two
- * ammo settings and Damage Cooldown hold for the mission (port_ra_hold.h). */
+ * Cooldown above Original (owner decisions, 2026-12-23). Upstream 1.1.0's
+ * Train Patch and Cutscene Actions pause while on (owner decision,
+ * 2026-12-31). Allow Noclip, the two ammo settings, Damage Cooldown and those
+ * two hold for the mission (port_ra_hold.h). */
 int portRaFairPlay(const PortRaFairInput *input, const char *maybe_switch);
 
 /* 1 when a setting kept as a multiplier is above Original: 2 and up, and 0
@@ -80,13 +89,13 @@ int portRaFairPlay(const PortRaFairInput *input, const char *maybe_switch);
  * Cooldown's 0 is None. 1 is Original and a negative value is a divisor. */
 int portRaFairRaised(int value, int zero_is_most);
 
-/* The setting's name as the menus show it ("Enemy X-Ray"), the switch's own
+/* The setting's name as the menus show it ("Enemy X-Ray"), "Co-Op", the switch's own
  * name for PORT_RA_FAIR_DEBUG_SWITCH, "" for PORT_RA_FAIR_ACTIVE. */
 const char *portRaFairName(int reason, const char *maybe_switch);
 
 /* The notice's two lines for a reason: what happened, and what lifts it.
- * Allow Noclip, Reinforcements, the two ammo settings and Damage Cooldown
- * have their own second line, since putting them back is not enough before
+ * Allow Noclip, Train Patch, Cutscene Actions, Reinforcements, the two ammo
+ * settings and Damage Cooldown have their own second line, since putting them back is not enough before
  * the next mission.
  * Returns 0, with both empty, for PORT_RA_FAIR_ACTIVE or a reason out of
  * range, or when a line does not fit. */

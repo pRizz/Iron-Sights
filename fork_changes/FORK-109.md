@@ -373,3 +373,8 @@ settings, where the overlay is off.
 
 **RetroAchievements (2026-12-23, [FORK-136](FORK-136.md)).** In a build with
 RetroAchievements, achievements pause while this setting is at Aimbot.
+
+Since upstream 1.1.0 (FORK-148, UPS-009, 2026-12-31) a teammate in
+Co-Op is never this assist's target (`portAimAssistPlayerAllowed`, which
+`test_ads_aim_assist.c` covers). That is upstream's rule for Auto-Aim there.
+In a match other players stay targets.

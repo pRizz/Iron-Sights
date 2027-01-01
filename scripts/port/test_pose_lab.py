@@ -20,7 +20,7 @@ MAIN_CACHE = {
     'CMAKE_C_COMPILER': '/usr/bin/i686-w64-mingw32-gcc',
     'GE_VIDEO': 'ON',
     'GE_COMPARE': 'OFF',
-    'SDL2_MINGW_ROOT': '/home/dev/sdl2-mingw/SDL2-2.30.11/i686-w64-mingw32',
+    'SDL3_MINGW_ROOT': '/home/dev/sdl3-mingw/SDL3-3.4.18/i686-w64-mingw32',
     'MIDAS_SENTRY_INCLUDE_DIR': '/home/dev/project/build_win/sentry-runtime/include',
     'MIDAS_SENTRY_DSN': 'https://key@example.invalid/1',
 }
@@ -46,7 +46,7 @@ class OptionTests(unittest.TestCase):
         self.assertEqual(options['GE_POSE_LAB'], 'ON')
         self.assertEqual(options['GE_VIDEO'], 'ON')
         self.assertEqual(options['CMAKE_BUILD_TYPE'], 'Debug')
-        self.assertEqual(options['SDL2_MINGW_ROOT'], MAIN_CACHE['SDL2_MINGW_ROOT'])
+        self.assertEqual(options['SDL3_MINGW_ROOT'], MAIN_CACHE['SDL3_MINGW_ROOT'])
         self.assertNotIn('CMAKE_C_COMPILER', options)
 
     def test_a_lab_never_has_the_retroachievements_client(self):

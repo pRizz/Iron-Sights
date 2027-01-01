@@ -435,3 +435,11 @@ other slot numbers than at Original, where the console's numbers hold.
 Adding them at the list's tail would keep those numbers; it was not
 done, since the pause makes it unnecessary and it would change what a
 Reinforcements stage's records hold.
+
+Since upstream 1.1.0 (FORK-148, UPS-009, 2026-12-31) a guard the
+director sends in Co-Op also starts at least `PORT_DIRECTOR_MIN_DIST` from
+every living teammate. The director runs in each player's pass and tests sight
+for that player only, so without this a guard could appear beside another
+player. A teammate farther off than that who looks at the pad can still see
+one arrive. Three hidden Co-Op missions with two, three and four players sent
+53, 57 and 62 guards.

@@ -407,14 +407,14 @@ class ForegroundProblems(unittest.TestCase):
         self.assertEqual(problems, [])
 
 
-OTOOL_VIDEO = ('/g/IronSights:\n\t/opt/homebrew/opt/sdl2/lib/libSDL2-2.0.0.dylib (compatibility version 3201.0.0)\n'
+OTOOL_VIDEO = ('/g/IronSights:\n\t/work/build/mac/deps/sdl/lib/libSDL3.0.dylib (compatibility version 401.0.0)\n'
                '\t/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation\n')
 OTOOL_HEADLESS = ('/g/IronSights:\n\t/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation\n'
                   '\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0)\n')
 
 
 class LinksSdl(unittest.TestCase):
-    def test_a_video_build_links_sdl2(self):
+    def test_a_video_build_links_sdl(self):
         # Act and assert
         self.assertTrue(cases.links_sdl(OTOOL_VIDEO))
 

@@ -43,7 +43,7 @@ RUN_FRAMES = 600
 TAIL_LINES = 20
 # Libraries copied from the executable's folder into each run's folder when present: a
 # Windows build finds its DLLs beside the executable, never on a library path.
-RUNTIME_LIBRARIES = ('SDL2.dll',)
+RUNTIME_LIBRARIES = ('SDL3.dll', 'SDL2.dll')
 ADDRESS_LINE = 'ge: lp64: address space OK'
 STOP_PATTERN = re.compile(r'ge: lp64: stopping: asset class "([^"]+)" is marked unconverted in this build')
 # pcsched.c prints this, then exits 0, once GE_FRAMES frames have run.
@@ -161,6 +161,10 @@ def problems(status: int | None, result: BootResult, expect: Expectation) -> lis
 
 def boot_environment(rom: Path, stage: str | None, frames: int) -> dict[str, str]:
     env = {key: value for key, value in os.environ.items() if not key.startswith('GE_')}
+    if sys.platform == 'linux' and not (env.get('DISPLAY') or env.get('WAYLAND_DISPLAY')):
+        # SDL3 (FORK-148) uses its offscreen video driver only when it is named; SDL2 fell back to it.
+        # Without this a video build in a container with no display stops at "No available video device".
+        env.setdefault('SDL_VIDEODRIVER', 'offscreen')
     env.update(GE_ROM=str(rom), GE_FRAMES=str(frames), GE_SEED='1', GE_NOINISAVE='1',
                ASAN_OPTIONS='detect_leaks=0')
     if stage is not None:
@@ -176,7 +180,7 @@ def run_one(executable: Path, rom: Path, stage: str | None, expect: Expectation)
         folder = Path(temporary)
         child = folder/executable.name
         shutil.copy2(executable, child)
-        # A Windows video build loads SDL2.dll from its own folder (WIN64-001).
+        # A Windows video build loads its SDL library from its own folder (WIN64-001).
         for library in RUNTIME_LIBRARIES:
             if (executable.parent/library).is_file():
                 shutil.copy2(executable.parent/library, folder/library)

@@ -16,7 +16,8 @@ class LogoGeneration(unittest.TestCase):
         self.assertIn('u32 imgRAre_0x0020[686];', output)
         self.assertIn('Vtx verts2B18[16];', output)
         self.assertNotIn('0xED0FCC4F', output)
-        self.assertIn('gsSPVertex(verts2B18', output)
+        # upstream 1.1.0 writes the logo's display-list pointers through PORT_DLPTR (FORK-148)
+        self.assertIn('gsSPVertex(PORT_DLPTR(verts2B18)', output)
         self.assertEqual(output, generate(self.source)[0])
 
     def test_new_payload_kind_requires_a_generator_audit(self):

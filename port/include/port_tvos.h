@@ -17,8 +17,11 @@ void portTvosAllowHomeMenu(int allow);
 void portTvosAlertBegin(void);
 void portTvosAlertEnd(void);
 
-/* Takes one of SDL's application events (SDL_APP_WILLENTERBACKGROUND and
- * the three after it); input_pc.c's event watch passes them on. */
+/* Takes one of SDL's application events (SDL_EVENT_WILL_ENTER_BACKGROUND
+ * and the three after it); input_kbm.c's event watch passes them on, from
+ * inside UIKit's own call. One that repeats the event before it does
+ * nothing. On the way out the store keeps every changed save at once, as
+ * the scene delegate did before SDL3 (port_tvos.m). */
 void portTvosAppEvent(unsigned type);
 
 /* At each scheduler pump: while the app is in the background, pauses the

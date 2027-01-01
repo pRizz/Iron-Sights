@@ -24,9 +24,18 @@ void portPoolSynthParamTake(void)
     portPoolUse("synthesizer parameters", s_ParamsInUse * s_ParamBytes, s_ParamRecords * s_ParamBytes);
 }
 
+/* Not in a comparison build: there the game thread mixes one frame a field
+ * (the sound lock), and bunker2's demo drops 34 updates at either width by
+ * the size the owner kept on 2026-11-24 (lp64_budgets.txt's withheld line).
+ * That build counts each drop itself (portCompareSynthTaken, `ge: compare:
+ * synthesizer updates dropped N`), and the runner fails a run on any
+ * `ge: lp64: pool` line, so the line this would print failed bunker2 in
+ * every video comparison since FORK-146 added it. */
 void portPoolSynthParamRefused(void)
 {
+#ifndef GE_COMPARE
     portPoolExhausted("synthesizer parameters", s_ParamBytes);
+#endif
 }
 
 void portPoolSynthParamGive(void)

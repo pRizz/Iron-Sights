@@ -354,7 +354,7 @@ guide](../web/README.md),
 [overlay](../web/src/touch-controls.tsx), [layout](../web/src/touch.css),
 [viewport fitting](../web/src/touch-viewport.ts),
 [mobile settings defaults](../web/src/browser-settings.ts),
-[SDL framebuffer hooks](../port/fast3d/gfx_sdl2.cpp),
+[SDL framebuffer hooks](../port/fast3d/gfx_sdl3.cpp),
 [capture](../web/src/capture.ts), [browser capability gate](../web/src/engine.ts),
 [native bridge](../port/web/touch.c), [bridge header](../port/web/touch.h),
 [bridge regression](../scripts/port/test_web_touch.c),
@@ -366,6 +366,7 @@ guide](../web/README.md),
 [N64 layout audit](../web/tools/touch-n64-audit.mjs),
 [gesture-surface audit](../web/tools/touch-surface-audit.mjs),
 [private game audit](../web/tools/touch-game-audit.mjs),
+[its menu cursor check](../web/tools/touch-cursor-audit.mjs),
 [Linux game runner](../web/tools/linux-game-audit.sh),
 [Pages checks](../.github/workflows/web-pages.yml),
 [web CMake](../cmake/emscripten.cmake), [focus reset](../port/web/lifecycle.c),
@@ -537,3 +538,50 @@ pass; an isolated Windows build (`build_win/touch-clearance`) compiles, and the
 render gallery regenerated from it with zero changed images. Not yet run: the
 browser build with the real ROM, or a physical iPad, so the drop's look and the
 lift's size on a device are unreviewed.
+
+**Since upstream 1.1.0 (FORK-148, UPS-004 Task 11):** a finger did
+not move the menu cursor at all, found by the owner on an iPad. The overlay
+gave SDL the finger's place as a `mousemove` event; SDL2 listened to that,
+and SDL3 listens to the canvas's pointer events alone. `touch-menu.tsx` now
+sends a `pointermove` of pointer type `mouse`, with no button and the ID -1,
+which no finger has.
+
+No check had seen it. `touch-game-audit.mjs` reached Dam by taps, and a tap
+also presses A, on a row the menus highlight by themselves; the page fixture
+listened to `mousemove` too. The fixture now listens as SDL3 does, and the
+game audit first drags a finger over the Files menu and reads the game's own
+`cursor_h_pos` and `cursor_v_pos` (`touch-cursor-audit.mjs`, which needs the
+local `build/web/video` the site was made from). Before the change the cursor
+stayed at (155, 128) under a drag through four points; after it, it is within
+half a unit of each, of 440 by 330, in Chrome on Windows and in WebKit on the
+Mac at an iPad's size, and in Chrome at a phone's. The owner confirmed it on
+their iPad on 2026-12-30.
+`touch-slider-audit.mjs` and the 007 slider, list, weapon-list and naming
+steps of `touch-options-audit.mjs` pass too; that audit's Player Options step
+fails on the published game as well, whose seats no longer wait, and its bind
+and device steps were not run.
+
+Since upstream 1.1.0 (FORK-148, UPS-007, 2026-12-31)
+upstream's Options pages open a list for a number (Music, FX, sensitivities)
+where they opened the held-A slider; browser touch has that list's arrows and
+Cancel already. This fork's own pages (Iron Sights and below) keep the
+slider, whose effect shows while it moves: `portSheetListCount` in
+`port/src/menu_sheet.c` asks which page is up. `touch-slider-audit.mjs` edits
+Iron Sights > Graphics > Clarity now (`MIDAS_SLIDER_Y=180`), not Music.
+
+Since upstream 1.1.0 (FORK-148, UPS-009, 2026-12-31) the pause menu
+of a split screen, Co-Op's watch and multiplayer's own, shows the watch's
+touch arrows, Select and Back. Touch asked only whether the solo watch was up,
+so player 1 could open either menu by touch and had no control to move in it
+or to leave it but Start. `portWebTouchContext` (`port/web/touch.c`) now also
+asks `portWebPauseMenuUp` (`port/web/runtime.c`) about player 1's menu.
+`test_web_touch.c` covers it, and `web/tools/touch-coopwatch-audit.mjs` plays
+it with the private ROM: in Chrome player 1 opens Co-Op's watch in a two-view
+Dam, turns to Inventory, equips the Covert Modem, and leaves with Start and
+with B. `main` has the same fault in multiplayer.
+
+Since upstream 1.1.0 (FORK-148, UPS-010, 2027-01-01) upstream's new
+multiplayer set-up pages need nothing new from touch. Random Arenas, Music
+and Cheats take a tap on a row, and the character page, head row included,
+has the on-screen D-pad it had. `web/tools/touch-mpsetup-audit.mjs` plays all
+four with the private ROM and reads back the arenas it left out.

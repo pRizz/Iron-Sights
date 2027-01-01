@@ -26,7 +26,8 @@ s32 bondinvItemAvailableForHand(ITEM_IDS right, ITEM_IDS left)
     /* Stand-in for the dual-wield flag: pistols through launchers. */
     return allGunsDoubles && right == left && right >= ITEM_WPPK && right <= ITEM_ROCKETLAUNCH;
 }
-static s32 sniperOwned;
+static s32 sniperOwned, flagSwing;
+s32 portModeCtfFlagSwing(void) { return flagSwing; }
 s32 bondinvItemAvailable(ITEM_IDS item) { return item == ITEM_SNIPERRIFLE && sniperOwned; }
 /* A mission override renames the RC-P90's single card only. */
 u16 *bondinvGetNameByIndex(s32 i) { return (u16 *)(inventory[i] == ITEM_FNP90 ? "RC-P90\n" : ""); }
@@ -198,8 +199,24 @@ static void testRifleButt(void)
     testPlayer.cur_item_weapon_getname = ITEM_FIST;
 }
 
+static void testCarriedFlag(void)
+{
+    HudWeapon cards[HUD_WEAPONS];
+    char name[64];
+
+    flagSwing = 1;
+    portHudWeaponItemName(cards, 0, ITEM_KNIFE, name, sizeof(name));
+    assert(!strcmp(name, "Flag"));
+    portHudWeaponItemName(cards, 0, ITEM_FNP90, name, sizeof(name));
+    assert(strcmp(name, "Flag"));
+    flagSwing = 0;
+    portHudWeaponItemName(cards, 0, ITEM_KNIFE, name, sizeof(name));
+    assert(strcmp(name, "Flag"));
+}
+
 int main(void)
 {
+    testCarriedFlag();
     testPickedUpPairs();
     testAllGunsDoubles();
     testOrphanPairAndCapacity();

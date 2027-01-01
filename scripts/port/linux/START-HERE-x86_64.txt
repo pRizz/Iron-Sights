@@ -1,7 +1,7 @@
 Iron Sights for Linux x86_64
 
 This is a native 64-bit build. Requires an x86_64 Linux system with glibc
-2.35 or newer and OpenGL 3.3 drivers; no 32-bit libraries are needed. SDL2,
+2.35 or newer and OpenGL 3.3 drivers; no 32-bit libraries are needed. SDL3,
 Sentry and their non-system dependencies are bundled. glibc, the C++ runtime
 (libstdc++ from GCC 12 or newer, as Ubuntu 22.04 ships it, and libgcc_s) and
 GPU drivers are provided by your distribution, so the GPU driver and the game

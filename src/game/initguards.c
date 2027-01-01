@@ -9,6 +9,8 @@
 #include "port_reinforcements.h"
 #include "port_dead_bodies.h"
 #endif
+#include "port_game.h"
+#include "cartconst.h" /* CART_K: the first spawned chr number this cart's code holds */
 
 void init_guards(void) {
     animation_rate = 1.0f;
@@ -18,7 +20,7 @@ void init_guards(void) {
     D_8002C910 = 0;
     D_8002CC58 = 0;
     show_patrols_flag = FALSE;
-    player1_guardID = 0x1388;
+    player1_guardID = CART_K(CK_CHR_FIRST_SPAWN_ID, 0x1388);
     g_ChrSlots = 0;
     g_NumChrSlots = 0;
     init_obj_register_difficulty_vals();
@@ -49,7 +51,7 @@ void alloc_init_GUARDdata_entries(s32 count)
 void bodiesReset(u32 stagenum)
 {
     s32 i;
-  
+
     for (i=0; c_item_entries[i].header!=0; i++)
     {
         c_item_entries[i].header->RootNode = (ModelNode*)0;

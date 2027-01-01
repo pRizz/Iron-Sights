@@ -8,7 +8,7 @@
 s32 g_portMouseDirect, g_PlayerIsInTank;
 f32 g_portMouseYawDeg, g_portMousePitchDeg;
 static s32 live, consoleOpen, playerNum, sprintSetting = 1;
-static s32 stageRunning, watchOpen, valueEdit, pickList, bindCapture, assignWait, holdDrag, padOnly, oskOpen;
+static s32 stageRunning, watchOpen, pauseOpen, valueEdit, pickList, bindCapture, assignWait, holdDrag, padOnly, oskOpen;
 static char oskName[32];
 static s32 oskFinish;
 static u32 actionBits;
@@ -22,6 +22,7 @@ s32 get_cur_playernum(void) { return playerNum; }
 s32 portBondControlsLive(void) { return live; }
 s32 portStageRunning(void) { return stageRunning; }
 s32 portWatchMenuUp(void) { return watchOpen; }
+s32 portWebPauseMenuUp(void) { return pauseOpen; }
 s32 portSheetValueEditOpen(void) { return valueEdit; }
 s32 portMenuPickListOpen(void) { return pickList; }
 s32 portBindCaptureActive(void) { return bindCapture; }
@@ -84,7 +85,11 @@ static void testTouchContext(void)
                     : watchOpen ? WEB_TOUCH_WATCH : live ? WEB_TOUCH_GAME : WEB_TOUCH_CINEMATIC;
                 assert(portWebTouchContext() == expected);
             }
-    stageRunning = watchOpen = live = 0;
+    /* A split screen's pause menu, Co-Op's watch included, gets the watch's controls. */
+    stageRunning = pauseOpen = 1;
+    watchOpen = live = 0;
+    assert(portWebTouchContext() == WEB_TOUCH_WATCH);
+    stageRunning = pauseOpen = 0;
     valueEdit = 1;
     assert(portWebTouchContext() == WEB_TOUCH_VALUE_EDIT);
     valueEdit = 0;

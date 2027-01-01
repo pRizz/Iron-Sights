@@ -5,13 +5,13 @@
 #ifndef TARGET_N64
 #include "port_snow_impacts.h"
 #endif
+/* PORT: these declare functions this file called undeclared (implicit int on 64-bit) */
+#include "lv.h"
+#include "player.h"
+#include "port_game.h"
 
 #ifndef DEBUG
-    #ifdef TARGET_N64
-        #define osSyncPrintf()
-    #else
         #define osSyncPrintf(...) /* PC: gcc requires variadic for arg'd calls */
-    #endif
 #endif
 
 void alloc_explosion_smoke_casing_scorch_impact_buffers(void)
@@ -20,13 +20,10 @@ void alloc_explosion_smoke_casing_scorch_impact_buffers(void)
     s32 j;
 
     g_NumExplosionEntries = 0;
-#ifndef TARGET_N64
     {
-        extern s32 g_PortExplosionPastSix;   /* explosion.c's once-per-stage log */
         g_PortExplosionPastSix = 0;
         portSnowImpactsReset(); /* Visual Snow Impacts (FORK-144): no puffs from the last stage */
     }
-#endif
     g_NumSmokeEntries = 0;
     g_NumParticleEntries = 0;
     g_NumScorchEntries = 0;
@@ -59,7 +56,7 @@ void alloc_explosion_smoke_casing_scorch_impact_buffers(void)
         }
     }
 
-    if (getPlayerCount() == 1)
+    if (portRegimeCount() == 1)
     {
         osSyncPrintf("Allocating %d bytes for scorch data\n", SCORCH_BUFFER_LEN * sizeof(struct Scorch));
         // scorches are the circle burn marks left on the ground from explosions
@@ -71,8 +68,15 @@ void alloc_explosion_smoke_casing_scorch_impact_buffers(void)
         }
     }
 
-    osSyncPrintf("Allocating %d bytes for wallhit data\n", BULLET_IMPACT_BUFFER_LEN * sizeof(struct BulletImpact));
-    g_BulletImpactBuffer = (struct BulletImpact *)mempAllocBytesInBank(BULLET_IMPACT_BUFFER_LEN * sizeof(struct BulletImpact), MEMPOOL_STAGE);
+    {   /* PORT: the Bullet Holes Tweak picks how many stay up (read here, so a
+         * change applies from the next stage). A static buffer of the largest
+         * size, so a big limit never runs the stage pool out. */
+        static struct BulletImpact s_BulletImpacts[BULLET_IMPACT_BUFFER_MAX];
+        s32 n = portBulletHoleLimit();
+
+        g_BulletImpactLen = (n < 1) ? 100 : (n > BULLET_IMPACT_BUFFER_MAX) ? BULLET_IMPACT_BUFFER_MAX : n;
+        g_BulletImpactBuffer = s_BulletImpacts;
+    }
 
     for (i=0; i<BULLET_IMPACT_BUFFER_LEN; i++)
     {
@@ -92,5 +96,8 @@ void alloc_explosion_smoke_casing_scorch_impact_buffers(void)
     for (i=0; i<max_particles; i++)
     {
         g_FlyingParticlesBuffer[i].unk00 = 0;
+    }
+    {   /* explosion.c: the next update pass rescans */
+        g_PortFlyingParticlesLive = 1;
     }
 }

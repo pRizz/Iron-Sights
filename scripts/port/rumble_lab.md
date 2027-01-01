@@ -86,7 +86,7 @@ the game started the click's sound (`GUN_RIFLECOCK_SFX`).
   times count from.
 - **Outlines:** the pulses the figures place, counted from the pink line.
 - **Filled bars:** the thuds (orange) and ticks (green) as they were sent.
-  A tick is sent only to a DualSense in play with Adaptive Triggers on, and
+  A tick is sent only to a DualSense in play with Trigger Break on, and
   its bar ends when the trigger was sent something else; a thud is sent only
   with Rumble free, and its bar is the length asked of the motors.
 - Pulse 2 set to start before pulse 1 simply plays first: the pulses play
@@ -104,7 +104,7 @@ sent the command. Feel decides; the strip is a cue.
 The ordinary game reads Reload Feel's figures from one shipped table
 (`portReloadFeelFigures`); a lab build replaces it with the live table in
 `tools/rumble_lab/rumble_lab_core.c`. The game's hooks (`audio_pc.c`,
-`port_trigger_gun.c`, `port_trigger_sdl.c`, `gfx_sdl2.cpp`) sit under
+`port_trigger_gun.c`, `port_trigger_sdl.c`, `gfx_sdl3.cpp`) sit under
 `#ifdef GE_RUMBLE_LAB` and reach the core through
 `tools/rumble_lab/rumble_lab_glue.c`, which holds the lock and the clock.
 The panel is `tools/rumble_lab/rumble_lab_ui.cpp`. An ordinary build's

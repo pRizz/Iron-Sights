@@ -40,7 +40,7 @@ $auditExe = [IO.Path]::GetFullPath((Join-Path $dir 'IronSights.exe'))
 if (!$auditExe.StartsWith($repoDir+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)) { throw 'Audit executable must stay inside the workspace.' }
 New-Item -ItemType Directory -Path $dir | Out-Null
 Copy-Item -LiteralPath $Executable -Destination $auditExe
-Copy-Item -LiteralPath (Join-Path (Split-Path $Executable) 'SDL2.dll') -Destination $dir
+Copy-Item -Path (Join-Path (Split-Path $Executable) 'SDL*.dll') -Destination $dir
 # The audit turns the arc on in memory; the ini leaves it at its default.
 Set-Content -LiteralPath (Join-Path $dir 'midas.ini') -Value @('[display]', 'fullscreen=window', 'vsync=0', "maxfps=$MaxFps",
     'tickhz=60', 'render_thread=0', 'msaa=0', 'music_volume=0', 'sfx_volume=0')

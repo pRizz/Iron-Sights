@@ -238,14 +238,12 @@ typedef struct OSTimer_s {
  * Structure for controllers
  */
 
-#ifndef TARGET_N64
 /* MinGW defines errno as the macro (*_errno()); GE's field name predates
  * that. The port never uses libc errno by name after this header. */
 #if defined(__EMSCRIPTEN__) && defined(__cplusplus)
 #pragma push_macro("errno")
 #endif
 #undef errno
-#endif
 
 typedef struct {
 	u16     type;                   /* Controller Type */
@@ -864,13 +862,6 @@ extern void		osSetTLBASID(s32);
 extern uintptr_t	 osVirtualToPhysical(void *);
 extern void *		 osPhysicalToVirtual(u32);
 
-#ifdef TARGET_N64
-#define	OS_K0_TO_PHYSICAL(x)	(u32)(((char *)(x)-0x80000000))
-#define	OS_K1_TO_PHYSICAL(x)	(u32)(((char *)(x)-0xa0000000))
-
-#define	OS_PHYSICAL_TO_K0(x)	(void *)(((u32)(x)+0x80000000))
-#define	OS_PHYSICAL_TO_K1(x)	(void *)(((u32)(x)+0xa0000000))
-#else
 /* PC port: no KSEG mapping - host pointers pass through unchanged, matching
  * the identity osVirtualToPhysical shim. The N64 arithmetic wrapped host
  * pointers into wild addresses (first-frame viewport crash). */
@@ -879,7 +870,6 @@ extern void *		 osPhysicalToVirtual(u32);
 
 #define	OS_PHYSICAL_TO_K0(x)	((void *)(x))
 #define	OS_PHYSICAL_TO_K1(x)	((void *)(x))
-#endif
 
 /* I/O operations */
 

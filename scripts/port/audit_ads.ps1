@@ -32,7 +32,7 @@ $auditExe = [IO.Path]::GetFullPath((Join-Path $auditDir 'IronSights.exe'))
 if (!$auditExe.StartsWith($repoDir+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)) { throw 'Audit executable must stay inside the workspace.' }
 New-Item -ItemType Directory -Path $auditDir | Out-Null
 Copy-Item -LiteralPath $Executable -Destination (Join-Path $auditDir 'IronSights.exe')
-Copy-Item -LiteralPath (Join-Path (Split-Path $Executable) 'SDL2.dll') -Destination $auditDir
+Copy-Item -Path (Join-Path (Split-Path $Executable) 'SDL*.dll') -Destination $auditDir
 $resolution = if ($Aspect -eq 'Wide') { '960x540' } else { '800x600' }
 $settings = @('[display]', 'fullscreen=window', 'vsync=0', "maxfps=$([Math]::Max(60,$TickHz))", "tickhz=$TickHz",
     "hfov_wide=$Fov", 'aim_mode=1', 'sight_on_screen=1', 'always_crosshair=1',

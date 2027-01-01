@@ -222,10 +222,12 @@ usually has spaces and brackets. The times are the owner's Mac's, from a
 fresh clone.
 
 ```bash
-# SDL2 for the Apple TV, with the scene patch (15 s; reused while its
-# inputs are unchanged). It downloads SDL2's pinned source archive once to
-# build/tvos/deps/downloads/sdl.tar.gz and checks its SHA-256; without a
-# network, put that archive there yourself.
+# SDL3 for the Apple TV, with OpenGL ES compiled in and the Menu patch
+# (about 20 s; reused while its inputs are unchanged). It downloads SDL
+# 3.4.18's pinned source archive (16 MB) once to
+# build/tvos/deps/downloads/sdl.tar.gz and checks its SHA-256, or takes the
+# macOS build's copy in build/mac/deps/downloads; without a network, put
+# that archive there yourself.
 python3 scripts/port/tvos_build.py sdl --sdk appletvos
 
 # The game for the Apple TV (seconds to a few minutes, by your cores).
@@ -246,7 +248,7 @@ and its output ends as this says:
 
 | Command | Its output ends with |
 |---|---|
-| `sdl` | the SDL2 folder's path, `.../build/tvos/deps/appletvos` |
+| `sdl` | the SDL3 folder's path, `.../build/tvos/deps/appletvos` |
 | `cmake -S` | `Build files have been written to: .../build/tvos/video-device` |
 | `cmake --build` | `OK: N weak references, 0 strong` |
 | `profile` | the profile's name, `tvOS` and `expires` with its date |

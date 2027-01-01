@@ -2,7 +2,7 @@
 
 MAC-004 (scripts/port/macos_mac_004.md, Task 4). The bundle holds exactly the files of
 bundle_sources(); its two Mach-O files are arm64 alone, built for the deployment target, carry no
-LC_RPATH and link only the system and the bundled SDL2; its Info.plist is info_plist()'s; its
+LC_RPATH and link only the system and the bundled SDL3; its Info.plist is info_plist()'s; its
 icon and defaults are the repository's bytes; and its signature verifies: ad hoc, or since MAC-006
 (scripts/port/macos_mac_006.md, Task 1) one team's throughout, with the hardened runtime and a
 secure timestamp, the image signed by the same team. Since MAC-005
@@ -32,7 +32,7 @@ from package_macos_archive import (ARCHIVE_NAME, BUNDLE_NAME, bundle_files, cont
 ROOT = Path(__file__).resolve().parents[2]
 IDENTIFIER = "io.github.prizz.iron-sights"
 EXECUTABLE = "IronSights"
-LIBRARY = "libSDL2-2.0.0.dylib"
+LIBRARY = "libSDL3.0.dylib"
 INSTALL_NAME = f"@executable_path/../Frameworks/{LIBRARY}"
 SENTRY_LIBRARY = "libsentry.dylib"
 SENTRY_INSTALL_NAME = f"@executable_path/../Frameworks/{SENTRY_LIBRARY}"
@@ -80,7 +80,7 @@ def bundle_sources(build: Path) -> dict:
     """The bundle's files under Contents/ and where each comes from: a path to copy, or None for
     what the packager writes (Info.plist, build-inputs.json, package.txt) and codesign writes."""
     resources = {f"Resources/{name}": ROOT / source for source, name in DEFAULT_FILES + NOTICES + (ICON,)}
-    resources.update({"Resources/SDL2-LICENSE.txt": build / "SDL2-LICENSE.txt",
+    resources.update({"Resources/SDL3-LICENSE.txt": build / "SDL3-LICENSE.txt",
                       "Resources/build-info.json": build / "generated/build-info.json",
                       "Resources/build-inputs.json": None,
                       PACKAGE_TXT: None,
@@ -124,7 +124,7 @@ def file_list_problems(found: set, expected: set) -> list:
 
 def link_problems(name: str, otool_l: str, own_id: str = "", allowed: tuple = (INSTALL_NAME,)) -> list:
     """What is wrong with what NAME links, from `otool -L` text: anything but the system's
-    libraries and the ALLOWED bundled ones (SDL2 by default). A library's own install name
+    libraries and the ALLOWED bundled ones (SDL3 by default). A library's own install name
     (OWN_ID) is its first line."""
     problems = []
     for line in otool_l.splitlines()[1:]:
@@ -210,7 +210,7 @@ def files_under(folder: Path) -> set:
 
 def mach_o_problems(contents: Path, target: str) -> list:
     """The four Mach-O files' architecture, load commands, links, strings and debug maps. The game
-    may link the bundled SDL2; the SDK and its helper link only the system."""
+    may link the bundled SDL3; the SDK and its helper link only the system."""
     problems = []
     for relative, own_id, allowed in ((f"MacOS/{EXECUTABLE}", "", (INSTALL_NAME,)),
                                       (f"Frameworks/{LIBRARY}", INSTALL_NAME, ()),

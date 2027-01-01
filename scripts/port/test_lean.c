@@ -17,11 +17,14 @@ static void testLean(void)
     assert(portLeanFor(TRUE, TRUE, TRUE, TRUE, FALSE) == 0);
 
     /* The setting and the binds: on by default, Z and C, appended after the
-     * noclip controls so saved bindings keep their slots. */
+     * noclip controls so that every action before them keeps its number: 36
+     * and 37 since upstream 1.1.0's 28 actions lead the list (FORK-148), 31
+     * and 32 before. */
     assert(portJoyPortOptionGet("leaning", &setting) && setting == PORT_LEANING_DEFAULT && setting == 1);
     assert(portOptFind("leaning") >= 0 && portOptIsToggle(portOptFind("leaning")));
-    assert(PORTACT_LEAN_LEFT == 31 && strcmp(portJoyPortBindDefault(PORTACT_LEAN_LEFT), "Z") == 0);
-    assert(PORTACT_LEAN_RIGHT == 32 && strcmp(portJoyPortBindDefault(PORTACT_LEAN_RIGHT), "C") == 0);
+    assert(PORTACT_LEAN_LEFT == PORTACT_NOCLIP_DOWN + 1);
+    assert(PORTACT_LEAN_LEFT == 36 && strcmp(portJoyPortBindDefault(PORTACT_LEAN_LEFT), "Z") == 0);
+    assert(PORTACT_LEAN_RIGHT == 37 && strcmp(portJoyPortBindDefault(PORTACT_LEAN_RIGHT), "C") == 0);
     /* video.c's PORT_BIND_MAX (64) must cover every action: portJoyPortPoll reads
      * PORTACT_COUNT entries from its pdown arrays, and at 32 the 33rd read a
      * stray byte that pressed Lean Right at random. */

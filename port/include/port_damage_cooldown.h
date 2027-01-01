@@ -66,5 +66,7 @@ void portDamageCooldownHit(s32 player);
 void portDamageCooldownTick(s32 player, s32 base, s32 delta);
 /* player.c: a player is made. */
 void portDamageCooldownReset(s32 player);
+/* game_swop.c: two players trade bodies, and the protection goes with the body. */
+void portDamageCooldownSwap(s32 a, s32 b);
 
 #endif

@@ -35,6 +35,9 @@ s32 fileGetSaveStageDifficultyTime(save_data *save, LEVEL_SOLO_SEQUENCE level, D
  * covered by test_mission_times. A capped time counts only where a
  * completion was recorded, not where a harder one filled it. */
 static s32 completedTimes[3][3];
+/* The stock save's cap and mark; midas.sav's are port_mission_stats.c's (FORK-148, UPS-002). */
+s32 portMissionStatsSaveCap(void) { return 1023; }
+s32 portMissionStatsUntimedMark(void) { return 1023; }
 s32 portMissionStatsShownSeconds(s32 folder, s32 mission, s32 difficulty)
 {
     const s32 seconds = fileGetSaveStageDifficultyTime(fileGetSaveForFoldernum(folder), mission, difficulty);

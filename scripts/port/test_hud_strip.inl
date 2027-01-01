@@ -17,6 +17,10 @@ s32 portHealthIsWide(void) { return stripHealthWide; }
 s32 healthAnchorsToEdges(void) { return stripHealthEdges; }
 f32 portHealthSlide(void) { return stripHealthSlide; }
 
+/* One in Co-Op, where each player's view is a whole solo frame (game_viewlayout.c). */
+static s32 stripCoop;
+s32 portViewPlayerCount(void) { return stripCoop ? 1 : playerCount; }
+
 static s32 stripNear(f32 a, f32 b) { return a - b < 0.01f && b - a < 0.01f; }
 
 /* The cards, and their +N counts when drawn, stay inside the free gap. */
@@ -112,6 +116,18 @@ static void testStripLayout(void)
     assert(l.slots == 1 && !l.labels && stripNear(l.left, 161 + 80) && stripNear(l.x, l.left));
     assert(portHudStripLayout(0, 1).slots == 0);
     stripHealthEdges = 1;
+
+    /* A Co-Op player of four has the solo strip: the frame is solo's. */
+    {
+        HudStripLayout solo;
+        stripLeft = 0; stripTop = 10; stripWidth = 320; stripHeight = 220;
+        playerCount = 1;
+        solo = portHudStripLayout(9, 1);
+        playerCount = 4; stripCoop = 1;
+        l = portHudStripLayout(9, 1);
+        assert(l.slots == solo.slots && stripNear(l.x, solo.x) && stripNear(l.y, solo.y) && stripNear(l.captionY, solo.captionY));
+        stripCoop = 0;
+    }
 
     /* Two cards show the selected weapon first, then the next. */
     assert(phStripStart(9, 4, 2) == 4 && phStripStart(9, 8, 2) == 7 && phStripStart(9, 4, 5) == 2);

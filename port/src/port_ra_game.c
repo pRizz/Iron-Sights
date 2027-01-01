@@ -30,6 +30,7 @@
 extern enum CAMERAMODE g_CameraMode;     /* bondview.c */
 extern s32 portOptFind(const char *key); /* port_options.c */
 extern s32 portOptGet(s32 i);
+extern s32 portCoopActive(void);         /* front.c: the game set up or played is Co-Op */
 extern s32 portUnlockAll(void);          /* video.c: the setting, or GE_UNLOCKALL over it */
 extern s32 portJoyPortRaChallengesPressed(void); /* joy_port.c: the Achievement Challenges action */
 extern s32 portInputP1PromptDevice(void);        /* input_pc.c: player 1's controller while it is the one in use */
@@ -95,8 +96,9 @@ static s32 raOption(const char *key, s32 *row)
 
 void portRaGameFairInput(PortRaFairInput *out)
 {
-    static s32 rows[10] = { -2, -2, -2, -2, -2, -2, -2, -2, -2, -2 };
+    static s32 rows[12] = { -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2 };
 
+    out->coop = portRaGameStage() >= 0 && portCoopActive();
     out->allow_noclip = raOption("allow_noclip", &rows[0]);
     out->unlock_all = portUnlockAll();
     out->enemy_boxes = raOption("enemy_boxes", &rows[1]);
@@ -111,9 +113,11 @@ void portRaGameFairInput(PortRaFairInput *out)
     out->ammo_capacity = portRaFairRaised(raOption("ammo_capacity", &rows[7]), 1); /* 0 is Unlimited */
     out->ammo_pickups = portRaFairRaised(raOption("ammo_pickups", &rows[8]), 0);   /* 0 is None */
     out->damage_cooldown = portRaFairRaised(raOption("damage_cooldown", &rows[9]), 0); /* 0 is None */
+    out->train_patch = raOption("fix_xenia_time", &rows[10]);
+    out->cutscene_actions = raOption("cutscene_actions", &rows[11]);
     /* what these gave is kept once the setting is put back: the mission stays paused */
     portRaHoldMission(portRaGameStage(), &out->allow_noclip, &out->ammo_capacity, &out->ammo_pickups,
-                      &out->damage_cooldown);
+                      &out->damage_cooldown, &out->train_patch, &out->cutscene_actions);
 }
 
 unsigned long long portRaGameMicros(void)

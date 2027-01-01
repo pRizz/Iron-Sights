@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include "src/game/dyn.c"
 #include "port/src/port_dyn.c"
+#include "port/src/port_dynsub.c" /* upstream 1.1.0's spare arena, which dyn.c's pointer test names */
 
 static jmp_buf failure;
 void sysFatalError(const char *format, ...) { (void)format; longjmp(failure, 1); }

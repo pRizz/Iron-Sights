@@ -10,10 +10,14 @@ from ci_dependencies import apt_network, archive_record, verify_archives, compil
 
 
 class DependencyCache(unittest.TestCase):
-    def test_tests_profile_has_the_32_bit_compilers_64_bit_sdl2_and_mingw_x64(self):
-        # The 64-bit video tree that CI's compile gate configures needs the native SDL2 headers,
-        # and the Windows x64 gate tree the x86_64 MinGW compilers (WIN64-001).
-        self.assertEqual(packages("tests"), ["gcc-multilib", "g++-multilib", "libsdl2-dev",
+    def test_tests_profile_has_the_32_bit_compilers_sdl3s_headers_and_mingw_x64(self):
+        # The 64-bit video tree that CI's compile gate configures needs a native SDL3, which the
+        # workflow builds on these headers (FORK-148), and the Windows x64 gate tree the x86_64
+        # MinGW compilers (WIN64-001).
+        self.assertEqual(packages("tests"), ["gcc-multilib", "g++-multilib",
+                                             "libx11-dev", "libxext-dev", "libxrandr-dev", "libxcursor-dev",
+                                             "libxfixes-dev", "libxi-dev", "libxss-dev", "libxtst-dev",
+                                             "libasound2-dev", "libudev-dev", "libgl-dev",
                                              "gcc-mingw-w64-x86-64-win32", "g++-mingw-w64-x86-64-win32",
                                              "binutils-mingw-w64-x86-64"])
 

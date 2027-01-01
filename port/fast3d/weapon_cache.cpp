@@ -1,7 +1,11 @@
 /* First-run model renders use this executable's renderer in an isolated child.
  * The player needs only the same SDL/OpenGL runtime already used by the game. */
 #include <cmath> /* Must precede SDL's math.h include on Linux. */
-#include <SDL.h>
+#ifdef __linux__
+#include <cstdio> /* Before <algorithm>: on 32-bit Linux that reaches the game's sched.h through pthread.h, and os.h's
+                    sprintf must not be declared before stdio.h's. SDL2's header included stdio.h; SDL3's does not. */
+#endif
+#include <SDL3/SDL.h>
 #include <algorithm>
 #include <array>
 #include <cstdio>
@@ -14,6 +18,7 @@
 #include "port_icon_cache.h"
 #include "port_modal.h"
 #include "port_icon_cache_format.h"
+#include "port_icon_compare.h"
 #include "port_icon_progress.h"
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -34,14 +39,14 @@ static unsigned int romFingerprint;
  * portIconCacheLatch has seen loaded at a mission start, so a cache that
  * finishes mid-mission appears from the next one. */
 enum CacheState { kNotPrepared, kPreparing, kReady, kFailed, kNoFolder, kUnavailable, kUnsupported };
-static SDL_atomic_t cacheState;  /* a CacheState, for About */
-static SDL_atomic_t loaded;      /* icons holds a validated cache */
+static SDL_AtomicInt cacheState;  /* a CacheState, for About */
+static SDL_AtomicInt loaded;      /* icons holds a validated cache */
 static int active;               /* latched: the HUD may use icons */
 /* The in-process icon stage's state (see portIconStagePending below). */
 enum StageState { kStageNone, kStagePending, kStageActive, kStageFinishing, kStageReturning };
-static SDL_atomic_t stageState;
+static SDL_AtomicInt stageState;
 static fs::path stageCache;
-static int stage() { return SDL_AtomicGet(&stageState); }
+static int stage() { return SDL_GetAtomicInt(&stageState); }
 extern "C" void portConLogf(const char *, ...);
 
 static std::string utf8(const fs::path &path)
@@ -49,22 +54,22 @@ static std::string utf8(const fs::path &path)
 static Bytes readFile(const fs::path &path, size_t max)
 {
     Bytes bytes;
-    SDL_RWops *file = SDL_RWFromFile(utf8(path).c_str(), "rb");
+    SDL_IOStream *file = SDL_IOFromFile(utf8(path).c_str(), "rb");
     if (!file) return bytes;
-    Sint64 size = SDL_RWsize(file);
+    Sint64 size = SDL_GetIOSize(file);
     if (size >= 0 && (uint64_t)size <= max) {
         bytes.resize((size_t)size);
-        if (SDL_RWread(file, bytes.data(), 1, bytes.size()) != bytes.size()) bytes.clear();
+        if (SDL_ReadIO(file, bytes.data(), bytes.size()) != bytes.size()) bytes.clear();
     }
-    SDL_RWclose(file);
+    SDL_CloseIO(file);
     return bytes;
 }
 static bool writeFile(const fs::path &path, const Bytes &bytes)
 {
-    SDL_RWops *file = SDL_RWFromFile(utf8(path).c_str(), "wb");
+    SDL_IOStream *file = SDL_IOFromFile(utf8(path).c_str(), "wb");
     if (!file) return false;
-    bool ok = SDL_RWwrite(file, bytes.data(), 1, bytes.size()) == bytes.size();
-    return SDL_RWclose(file) == 0 && ok;
+    bool ok = SDL_WriteIO(file, bytes.data(), bytes.size()) == bytes.size();
+    return SDL_CloseIO(file) && ok;
 }
 static void put32(Bytes &out, uint32_t n)
 { for (int i=0;i<4;i++) out.push_back((unsigned char)(n>>(8*i))); }
@@ -124,7 +129,7 @@ static bool readCache(const fs::path &path)
     if (at != bytes.size()) return false;
     for (auto &image : decoded) if (!image.empty()) bleedEdges(image);
     icons.swap(decoded);
-    SDL_AtomicSet(&loaded,1);
+    SDL_SetAtomicInt(&loaded,1);
     return true;
 }
 static bool writeCache(const fs::path &path)
@@ -150,7 +155,7 @@ extern "C" int portIconAvailable(int icon)
 extern "C" int portIconCacheReady(void) { return active; }
 extern "C" void portIconCacheLatch(void)
 {
-    if (active || !SDL_AtomicGet(&loaded)) return;
+    if (active || !SDL_GetAtomicInt(&loaded)) return;
     active=1;
     portConLogf("ge: icons: the weapon strip uses icons from here on\n");
 }
@@ -158,7 +163,7 @@ extern "C" const unsigned char *portIconPixels(int icon)
 { return portIconAvailable(icon) ? icons[icon].data() : nullptr; }
 extern "C" const char *portIconCacheStatus(void)
 {
-    switch (SDL_AtomicGet(&cacheState)) {
+    switch (SDL_GetAtomicInt(&cacheState)) {
     case kPreparing: return stage()!=kStageNone ? "Preparing before the title (weapon names until ready)"
                                                    : "Preparing in the background (weapon names until ready)";
     case kReady: return active ? "Ready - prepared locally from your ROM"
@@ -180,7 +185,7 @@ extern "C" const char *portIconCacheStatus(void)
 extern "C" int portIconStagePending(void) { return stage()==kStagePending; }
 extern "C" int portIconStageActive(void) { return stage()==kStageActive || stage()==kStageFinishing; }
 extern "C" int portIconStageBusy(void) { return stage()!=kStageNone; }
-static Uint32 stageStart;
+static Uint64 stageStart;  /* UPS-002: SDL3 counts ticks in 64 bits */
 static void stageProgress(int completed);
 static bool stageSeen;  /* an export draw ran: the stage itself has begun */
 /* The progress screen's state (port_icon_progress.h): begun and ended on
@@ -195,10 +200,10 @@ extern "C" void portTvosIconProgressShow(int visible, int completed, int total);
 #endif
 template <typename Change> static void progressChange(Change change)
 {
-    SDL_AtomicLock(&progressLock);
+    SDL_LockSpinlock(&progressLock);
     change(progressScreen);
     const PortIconProgress now=progressScreen;
-    SDL_AtomicUnlock(&progressLock);
+    SDL_UnlockSpinlock(&progressLock);
 #if defined(GE_TVOS) && defined(GE_VIDEO)
     portTvosIconProgressShow(now.visible,now.completed,now.total);
 #else
@@ -207,7 +212,7 @@ template <typename Change> static void progressChange(Change change)
 }
 extern "C" void portIconStageBegin(void)
 {
-    if (!SDL_AtomicCAS(&stageState,kStagePending,kStageActive)) return;
+    if (!SDL_CompareAndSwapAtomicInt(&stageState,kStagePending,kStageActive)) return;
     stageStart=SDL_GetTicks();
     progressChange([](PortIconProgress &p) { portIconProgressBegin(&p,PORT_ICON_IMAGES); });
     stageProgress(0);
@@ -226,9 +231,9 @@ static void stageProgress(int completed)
 /* The stage ends either way; the HUD keeps names when it failed. */
 static void stageFinish(bool ok)
 {
-    SDL_AtomicSet(&cacheState,ok ? kReady : kFailed);
-    if (ok) SDL_AtomicSet(&loaded,1);
-    SDL_AtomicSet(&stageState,kStageFinishing);
+    SDL_SetAtomicInt(&cacheState,ok ? kReady : kFailed);
+    if (ok) SDL_SetAtomicInt(&loaded,1);
+    SDL_SetAtomicInt(&stageState,kStageFinishing);
     portConLogf("ge: icons: in-process preparation %s after %u ms\n",ok ? "ready" : "failed; weapon names stay",
                 (unsigned)(SDL_GetTicks()-stageStart));
 }
@@ -243,7 +248,7 @@ extern "C" void portIconStageFrontTick(void)
     if (was!=kStageActive && was!=kStageFinishing && was!=kStageReturning) return;
     if (was==kStageActive && !stageSeen) return;  /* a tick before the stage loaded */
     if (was==kStageActive) stageFinish(false);
-    SDL_AtomicSet(&stageState,kStageNone);
+    SDL_SetAtomicInt(&stageState,kStageNone);
     portConLogf("ge: icons: the stage is over, back at the title\n");
     progressChange([](PortIconProgress &p) { portIconProgressEnd(&p); });
 #ifdef __EMSCRIPTEN__
@@ -259,7 +264,7 @@ extern "C" void portIconStageTick(void)
         portConLogf("ge: icons: in-process preparation timed out\n");
         stageFinish(false);
     }
-    if (!SDL_AtomicCAS(&stageState,kStageFinishing,kStageReturning)) return;
+    if (!SDL_CompareAndSwapAtomicInt(&stageState,kStageFinishing,kStageReturning)) return;
     ramromFadeToTitle();
 }
 extern "C" int portIconWorkerEnabled(void)
@@ -333,9 +338,16 @@ extern "C" void portIconWorkerCapture(int icon, int capture, int w, int h, const
     size_t size=(size_t)w*h*3;
     if (capture==1) black.assign(rgb,rgb+size);
     if (capture==2) white.assign(rgb,rgb+size);
-    if ((capture==3 && (black.size()!=size || std::memcmp(black.data(),rgb,size)))
-        || (capture==4 && (white.size()!=size || std::memcmp(white.data(),rgb,size)))) {
-        portConLogf("ge: icons: non-repeatable capture for icon %d\n",icon); return fail();
+    if (capture==3 || capture==4) {
+        const Bytes &first=capture==3 ? black : white;
+        if (first.size()!=size) return fail();
+        const PortIconDifference d=std::memcmp(first.data(),rgb,size) ? portIconCompare(first.data(),rgb,size)
+                                                                      : PortIconDifference{};
+        if (!portIconSamePicture(d)) {
+            portConLogf("ge: icons: non-repeatable capture for icon %d (%u values differ, by up to %d)\n",
+                        icon,(unsigned)d.values,d.most);
+            return fail();
+        }
     }
     if (capture==4) {
         /* Recovery (about 40 ms an image) runs on a thread while the next
@@ -413,7 +425,7 @@ static int SDLCALL prepareInBackground(void *data)
     int result=kUnavailable;
     try { result=prepare(job->folder,job->cache,job->rom); }
     catch (const std::exception &error) { portConLogf("ge: icons: %s\n",error.what()); }
-    SDL_AtomicSet(&cacheState,result);
+    SDL_SetAtomicInt(&cacheState,result);
     portConLogf("ge: icons: background preparation %s\n",result==kReady ? "ready" : "failed; weapon names stay");
     return 0;
 }
@@ -430,7 +442,7 @@ extern "C" void portIconCacheInit(const char *rom, unsigned int fingerprint)
         fs::path folder=fs::u8path(portRootPath("Data/Cache"));
 #else
         char *pref=SDL_GetPrefPath("IronSights","IronSights");
-        if (!pref) { SDL_AtomicSet(&cacheState,kNoFolder); return; }
+        if (!pref) { SDL_SetAtomicInt(&cacheState,kNoFolder); return; }
         fs::path folder=fs::u8path(pref);SDL_free(pref);
 #endif
         if (const char *overridePath=SDL_getenv("GE_ICON_CACHE_DIR")) folder=fs::u8path(overridePath);
@@ -438,7 +450,7 @@ extern "C" void portIconCacheInit(const char *rom, unsigned int fingerprint)
         char name[80]; std::snprintf(name,sizeof(name),"weapon-icons-v%d-%08x.cache",PORT_ICON_CACHE_VERSION,fingerprint);
         fs::path cache=folder/name;
         if (readCache(cache)) {
-            SDL_AtomicSet(&cacheState,kReady);
+            SDL_SetAtomicInt(&cacheState,kReady);
             portIconCacheLatch();
             portConLogf("ge: icons: reusing validated cache\n");
             return;
@@ -461,30 +473,30 @@ extern "C" void portIconCacheInit(const char *rom, unsigned int fingerprint)
         if (diagnostic && !forced && !inProcess && !SDL_getenv("GE_ICON_CACHE_BACKGROUND")) return;
         if (inProcess) {
             stageCache=cache;
-            SDL_AtomicSet(&stageState,kStagePending);
-            SDL_AtomicSet(&cacheState,kPreparing);
+            SDL_SetAtomicInt(&stageState,kStagePending);
+            SDL_SetAtomicInt(&cacheState,kPreparing);
             portConLogf("ge: icons: preparing in process before the title\n");
             return;
         }
 #if defined(_WIN32) || defined(__linux__) || defined(__APPLE__)
-        SDL_AtomicSet(&cacheState,kPreparing);
+        SDL_SetAtomicInt(&cacheState,kPreparing);
         if (forced) {
             /* Harnesses (the review gallery) need the cache before their
              * short run ends: prepare in the foreground. */
             PortModalScope modal;
-            SDL_AtomicSet(&cacheState,prepare(folder,cache,rom));
+            SDL_SetAtomicInt(&cacheState,prepare(folder,cache,rom));
             portIconCacheLatch();
         } else {
             auto *job=new Preparation{folder,cache,rom};
             SDL_Thread *thread=SDL_CreateThread(prepareInBackground,"icon-cache",job);
             if (thread) SDL_DetachThread(thread);
-            else { delete job; SDL_AtomicSet(&cacheState,kFailed); }
+            else { delete job; SDL_SetAtomicInt(&cacheState,kFailed); }
         }
 #else
-        SDL_AtomicSet(&cacheState,kUnsupported);
+        SDL_SetAtomicInt(&cacheState,kUnsupported);
 #endif
     } catch (const std::exception &error) {
-        SDL_AtomicSet(&cacheState,kUnavailable);
+        SDL_SetAtomicInt(&cacheState,kUnavailable);
         portConLogf("ge: icons: %s\n",error.what());
     }
     portConLogf("ge: icons: %s\n",portIconCacheStatus());

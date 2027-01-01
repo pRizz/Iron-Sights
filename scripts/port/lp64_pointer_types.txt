@@ -102,11 +102,14 @@ auditnode
 beam
 bg_envdata_entry_local
 bg_portal_entry
+cdataCartridge
 collision_data
 criteria_deposit
 criteria_picture
 criteria_roomentered
 dummy_struct
+fontpic
+fontset
 jpncacheitem
 jpncharpixels
 object_animation_controller

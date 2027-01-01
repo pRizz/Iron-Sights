@@ -1,0 +1,849 @@
+# The fork's changes to the nine files upstream broke up, at dcaf044e; made by upstream_putback.py. Edit state and note only.
+id	file	line	added	removed	function	now	entries	state	note
+front.c#1	src/game/front.c	2	1	0	(file scope)	(file scope)		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#2	src/game/front.c	3	31	0	(file scope)	(file scope)	FORK-052 FORK-053 FORK-081 FORK-082 FORK-083 FORK-095 FORK-098 FORK-103 FORK-117 FORK-121 FORK-136 FORK-138 FORK-140 FORK-142	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c; 14 of its 31 lines reworded by hand for that file
+front.c#3	src/game/front.c	17	2	0	(file scope)	(file scope)		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#4	src/game/front.c	24	1	0	(file scope)	(file scope)		back	UPS-002 Task 4 (the merge of 9b25caee): kept by the merge itself, at its place in front.c
+front.c#5	src/game/front.c	39	1	0	(file scope)	(file scope)		back	UPS-002 Task 4 (the merge of 9b25caee): kept by the merge itself, at its place in front.c
+front.c#6	src/game/front.c	45	2	0	(file scope)	(file scope)		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#7	src/game/front.c	48	1	0	(file scope)	(file scope)		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#8	src/game/front.c	289	6	0	(file scope)	(file scope)	FORK-138	back	UPS-007 Tasks 1 to 4: on upstream's files, in src/game/front.c
+front.c#9	src/game/front.c	364	1	1	(file scope)	(file scope)		back	UPS-003 Task 4: the fork's pointer type put back by hand in front.c, front.h and menu_internal.h (parked in UPS-002 Task 8 for this stage)
+front.c#10	src/game/front.c	487	7	2	(file scope)	(file scope)		back	UPS-007 Tasks 1 to 4: on upstream's files, in src/game/front.c
+front.c#11	src/game/front.c	512	9	0	(file scope)	(file scope)	FORK-117	back	UPS-007 Tasks 1 to 4: on upstream's files, in src/game/front.c
+front.c#12	src/game/front.c	1084	1	1	set_cursor_to_stage_solo	src/game/front.c		back	UPS-003 Task 4: the fork's pointer type put back by hand in front.c, front.h and menu_internal.h (parked in UPS-002 Task 8 for this stage)
+front.c#13	src/game/front.c	1091	1	1	set_cursor_pos_difficulty	src/game/front.c		back	UPS-003 Task 4: the fork's pointer type put back by hand in front.c, front.h and menu_internal.h (parked in UPS-002 Task 8 for this stage)
+front.c#14	src/game/front.c	1267	2	2	frontCheckIfCheatIsUnlocked	src/game/front.c		back	UPS-003 Task 4: the fork's pointer type put back by hand in front.c, front.h and menu_internal.h (parked in UPS-002 Task 8 for this stage)
+front.c#15	src/game/front.c	1292	14	0	frontUpdateControlStickPosition	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#16	src/game/front.c	1341	3	0	frontUpdateControlStickPosition	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#17	src/game/front.c	1365	5	1	frontUpdateControlStickPosition	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#18	src/game/front.c	1449	12	0	frontDrawCursor	src/game/front.c	FORK-138	back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#19	src/game/front.c	1472	2	2	frontDrawCursor	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#20	src/game/front.c	1742	21	0	interface_menu00_legalscreen	src/game/front.c	FORK-095 FORK-121	back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#21	src/game/front.c	1772	1	1	interface_menu00_legalscreen	src/game/front.c		back	UPS-003 Task 4: the fork's pointer type put back by hand in front.c, front.h and menu_internal.h (parked in UPS-002 Task 8 for this stage)
+front.c#22	src/game/front.c	1858	1	12	constructor_menu00_legalscreen	src/game/front.c		back	UPS-002 Task 8: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+front.c#23	src/game/front.c	2507	1	1	load_walletbond	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#24	src/game/front.c	2508	2	0	load_walletbond	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#25	src/game/front.c	2574	1	1	init_menu05_fileselect	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#26	src/game/front.c	2589	1	0	init_menu05_fileselect	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#27	src/game/front.c	2719	21	0	interface_menu05_fileselect	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#28	src/game/front.c	2865	3	0	interface_menu05_fileselect	src/game/front.c		not-needed	UPS-002 Task 8: upstream replaced Rare's Erase prompt with its own dialog (port_filesel_erase, portDlgOpenN), so nothing sets the folder the fork's line set
+front.c#29	src/game/front.c	2906	1	0	interface_menu05_fileselect	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#30	src/game/front.c	2912	21	0	interface_menu05_fileselect	src/game/front.c	FORK-117	back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#31	src/game/front.c	2963	8	0	interface_menu05_fileselect	src/game/front.c	FORK-117	back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#32	src/game/front.c	2983	3	0	interface_menu05_fileselect	src/game/front.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in src/game/front.c
+front.c#33	src/game/front.c	3048	5	0	(file scope)	(file scope)		back	UPS-007 Tasks 1 to 4: on upstream's files, in src/game/front.c
+front.c#34	src/game/front.c	3068	3	0	portDlgOpenN	absent at Core; later: port/src/menu_dialog.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#35	src/game/front.c	3115	10	0	portDlgTick	absent at Core; later: port/src/menu_dialog.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in src/game/front.c
+front.c#36	src/game/front.c	3353	31	0	constructor_menu05_fileselect	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#37	src/game/front.c	3464	1	1	constructor_menu05_fileselect	src/game/front.c		back	UPS-002 Task 8: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+front.c#38	src/game/front.c	3467	7	0	constructor_menu05_fileselect	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#39	src/game/front.c	3470	1	0	constructor_menu05_fileselect	src/game/front.c		back	UPS-007 Task 2: a removal; upstream's menu files do not have the removed lines, or the fork's form of them stands
+front.c#40	src/game/front.c	3477	10	0	constructor_menu05_fileselect	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#41	src/game/front.c	3498	4	0	constructor_menu05_fileselect	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#42	src/game/front.c	3591	9	0	constructor_menu05_fileselect	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#43	src/game/front.c	3594	4	0	constructor_menu05_fileselect	src/game/front.c	FORK-020 FORK-117	back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#44	src/game/front.c	3615	20	0	constructor_menu05_fileselect	src/game/front.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in src/game/front.c
+front.c#45	src/game/front.c	3948	27	2	(file scope)	(file scope)	FORK-052 FORK-053 FORK-081 FORK-082 FORK-095 FORK-103 FORK-117 FORK-136 FORK-141	back	UPS-007 Tasks 1 to 4: on upstream's files, in src/game/front.c
+front.c#46	src/game/front.c	3953	15	4	(file scope)	(file scope)	FORK-044 FORK-136	back	UPS-007 Tasks 1 to 4: on upstream's files, in src/game/front.c
+front.c#47	src/game/front.c	3958	2	2	(file scope)	(file scope)		back	UPS-007 Tasks 1 to 4: on upstream's files, in src/game/front.c
+front.c#48	src/game/front.c	3960	5	0	(file scope)	(file scope)		back	UPS-007 Tasks 1 to 4: on upstream's files, in src/game/front.c
+front.c#49	src/game/front.c	3962	1	1	(file scope)	(file scope)		back	UPS-007 Tasks 1 to 4: on upstream's files, in src/game/front.c
+front.c#50	src/game/front.c	3966	1	1	(file scope)	(file scope)		back	UPS-007 Task 2: a removal; upstream's menu files do not have the removed lines, or the fork's form of them stands
+front.c#51	src/game/front.c	3970	10	1	(file scope)	(file scope)	FORK-081 FORK-095 FORK-103 FORK-117 FORK-136 FORK-141	back	UPS-007 Tasks 1 to 4: on upstream's files, in src/game/front.c
+front.c#52	src/game/front.c	3991	11	0	(file scope)	(file scope)	FORK-117	back	UPS-007 Tasks 1 to 4: on upstream's files, in src/game/front.c
+front.c#53	src/game/front.c	4001	24	0	portMenuHarnessSheet	absent at Core; later: port/src/menu_sheet.c	FORK-081 FORK-082 FORK-095 FORK-103 FORK-117 FORK-136 FORK-141	back	UPS-007 Tasks 1 to 4: on upstream's files, in src/game/front.c
+front.c#54	src/game/front.c	4028	1	4	portMenuHarnessSheet	absent at Core; later: port/src/menu_sheet.c		back	UPS-007 Task 2: a removal; upstream's menu files do not have the removed lines, or the fork's form of them stands
+front.c#55	src/game/front.c	4033	0	29	portMenuHarnessSheet	absent at Core; later: port/src/menu_sheet.c		back	UPS-007 Task 2: a removal; upstream's menu files do not have the removed lines, or the fork's form of them stands
+front.c#56	src/game/front.c	4196	7	13	interface_menu1B_portoptions	absent at Core; later: port/src/menu_sheet.c	FORK-140	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#57	src/game/front.c	4289	3	1	constructor_menu1B_portoptions	absent at Core; later: port/src/menu_sheet.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#58	src/game/front.c	4337	10	0	constructor_menu1B_portoptions	absent at Core; later: port/src/menu_sheet.c	FORK-117 FORK-136	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c; 1 of its 10 lines reworded by hand for that file
+front.c#59	src/game/front.c	4345	3	0	constructor_menu1B_portoptions	absent at Core; later: port/src/menu_sheet.c	FORK-136	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#60	src/game/front.c	4346	1	0	constructor_menu1B_portoptions	absent at Core; later: port/src/menu_sheet.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#61	src/game/front.c	4350	1	0	constructor_menu1B_portoptions	absent at Core; later: port/src/menu_sheet.c	FORK-052	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#62	src/game/front.c	4403	1	1	(file scope)	(file scope)		back	UPS-007 Task 2: a removal; upstream's menu files do not have the removed lines, or the fork's form of them stands
+front.c#63	src/game/front.c	4405	3	0	(file scope)	(file scope)	FORK-052 FORK-103	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c; 1 of its 2 lines reworded by hand for that file
+front.c#64	src/game/front.c	4552	1	0	(file scope)	(file scope)		back	UPS-007 Task 2: a removal; upstream's menu files do not have the removed lines, or the fork's form of them stands
+front.c#65	src/game/front.c	4553	1	0	(file scope)	(file scope)		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#66	src/game/front.c	4614	2	1	(file scope)	(file scope)	FORK-126	back	UPS-007 Task 2: a removal; upstream's menu files do not have the removed lines, or the fork's form of them stands
+front.c#67	src/game/front.c	4644	173	0	(file scope)	(file scope)	FORK-006 FORK-010 FORK-051 FORK-052 FORK-053 FORK-058 FORK-060 FORK-062 FORK-063 FORK-066 FORK-069 FORK-071 FORK-072 FORK-073 FORK-074 FORK-075 FORK-078 FORK-079 FORK-080 FORK-081 FORK-082 FORK-083 FORK-084 FORK-095 FORK-099 FORK-100 FORK-103 FORK-106 FORK-108 FORK-109 FORK-110 FORK-114 FORK-117 FORK-121 FORK-125 FORK-126 FORK-127 FORK-135 FORK-136 FORK-137 FORK-141 FORK-143 FORK-144 FORK-147	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c; 12 of its 156 lines reworded by hand for that file
+front.c#68	src/game/front.c	4650	47	1	(file scope)	(file scope)	FORK-052 FORK-053 FORK-095 FORK-117 FORK-136	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/include/menu_internal.h; 3 of its 47 lines reworded by hand for that file
+front.c#69	src/game/front.c	4663	5	1	portOptionsRowCount	absent at Core; later: port/src/menu_sheet.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/include/menu_internal.h
+front.c#70	src/game/front.c	4676	10	1	portOptionsRowKind	absent at Core; later: port/src/menu_sheet.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/include/menu_internal.h; 1 of its 10 lines reworded by hand for that file
+front.c#71	src/game/front.c	4681	6	0	portSheetPageLabel	absent at Core; later: port/src/menu_sheet.c	FORK-136	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/include/menu_internal.h
+front.c#72	src/game/front.c	4688	18	0	portSheetPageLabel	absent at Core; later: port/src/menu_sheet.c	FORK-082 FORK-095 FORK-103 FORK-117 FORK-136 FORK-141	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/include/menu_internal.h; 1 of its 17 lines reworded by hand for that file
+front.c#73	src/game/front.c	4705	4	1	(file scope)	(file scope)		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#74	src/game/front.c	4735	1	0	(file scope)	(file scope)		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/include/menu_internal.h
+front.c#75	src/game/front.c	4736	1	0	(file scope)	(file scope)		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/include/menu_internal.h
+front.c#76	src/game/front.c	4751	3	0	(file scope)	(file scope)	FORK-136	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#77	src/game/front.c	4889	7	0	portSheetPageCap	absent at Core; later: port/src/menu_sheet.c	FORK-140	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c; 1 of its 6 lines reworded by hand for that file
+front.c#78	src/game/front.c	4893	1	1	portSheetSlotHit	absent at Core; later: port/src/menu_sheet.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#79	src/game/front.c	4895	1	1	portSheetSlotHit	absent at Core; later: port/src/menu_sheet.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#80	src/game/front.c	4938	1	1	portSheetSlotRow	absent at Core; later: port/src/menu_sheet.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#81	src/game/front.c	4943	1	1	portSheetSlotInert	absent at Core; later: port/src/menu_sheet.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#82	src/game/front.c	4948	62	0	portSheetSlotInert	absent at Core; later: port/src/menu_sheet.c	FORK-052	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c; 2 of its 57 lines reworded by hand for that file
+front.c#83	src/game/front.c	4980	20	0	(file scope)	(file scope)	FORK-136	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#84	src/game/front.c	5013	68	0	portSheetUp	absent at Core; later: port/src/menu_sheet.c	FORK-103 FORK-136	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#85	src/game/front.c	5036	28	1	portSheetBuild	absent at Core; later: port/src/menu_sheet.c	FORK-136	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#86	src/game/front.c	5105	3	1	portSheetBuild	absent at Core; later: port/src/menu_sheet.c	FORK-136	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#87	src/game/front.c	5126	64	0	portSheetBuild	absent at Core; later: port/src/menu_sheet.c	FORK-052 FORK-053 FORK-103 FORK-117 FORK-136	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c; 1 of its 52 lines reworded by hand for that file
+front.c#88	src/game/front.c	5256	1	0	(file scope)	(file scope)	FORK-052	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#89	src/game/front.c	5258	3	1	(file scope)	(file scope)	FORK-103	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#90	src/game/front.c	5259	39	0	(file scope)	(file scope)	FORK-103	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c; 1 of its 36 lines reworded by hand for that file
+front.c#91	src/game/front.c	5289	1	0	portSheetListCount	absent at Core; later: port/src/menu_sheet.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#92	src/game/front.c	5292	2	1	portSheetListCount	absent at Core; later: port/src/menu_sheet.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#93	src/game/front.c	5694	1	0	portSheetStep	absent at Core; later: port/src/menu_sheet.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#94	src/game/front.c	5696	2	1	portSheetStep	absent at Core; later: port/src/menu_sheet.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#95	src/game/front.c	5943	1	0	(file scope)	(file scope)		back	UPS-007 Task 2: a removal; upstream's menu files do not have the removed lines, or the fork's form of them stands
+front.c#96	src/game/front.c	5950	1	0	portSheetEditBegin	absent at Core; later: port/src/menu_sheet.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#97	src/game/front.c	5964	4	0	portSheetEditEnd	absent at Core; later: port/src/menu_sheet.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#98	src/game/front.c	5970	31	0	portSheetEditEnd	absent at Core; later: port/src/menu_sheet.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c; 1 of its 25 lines reworded by hand for that file
+front.c#99	src/game/front.c	6091	7	0	portSheetRowDisabled	absent at Core; later: port/src/menu_sheet.c	FORK-136	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#100	src/game/front.c	6127	15	0	portSheetRowDisabled	absent at Core; later: port/src/menu_sheet.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c; 1 of its 10 lines reworded by hand for that file
+front.c#101	src/game/front.c	6145	1	1	portSheetValueText	absent at Core; later: port/src/menu_sheet.c		back	UPS-007 Task 2: a removal; upstream's menu files do not have the removed lines, or the fork's form of them stands
+front.c#102	src/game/front.c	6156	4	1	portSheetValueText	absent at Core; later: port/src/menu_sheet.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#103	src/game/front.c	6207	1	1	portSheetValueText	absent at Core; later: port/src/menu_sheet.c		not-needed	UPS-007 Task 5: a comment or a declaration, which upstream's headers (port_game.h, port_video.h) or its own comment has now
+front.c#104	src/game/front.c	6256	26	0	portSheetLabel	absent at Core; later: port/src/menu_sheet.c	FORK-052 FORK-103	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c; 2 of its 17 lines reworded by hand for that file
+front.c#105	src/game/front.c	6288	18	1	portSheetLabel	absent at Core; later: port/src/menu_sheet.c	FORK-136	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c; 1 of its 10 lines reworded by hand for that file
+front.c#106	src/game/front.c	6291	42	0	portSheetLabel	absent at Core; later: port/src/menu_sheet.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c; 1 of its 22 lines reworded by hand for that file
+front.c#107	src/game/front.c	6318	6	0	portSheetLabel	absent at Core; later: port/src/menu_sheet.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#108	src/game/front.c	6319	1	0	portSheetLabel	absent at Core; later: port/src/menu_sheet.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#109	src/game/front.c	6352	8	2	portOskSmallFont	absent at Core; later: port/src/menu_osk.c	FORK-136	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#110	src/game/front.c	6359	1	1	portOskSmallFont	absent at Core; later: port/src/menu_osk.c		back	UPS-007 Task 2: a removal; upstream's menu files do not have the removed lines, or the fork's form of them stands
+front.c#111	src/game/front.c	6363	1	1	portOskSmallFont	absent at Core; later: port/src/menu_osk.c		back	UPS-007 Task 2: a removal; upstream's menu files do not have the removed lines, or the fork's form of them stands
+front.c#112	src/game/front.c	6484	1	0	(file scope)	(file scope)	FORK-142	not-needed	UPS-007 Task 5: a comment or a declaration, which upstream's headers (port_game.h, port_video.h) or its own comment has now
+front.c#113	src/game/front.c	6489	14	1	(file scope)	(file scope)	FORK-136	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#114	src/game/front.c	6490	48	0	(file scope)	(file scope)		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#115	src/game/front.c	6528	5	0	portOskOpen	absent at Core; later: port/src/menu_osk.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#116	src/game/front.c	6541	15	1	portOskOpen	absent at Core; later: port/src/menu_osk.c	FORK-142	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#117	src/game/front.c	6543	15	0	portOskOpen	absent at Core; later: port/src/menu_osk.c	FORK-136	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#118	src/game/front.c	6563	1	1	portOskAppend	absent at Core; later: port/src/menu_osk.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#119	src/game/front.c	6580	1	1	portOskBackspace	absent at Core; later: port/src/menu_osk.c		back	UPS-007 Task 2: a removal; upstream's menu files do not have the removed lines, or the fork's form of them stands
+front.c#120	src/game/front.c	6585	1	1	portOskWideAt	absent at Core; later: port/src/menu_osk.c		back	UPS-007 Task 2: a removal; upstream's menu files do not have the removed lines, or the fork's form of them stands
+front.c#121	src/game/front.c	6587	1	1	portOskWideAt	absent at Core; later: port/src/menu_osk.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#122	src/game/front.c	6600	1	1	portOskPress	absent at Core; later: port/src/menu_osk.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#123	src/game/front.c	6601	4	0	portOskPress	absent at Core; later: port/src/menu_osk.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#124	src/game/front.c	6608	10	1	portOskPress	absent at Core; later: port/src/menu_osk.c	FORK-142	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#125	src/game/front.c	6626	1	1	portOskPress	absent at Core; later: port/src/menu_osk.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#126	src/game/front.c	6629	1	0	portOskPress	absent at Core; later: port/src/menu_osk.c		back	UPS-007 Task 2: a removal; upstream's menu files do not have the removed lines, or the fork's form of them stands
+front.c#127	src/game/front.c	6636	4	0	portOskPress	absent at Core; later: port/src/menu_osk.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#128	src/game/front.c	6658	2	2	portOskCellBox	absent at Core; later: port/src/menu_osk.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#129	src/game/front.c	6687	4	0	portOskTick	absent at Core; later: port/src/menu_osk.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#130	src/game/front.c	6689	4	4	portOskTick	absent at Core; later: port/src/menu_osk.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#131	src/game/front.c	6694	2	10	portOskTick	absent at Core; later: port/src/menu_osk.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#132	src/game/front.c	6705	2	1	portOskTick	absent at Core; later: port/src/menu_osk.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#133	src/game/front.c	6707	1	1	portOskTick	absent at Core; later: port/src/menu_osk.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#134	src/game/front.c	6709	1	0	portOskTick	absent at Core; later: port/src/menu_osk.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#135	src/game/front.c	6711	11	1	portOskTick	absent at Core; later: port/src/menu_osk.c	FORK-142	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c; 1 of its 6 lines reworded by hand for that file
+front.c#136	src/game/front.c	6713	31	1	portOskTick	absent at Core; later: port/src/menu_osk.c	FORK-136	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c; 2 of its 20 lines reworded by hand for that file
+front.c#137	src/game/front.c	6714	8	0	portOskTick	absent at Core; later: port/src/menu_osk.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c; 1 of its 4 lines reworded by hand for that file
+front.c#138	src/game/front.c	6757	1	1	portOskTick	absent at Core; later: port/src/menu_osk.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#139	src/game/front.c	6775	1	1	portOskTick	absent at Core; later: port/src/menu_osk.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#140	src/game/front.c	6821	1	1	portOskTick	absent at Core; later: port/src/menu_osk.c		back	UPS-007 Task 2: a removal; upstream's menu files do not have the removed lines, or the fork's form of them stands
+front.c#141	src/game/front.c	6876	21	0	portOskDraw	absent at Core; later: port/src/menu_osk.c	FORK-136	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#142	src/game/front.c	6879	1	1	portOskDraw	absent at Core; later: port/src/menu_osk.c		back	UPS-007 Task 2: a removal; upstream's menu files do not have the removed lines, or the fork's form of them stands
+front.c#143	src/game/front.c	6888	1	1	portOskDraw	absent at Core; later: port/src/menu_osk.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#144	src/game/front.c	6891	11	0	portOskDraw	absent at Core; later: port/src/menu_osk.c	FORK-136	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#145	src/game/front.c	6930	1	1	portOskDraw	absent at Core; later: port/src/menu_osk.c		back	UPS-007 Task 2: a removal; upstream's menu files do not have the removed lines, or the fork's form of them stands
+front.c#146	src/game/front.c	6934	1	1	portOskDraw	absent at Core; later: port/src/menu_osk.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#147	src/game/front.c	6946	5	1	portOskDraw	absent at Core; later: port/src/menu_osk.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#148	src/game/front.c	6958	3	1	portOskDraw	absent at Core; later: port/src/menu_osk.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#149	src/game/front.c	7150	1	1	portSheetListBox	absent at Core; later: port/src/menu_sheet.c		back	UPS-007 Task 2: a removal; upstream's menu files do not have the removed lines, or the fork's form of them stands
+front.c#150	src/game/front.c	7172	14	0	portSheetTitle	absent at Core; later: port/src/menu_sheet.c	FORK-136	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#151	src/game/front.c	7188	7	0	portSheetLeave	absent at Core; later: port/src/menu_sheet.c	FORK-117	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#152	src/game/front.c	7216	4	0	portSheetLeave	absent at Core; later: port/src/menu_sheet.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#153	src/game/front.c	7241	53	0	(file scope)	(file scope)	FORK-136	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c; 3 of its 41 lines reworded by hand for that file
+front.c#154	src/game/front.c	7263	2	0	init_menu1C_portsheet	absent at Core; later: port/src/menu_sheet.c	FORK-117	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#155	src/game/front.c	7282	18	0	init_menu1C_portsheet	absent at Core; later: port/src/menu_sheet.c	FORK-136	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#156	src/game/front.c	7371	8	0	portSheetHelpKey	absent at Core; later: port/src/menu_sheet.c	FORK-136	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/include/menu_internal.h
+front.c#157	src/game/front.c	7380	11	0	portSheetHelpKey	absent at Core; later: port/src/menu_sheet.c	FORK-103	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_osk.c; 1 of its 9 lines reworded by hand for that file
+front.c#158	src/game/front.c	7382	6	0	portSheetHelpKey	absent at Core; later: port/src/menu_sheet.c	FORK-136	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_osk.c; 1 of its 5 lines reworded by hand for that file
+front.c#159	src/game/front.c	7392	19	0	portSheetHelpKey	absent at Core; later: port/src/menu_sheet.c	FORK-095 FORK-103 FORK-117 FORK-136 FORK-141	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_osk.c; 8 of its 17 lines reworded by hand for that file
+front.c#160	src/game/front.c	7439	44	1	portSheetHelpText	absent at Core; later: port/src/menu_sheet.c	FORK-095 FORK-117 FORK-136 FORK-138	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_osk.c; 2 of its 35 lines reworded by hand for that file
+front.c#161	src/game/front.c	7639	10	0	interface_menu1C_portsheet	absent at Core; later: port/src/menu_sheet.c	FORK-136	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_osk.c; 2 of its 9 lines reworded by hand for that file
+front.c#162	src/game/front.c	7648	7	0	interface_menu1C_portsheet	absent at Core; later: port/src/menu_sheet.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_osk.c; 1 of its 7 lines reworded by hand for that file
+front.c#163	src/game/front.c	7759	3	0	interface_menu1C_portsheet	absent at Core; later: port/src/menu_sheet.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_osk.c
+front.c#164	src/game/front.c	7760	9	0	interface_menu1C_portsheet	absent at Core; later: port/src/menu_sheet.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_osk.c
+front.c#165	src/game/front.c	7806	0	2	interface_menu1C_portsheet	absent at Core; later: port/src/menu_sheet.c		back	UPS-007 Task 2: a removal; upstream's menu files do not have the removed lines, or the fork's form of them stands
+front.c#166	src/game/front.c	7812	1	1	interface_menu1C_portsheet	absent at Core; later: port/src/menu_sheet.c		back	UPS-007 Task 2: a removal; upstream's menu files do not have the removed lines, or the fork's form of them stands
+front.c#167	src/game/front.c	7814	1	1	interface_menu1C_portsheet	absent at Core; later: port/src/menu_sheet.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#168	src/game/front.c	7820	9	2	interface_menu1C_portsheet	absent at Core; later: port/src/menu_sheet.c	FORK-103	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_osk.c
+front.c#169	src/game/front.c	7853	7	0	interface_menu1C_portsheet	absent at Core; later: port/src/menu_sheet.c	FORK-136	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_osk.c
+front.c#170	src/game/front.c	7935	16	0	interface_menu1C_portsheet	absent at Core; later: port/src/menu_sheet.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_osk.c
+front.c#171	src/game/front.c	7985	13	0	interface_menu1C_portsheet	absent at Core; later: port/src/menu_sheet.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_osk.c; 2 of its 8 lines reworded by hand for that file
+front.c#172	src/game/front.c	8076	1	1	interface_menu1C_portsheet	absent at Core; later: port/src/menu_sheet.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_osk.c
+front.c#173	src/game/front.c	8079	1	1	interface_menu1C_portsheet	absent at Core; later: port/src/menu_sheet.c		back	UPS-007 Task 2: a removal; upstream's menu files do not have the removed lines, or the fork's form of them stands
+front.c#174	src/game/front.c	8103	1	2	interface_menu1C_portsheet	absent at Core; later: port/src/menu_sheet.c	FORK-103	back	UPS-007 Task 2: a removal; upstream's menu files do not have the removed lines, or the fork's form of them stands
+front.c#175	src/game/front.c	8125	0	12	interface_menu1C_portsheet	absent at Core; later: port/src/menu_sheet.c		back	UPS-007 Task 2: a removal; upstream's menu files do not have the removed lines, or the fork's form of them stands
+front.c#176	src/game/front.c	8146	1	1	interface_menu1C_portsheet	absent at Core; later: port/src/menu_sheet.c	FORK-140	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#177	src/game/front.c	8248	10	0	interface_menu1C_portsheet	absent at Core; later: port/src/menu_sheet.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#178	src/game/front.c	8275	4	0	interface_menu1C_portsheet	absent at Core; later: port/src/menu_sheet.c	FORK-103	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#179	src/game/front.c	8280	43	0	interface_menu1C_portsheet	absent at Core; later: port/src/menu_sheet.c	FORK-052 FORK-136	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#180	src/game/front.c	8469	1	1	(file scope)	(file scope)		back	UPS-007 Task 2: a removal; upstream's menu files do not have the removed lines, or the fork's form of them stands
+front.c#181	src/game/front.c	8476	1	2	(file scope)	(file scope)		back	UPS-007 Task 2: a removal; upstream's menu files do not have the removed lines, or the fork's form of them stands
+front.c#182	src/game/front.c	8564	1	0	constructor_menu1C_portsheet	absent at Core; later: port/src/menu_sheet.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#183	src/game/front.c	8582	11	1	constructor_menu1C_portsheet	absent at Core; later: port/src/menu_sheet.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c; 1 of its 10 lines reworded by hand for that file
+front.c#184	src/game/front.c	8629	28	0	constructor_menu1C_portsheet	absent at Core; later: port/src/menu_sheet.c	FORK-052 FORK-117 FORK-136	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c; 3 of its 19 lines reworded by hand for that file
+front.c#185	src/game/front.c	8676	36	1	constructor_menu1C_portsheet	absent at Core; later: port/src/menu_sheet.c	FORK-052 FORK-136	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c; 1 of its 23 lines reworded by hand for that file
+front.c#186	src/game/front.c	8684	2	1	constructor_menu1C_portsheet	absent at Core; later: port/src/menu_sheet.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#187	src/game/front.c	8708	14	0	constructor_menu1C_portsheet	absent at Core; later: port/src/menu_sheet.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#188	src/game/front.c	8718	16	2	constructor_menu1C_portsheet	absent at Core; later: port/src/menu_sheet.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#189	src/game/front.c	8742	1	5	constructor_menu1C_portsheet	absent at Core; later: port/src/menu_sheet.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#190	src/game/front.c	8754	1	0	constructor_menu1C_portsheet	absent at Core; later: port/src/menu_sheet.c	FORK-138	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#191	src/game/front.c	9054	29	0	set_cursor_to_stage_solo	src/game/front.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c; 1 of its 26 lines reworded by hand for that file
+front.c#192	src/game/front.c	9139	3	0	constructor_menu07_missionsel	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#193	src/game/front.c	9154	3	0	init_menu08_difficultyselect	src/game/front.c	FORK-098	back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#194	src/game/front.c	9162	10	0	update_menu08_difficulty	src/game/front.c	FORK-081 FORK-083 FORK-098	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#195	src/game/front.c	9178	6	0	interface_menu08_difficulty	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#196	src/game/front.c	9183	23	0	interface_menu08_difficulty	src/game/front.c	FORK-081 FORK-083 FORK-098	back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#197	src/game/front.c	9208	23	0	interface_menu08_difficulty	src/game/front.c	FORK-081 FORK-083 FORK-098	back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#198	src/game/front.c	9219	7	0	interface_menu08_difficulty	src/game/front.c	FORK-098	back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#199	src/game/front.c	9319	4	0	constructor_menu08_difficulty	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#200	src/game/front.c	9366	8	0	constructor_menu08_difficulty	src/game/front.c	FORK-098	back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#201	src/game/front.c	9375	11	0	constructor_menu08_difficulty	src/game/front.c	FORK-083	back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#202	src/game/front.c	9380	2	2	constructor_menu08_difficulty	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#203	src/game/front.c	9441	10	0	constructor_menu08_difficulty	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#204	src/game/front.c	9446	3	0	constructor_menu08_difficulty	src/game/front.c	FORK-083	back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#205	src/game/front.c	9466	1	0	constructor_menu08_difficulty	src/game/front.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#206	src/game/front.c	9467	10	0	constructor_menu08_difficulty	src/game/front.c	FORK-081 FORK-083 FORK-098	back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#207	src/game/front.c	11061	1	1	init_menu0f_mpcharsel	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#208	src/game/front.c	11067	1	1	init_menu0f_mpcharsel	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#209	src/game/front.c	11073	1	1	init_menu0f_mpcharsel	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#210	src/game/front.c	11079	1	1	init_menu0f_mpcharsel	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#211	src/game/front.c	12439	1	1	portPpoCharOpen	absent at Core; later: port/src/menu_ppo.c		back	UPS-007 Task 2: a removal; upstream's menu files do not have the removed lines, or the fork's form of them stands
+front.c#212	src/game/front.c	12856	12	0	portPpoInterface	absent at Core; later: port/src/menu_ppo.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in src/game/front.c; 1 of its 6 lines reworded by hand for that file
+front.c#213	src/game/front.c	14741	14	0	portWsetListTick	absent at Core; later: port/src/menu_mpsetup.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_ppo.c
+front.c#214	src/game/front.c	16538	1	1	load_briefing_text_for_stage	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#215	src/game/front.c	16544	4	0	load_briefing_text_for_stage	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#216	src/game/front.c	16545	1	0	load_briefing_text_for_stage	src/game/front.c		back	UPS-007 Task 2: a removal; upstream's menu files do not have the removed lines, or the fork's form of them stands
+front.c#217	src/game/front.c	17070	3	0	init_menu0D_missioncomplete	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#218	src/game/front.c	17115	8	0	interface_menu0D_missioncomplete	src/game/front.c	FORK-048	back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#219	src/game/front.c	17138	4	0	interface_menu0D_missioncomplete	src/game/front.c	FORK-048	back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#220	src/game/front.c	17139	1	0	interface_menu0D_missioncomplete	src/game/front.c		back	UPS-007 Task 2: a removal; upstream's menu files do not have the removed lines, or the fork's form of them stands
+front.c#221	src/game/front.c	17203	7	0	interface_menu0D_missioncomplete	port/src/menu_mpsetup.c	FORK-048	back	UPS-010: in port/src/menu_mpsetup.c, portWsetListTakesInput and the touch scrolling of portWsetListTick
+front.c#222	src/game/front.c	17252	9	0	constructor_menu0D_missioncomplete	src/game/front.c	FORK-048	back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#223	src/game/front.c	17261	4	0	constructor_menu0D_missioncomplete	src/game/front.c	FORK-083 FORK-098	back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#224	src/game/front.c	17300	1	0	constructor_menu0D_missioncomplete	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#225	src/game/front.c	17305	1	0	constructor_menu0D_missioncomplete	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#226	src/game/front.c	17318	1	0	constructor_menu0D_missioncomplete	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#227	src/game/front.c	17328	1	0	constructor_menu0D_missioncomplete	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#228	src/game/front.c	17343	1	0	constructor_menu0D_missioncomplete	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#229	src/game/front.c	17362	1	0	constructor_menu0D_missioncomplete	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#230	src/game/front.c	17377	1	0	constructor_menu0D_missioncomplete	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#231	src/game/front.c	17380	8	1	constructor_menu0D_missioncomplete	src/game/front.c	FORK-048	back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#232	src/game/front.c	17439	4	0	constructor_menu0D_missioncomplete	src/game/front.c	FORK-098	back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#233	src/game/front.c	17440	3	0	constructor_menu0D_missioncomplete	src/game/front.c	FORK-048	back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#234	src/game/front.c	17826	1	1	constructor_menu16_nocontrollers	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#235	src/game/front.c	18078	1	1	init_menu18_displaycast	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#236	src/game/front.c	18678	3	0	frontChangeMenu	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#237	src/game/front.c	18707	68	0	portStageRunning	port/src/video_kbm.c src/game/front.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in src/game/front.c
+front.c#238	src/game/front.c	18711	25	0	portStageRunning	port/src/video_kbm.c src/game/front.c	FORK-019	back	UPS-007 Tasks 1 to 4: on upstream's files, in src/game/front.c
+front.c#239	src/game/front.c	18747	6	0	portDirectLaunchTick	port/src/harness_launch.c	FORK-019	back	UPS-002 Task 8: placed by the tool in port/src/harness_launch.c
+front.c#240	src/game/front.c	18795	1	1	portDirectLaunchTick	port/src/harness_launch.c		back	UPS-002 Task 8: placed by the tool in port/src/harness_launch.c
+front.c#241	src/game/front.c	18825	1	0	portDirectLaunchTick	port/src/harness_launch.c		back	UPS-002 Task 8: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+front.c#242	src/game/front.c	18832	1	1	portDirectLaunchTick	port/src/harness_launch.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+front.c#243	src/game/front.c	18887	2	0	portMenuHarnessTick	port/src/harness_launch.c		back	UPS-002 Task 8: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+front.c#244	src/game/front.c	18961	3	0	portMenuHarnessTick	port/src/harness_launch.c		back	UPS-002 Task 8: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+front.c#245	src/game/front.c	18963	1	1	portMenuHarnessTick	port/src/harness_launch.c		back	UPS-002 Task 8: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+front.c#246	src/game/front.c	18965	2	1	portMenuHarnessTick	port/src/harness_launch.c		back	UPS-002 Task 8: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+front.c#247	src/game/front.c	19010	35	0	portMenuHarnessTick	port/src/harness_launch.c		back	UPS-002 Task 8: placed by the tool in port/src/harness_launch.c
+front.c#248	src/game/front.c	19308	2	0	menu_init	src/game/front.c	FORK-019	back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#249	src/game/front.c	19312	1	0	menu_init	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#250	src/game/front.c	19540	5	0	menu_init	src/game/front.c	FORK-054	back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#251	src/game/front.c	19550	17	0	menu_init	src/game/front.c	FORK-019	back	UPS-002 Task 8: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+front.c#252	src/game/front.c	19586	4	0	menu_init	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#253	src/game/front.c	19587	1	0	menu_init	src/game/front.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in src/game/front.c
+gfx_pc.cpp#1	port/fast3d/gfx_pc.cpp	4	1	1	(file scope)	(file scope)		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_pc.cpp#2	port/fast3d/gfx_pc.cpp	30	2	0	(file scope)	(file scope)		back	UPS-002 Task 5: placed by the tool in gfx_pc.cpp
+gfx_pc.cpp#3	port/fast3d/gfx_pc.cpp	33	1	1	(file scope)	(file scope)		back	UPS-002 Task 5: placed by the tool in gfx_pc.cpp
+gfx_pc.cpp#4	port/fast3d/gfx_pc.cpp	34	4	0	(file scope)	(file scope)	FORK-050 FORK-052 FORK-058 FORK-100	back	UPS-002 Task 5: placed by the tool in gfx_pc.cpp
+gfx_pc.cpp#5	port/fast3d/gfx_pc.cpp	39	22	0	(file scope)	(file scope)	FORK-019 FORK-052 FORK-053 FORK-082	back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_pc.cpp#6	port/fast3d/gfx_pc.cpp	45	1	0	(file scope)	(file scope)		back	UPS-002 Task 5: placed by the tool in gfx_pc_internal.h
+gfx_pc.cpp#7	port/fast3d/gfx_pc.cpp	125	2	2	portRoomCacheClear	absent upstream		back	UPS-002 Task 5: placed by the tool in gfx_pc_internal.h
+gfx_pc.cpp#8	port/fast3d/gfx_pc.cpp	144	3	0	(file scope)	(file scope)	FORK-058 FORK-086	back	UPS-002 Task 5: placed by the tool in gfx_pc_internal.h
+gfx_pc.cpp#9	port/fast3d/gfx_pc.cpp	203	15	0	(file scope)	(file scope)		back	UPS-002 Task 5: placed by the tool in gfx_pc_internal.h
+gfx_pc.cpp#10	port/fast3d/gfx_pc.cpp	209	3	0	(file scope)	(file scope)		back	UPS-002 Task 5: placed by the tool in gfx_pc_internal.h
+gfx_pc.cpp#11	port/fast3d/gfx_pc.cpp	210	1	0	(file scope)	(file scope)		back	UPS-002 Task 5: placed by the tool in gfx_pc_internal.h
+gfx_pc.cpp#12	port/fast3d/gfx_pc.cpp	392	3	0	thread	absent upstream	FORK-054	back	UPS-002 Task 5: placed by the tool in gfx_pc_internal.h
+gfx_pc.cpp#13	port/fast3d/gfx_pc.cpp	394	10	0	(file scope)	(file scope)	FORK-050 FORK-051 FORK-052 FORK-058 FORK-066	back	UPS-002 Task 5: placed by the tool in gfx_pc_internal.h
+gfx_pc.cpp#14	port/fast3d/gfx_pc.cpp	408	2	0	gfx_present_game_fb	port/fast3d/gfx_pc.cpp	FORK-019	back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_pc.cpp#15	port/fast3d/gfx_pc.cpp	428	6	0	(file scope)	(file scope)	FORK-053	back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_pc.cpp#16	port/fast3d/gfx_pc.cpp	453	1	0	(file scope)	(file scope)		back	UPS-002 Task 5: placed by the tool in gfx_pc_internal.h
+gfx_pc.cpp#17	port/fast3d/gfx_pc.cpp	454	47	0	(file scope)	(file scope)	FORK-050 FORK-053 FORK-058 FORK-066 FORK-075 FORK-082 FORK-130	back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_pc.cpp#18	port/fast3d/gfx_pc.cpp	464	9	0	(file scope)	(file scope)	FORK-028	back	UPS-002 Task 5: placed by the tool in gfx_pc_internal.h
+gfx_pc.cpp#19	port/fast3d/gfx_pc.cpp	504	11	0	progress	absent upstream	FORK-112	back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_pc.cpp#20	port/fast3d/gfx_pc.cpp	507	60	0	(file scope)	(file scope)	FORK-077 FORK-086 FORK-101 FORK-110	back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_pc.cpp#21	port/fast3d/gfx_pc.cpp	510	3	0	gfx_flush	port/fast3d/gfx_pc_internal.h	FORK-058	back	UPS-002 Task 5: placed by the tool in gfx_pc_internal.h
+gfx_pc.cpp#22	port/fast3d/gfx_pc.cpp	511	9	0	gfx_flush	port/fast3d/gfx_pc_internal.h	FORK-058 FORK-066	back	UPS-002 Task 5: placed by the tool in gfx_pc_internal.h
+gfx_pc.cpp#23	port/fast3d/gfx_pc.cpp	562	4	3	(file scope)	(file scope)		back	UPS-002 Task 5: placed by the tool in gfx_dxlu.inl
+gfx_pc.cpp#24	port/fast3d/gfx_pc.cpp	565	1	0	(file scope)	(file scope)	FORK-077	back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_pc.cpp#25	port/fast3d/gfx_pc.cpp	842	71	0	gfx_dxlu_new_view	absent upstream	FORK-082	back	UPS-002 Task 5: placed by the tool in gfx_dxlu.inl
+gfx_pc.cpp#26	port/fast3d/gfx_pc.cpp	919	1	0	gfx_dxlu_apply_state	port/fast3d/gfx_dxlu.inl	FORK-077	back	UPS-002 Task 5: placed by the tool in gfx_dxlu.inl
+gfx_pc.cpp#27	port/fast3d/gfx_pc.cpp	950	1	1	gfx_dxlu_apply_state	port/fast3d/gfx_dxlu.inl		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_pc.cpp#28	port/fast3d/gfx_pc.cpp	1419	2	0	gfx_dxlu_draw	port/fast3d/gfx_dxlu.inl	FORK-077 FORK-110	back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_pc.cpp#29	port/fast3d/gfx_pc.cpp	1435	2	2	gfx_dxlu_draw	port/fast3d/gfx_dxlu.inl		back	UPS-002 Task 5: placed by the tool in gfx_combiner.inl
+gfx_pc.cpp#30	port/fast3d/gfx_pc.cpp	1439	8	0	portProfNow	port/src/pcsched.c	FORK-134	back	UPS-002 Task 5: placed by the tool in gfx_combiner.inl
+gfx_pc.cpp#31	port/fast3d/gfx_pc.cpp	1463	4	0	gfx_shader_prewarm_load	port/fast3d/gfx_combiner.inl	FORK-123	back	UPS-002 Task 5: placed by the tool in gfx_combiner.inl
+gfx_pc.cpp#32	port/fast3d/gfx_pc.cpp	1508	9	0	gfx_shader_prewarm_step	port/fast3d/gfx_combiner.inl		back	UPS-002 Task 5: placed by the tool in gfx_combiner.inl
+gfx_pc.cpp#33	port/fast3d/gfx_pc.cpp	1510	1	1	gfx_shader_prewarm_step	port/fast3d/gfx_combiner.inl		back	UPS-002 Task 5: placed by the tool in gfx_combiner.inl
+gfx_pc.cpp#34	port/fast3d/gfx_pc.cpp	1518	6	0	gfx_shader_prewarm_step	port/fast3d/gfx_combiner.inl		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_pc.cpp#35	port/fast3d/gfx_pc.cpp	1795	3	0	(file scope)	(file scope)	FORK-058	back	UPS-002 Task 5: placed by the tool in gfx_texture.inl
+gfx_pc.cpp#36	port/fast3d/gfx_pc.cpp	1804	5	1	gfx_roc_apply_op	port/fast3d/gfx_texture.inl	FORK-058	back	UPS-002 Task 5: placed by the tool in gfx_texture.inl
+gfx_pc.cpp#37	port/fast3d/gfx_pc.cpp	1878	27	0	gfx_async_apply_pending	absent upstream	FORK-053 FORK-130	back	UPS-002 Task 5: placed by the tool in gfx_texture.inl
+gfx_pc.cpp#38	port/fast3d/gfx_pc.cpp	1881	3	0	gfx_texture_cache_clear	port/fast3d/gfx_texture.inl		back	UPS-002 Task 5: placed by the tool in gfx_texture.inl
+gfx_pc.cpp#39	port/fast3d/gfx_pc.cpp	1883	1	1	gfx_texture_cache_clear	port/fast3d/gfx_texture.inl		back	UPS-002 Task 5: placed by the tool in gfx_texture.inl
+gfx_pc.cpp#40	port/fast3d/gfx_pc.cpp	1911	1	0	(file scope)	(file scope)		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_pc.cpp#41	port/fast3d/gfx_pc.cpp	1968	1	1	gfx_texture_cache_lookup	port/fast3d/gfx_texture.inl		back	UPS-002 Task 5: placed by the tool in gfx_texture.inl
+gfx_pc.cpp#42	port/fast3d/gfx_pc.cpp	1976	1	0	gfx_texture_cache_lookup	port/fast3d/gfx_texture.inl		back	UPS-002 Task 5: placed by the tool in gfx_texture.inl
+gfx_pc.cpp#43	port/fast3d/gfx_pc.cpp	1979	1	0	gfx_texture_cache_lookup	port/fast3d/gfx_texture.inl		back	UPS-002 Task 5: placed by the tool in gfx_texture.inl
+gfx_pc.cpp#44	port/fast3d/gfx_pc.cpp	1980	1	0	gfx_texture_cache_lookup	port/fast3d/gfx_texture.inl		back	UPS-002 Task 5: placed by the tool in gfx_texture.inl
+gfx_pc.cpp#45	port/fast3d/gfx_pc.cpp	2022	1	1	gfx_texture_cache_delete_now	port/fast3d/gfx_texture.inl		back	UPS-002 Task 5: placed by the tool in gfx_texture.inl
+gfx_pc.cpp#46	port/fast3d/gfx_pc.cpp	2397	8	0	import_texture_i4	absent upstream	FORK-052 FORK-100	back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_pc.cpp#47	port/fast3d/gfx_pc.cpp	2406	21	0	import_texture_i8	absent upstream	FORK-050 FORK-052 FORK-100	back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_pc.cpp#48	port/fast3d/gfx_pc.cpp	2735	3	1	portProfNow	port/src/pcsched.c		back	UPS-002 Task 5: placed by the tool in gfx_texture.inl
+gfx_pc.cpp#49	port/fast3d/gfx_pc.cpp	2862	63	0	ge_texchurn_report	port/fast3d/gfx_texture.inl	FORK-058	back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_pc.cpp#50	port/fast3d/gfx_pc.cpp	2881	4	0	import_texture	port/fast3d/gfx_texture.inl	FORK-062	back	UPS-002 Task 5: placed by the tool in gfx_texture.inl
+gfx_pc.cpp#51	port/fast3d/gfx_pc.cpp	2886	1	1	import_texture	port/fast3d/gfx_texture.inl		back	UPS-002 Task 5: placed by the tool in gfx_texture.inl
+gfx_pc.cpp#52	port/fast3d/gfx_pc.cpp	2891	1	1	import_texture	port/fast3d/gfx_texture.inl		back	UPS-002 Task 5: placed by the tool in gfx_texture.inl
+gfx_pc.cpp#53	port/fast3d/gfx_pc.cpp	3035	22	0	import_texture	port/fast3d/gfx_texture.inl	FORK-050 FORK-052 FORK-053 FORK-058 FORK-100	back	UPS-002 Task 5: placed by the tool in gfx_texture.inl
+gfx_pc.cpp#54	port/fast3d/gfx_pc.cpp	3075	1	1	import_texture	port/fast3d/gfx_texture.inl		back	UPS-002 Task 5: placed by the tool in gfx_texture.inl
+gfx_pc.cpp#55	port/fast3d/gfx_pc.cpp	3100	7	2	import_texture	port/fast3d/gfx_texture.inl		back	UPS-002 Task 5: placed by the tool in gfx_texture.inl
+gfx_pc.cpp#56	port/fast3d/gfx_pc.cpp	3105	52	0	import_texture	port/fast3d/gfx_texture.inl	FORK-053 FORK-058	back	UPS-002 Task 5: placed by the tool in gfx_texture.inl
+gfx_pc.cpp#57	port/fast3d/gfx_pc.cpp	3222	1	1	import_texture	port/fast3d/gfx_texture.inl		back	UPS-002 Task 5: placed by the tool in gfx_texture.inl
+gfx_pc.cpp#58	port/fast3d/gfx_pc.cpp	3323	3	0	gfx_sp_matrix	port/fast3d/gfx_geometry.inl		back	UPS-002 Task 5: placed by the tool in gfx_geometry.inl
+gfx_pc.cpp#59	port/fast3d/gfx_pc.cpp	3340	1	0	gfx_sp_pop_matrix	port/fast3d/gfx_geometry.inl		back	UPS-002 Task 5: placed by the tool in gfx_geometry.inl
+gfx_pc.cpp#60	port/fast3d/gfx_pc.cpp	3382	2	1	gfx_sp_vertex	port/fast3d/gfx_geometry.inl		back	UPS-002 Task 5: placed by the tool in gfx_geometry.inl
+gfx_pc.cpp#61	port/fast3d/gfx_pc.cpp	3410	13	0	gfx_sp_vertex	port/fast3d/gfx_geometry.inl	FORK-066	back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_pc.cpp#62	port/fast3d/gfx_pc.cpp	3412	18	0	gfx_sp_vertex	port/fast3d/gfx_geometry.inl	FORK-058 FORK-086	back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_pc.cpp#63	port/fast3d/gfx_pc.cpp	3430	6	0	gfx_sp_vertex	port/fast3d/gfx_geometry.inl	FORK-058	back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_pc.cpp#64	port/fast3d/gfx_pc.cpp	3437	1	0	gfx_sp_vertex	port/fast3d/gfx_geometry.inl		back	UPS-002 Task 5: placed by the tool in gfx_geometry.inl
+gfx_pc.cpp#65	port/fast3d/gfx_pc.cpp	3448	1	0	gfx_sp_vertex	port/fast3d/gfx_geometry.inl		not-needed	UPS-002 Task 5: a blank line only; upstream's text has none at that place
+gfx_pc.cpp#66	port/fast3d/gfx_pc.cpp	3483	4	0	gfx_sp_vertex	port/fast3d/gfx_geometry.inl	FORK-058	back	UPS-002 Task 5: placed by the tool in gfx_geometry.inl
+gfx_pc.cpp#67	port/fast3d/gfx_pc.cpp	3517	10	0	gfx_sp_vertex	port/fast3d/gfx_geometry.inl	FORK-082	back	UPS-002 Task 5: placed by the tool in gfx_geometry.inl
+gfx_pc.cpp#68	port/fast3d/gfx_pc.cpp	3598	6	0	gfx_sp_vertex	port/fast3d/gfx_geometry.inl	FORK-058	back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_pc.cpp#69	port/fast3d/gfx_pc.cpp	3651	193	0	gfx_ge_farclip_mode	port/fast3d/gfx_geometry.inl	FORK-058 FORK-066 FORK-111 FORK-130	back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_pc.cpp#70	port/fast3d/gfx_pc.cpp	3653	3	0	gfx_sp_tri1	port/fast3d/gfx_tri.inl		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_pc.cpp#71	port/fast3d/gfx_pc.cpp	3659	9	0	gfx_sp_tri1	port/fast3d/gfx_tri.inl	FORK-086	back	UPS-002 Task 5: placed by the tool in gfx_tri.inl
+gfx_pc.cpp#72	port/fast3d/gfx_pc.cpp	3773	7	1	gfx_sp_tri1	port/fast3d/gfx_tri.inl	FORK-130	back	UPS-002 Task 5: placed by the tool in gfx_tri.inl
+gfx_pc.cpp#73	port/fast3d/gfx_pc.cpp	3776	2	1	gfx_sp_tri1	port/fast3d/gfx_tri.inl	FORK-112	back	UPS-002 Task 5: placed by the tool in gfx_tri.inl
+gfx_pc.cpp#74	port/fast3d/gfx_pc.cpp	3781	2	2	gfx_sp_tri1	port/fast3d/gfx_tri.inl		back	UPS-002 Task 5: placed by the tool in gfx_tri.inl
+gfx_pc.cpp#75	port/fast3d/gfx_pc.cpp	3785	1	1	gfx_sp_tri1	port/fast3d/gfx_tri.inl		back	UPS-002 Task 5: placed by the tool in gfx_tri.inl
+gfx_pc.cpp#76	port/fast3d/gfx_pc.cpp	3908	1	14	(file scope)	(file scope)		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_pc.cpp#77	port/fast3d/gfx_pc.cpp	3945	1	0	(file scope)	(file scope)		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_pc.cpp#78	port/fast3d/gfx_pc.cpp	3961	18	2	(file scope)	(file scope)	FORK-111	back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_pc.cpp#79	port/fast3d/gfx_pc.cpp	3994	2	0	(file scope)	(file scope)	FORK-075	back	UPS-002 Task 5: placed by the tool in gfx_tri.inl
+gfx_pc.cpp#80	port/fast3d/gfx_pc.cpp	4001	1	0	(file scope)	(file scope)		back	UPS-002 Task 5: placed by the tool in gfx_tri.inl
+gfx_pc.cpp#81	port/fast3d/gfx_pc.cpp	4111	3	0	(file scope)	(file scope)		back	UPS-002 Task 5: placed by the tool in gfx_tri.inl
+gfx_pc.cpp#82	port/fast3d/gfx_pc.cpp	4186	3	0	(file scope)	(file scope)	FORK-123	back	UPS-002 Task 5: placed by the tool in gfx_tri.inl
+gfx_pc.cpp#83	port/fast3d/gfx_pc.cpp	4205	1	0	(file scope)	(file scope)		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_pc.cpp#84	port/fast3d/gfx_pc.cpp	4277	6	0	(file scope)	(file scope)	FORK-050	back	UPS-002 Task 5: placed by the tool in gfx_tri.inl
+gfx_pc.cpp#85	port/fast3d/gfx_pc.cpp	4330	3	0	(file scope)	(file scope)		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_pc.cpp#86	port/fast3d/gfx_pc.cpp	4337	3	3	(file scope)	(file scope)		back	UPS-002 Task 5: placed by the tool in gfx_tri.inl
+gfx_pc.cpp#87	port/fast3d/gfx_pc.cpp	4344	4	1	(file scope)	(file scope)		back	UPS-002 Task 5: placed by the tool in gfx_tri.inl
+gfx_pc.cpp#88	port/fast3d/gfx_pc.cpp	4356	25	2	(file scope)	(file scope)	FORK-011 FORK-052 FORK-053 FORK-058	back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_pc.cpp#89	port/fast3d/gfx_pc.cpp	4418	1	1	(file scope)	(file scope)		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_pc.cpp#90	port/fast3d/gfx_pc.cpp	4424	1	0	(file scope)	(file scope)		back	UPS-002 Task 5: placed by the tool in gfx_tri.inl
+gfx_pc.cpp#91	port/fast3d/gfx_pc.cpp	4430	10	1	(file scope)	(file scope)	FORK-123	back	UPS-002 Task 5: placed by the tool in gfx_tri.inl
+gfx_pc.cpp#92	port/fast3d/gfx_pc.cpp	4432	1	2	(file scope)	(file scope)		back	UPS-002 Task 5: placed by the tool in gfx_tri.inl
+gfx_pc.cpp#93	port/fast3d/gfx_pc.cpp	4439	1	0	(file scope)	(file scope)		back	UPS-002 Task 5: placed by the tool in gfx_tri.inl
+gfx_pc.cpp#94	port/fast3d/gfx_pc.cpp	4445	1	0	(file scope)	(file scope)		back	UPS-002 Task 5: placed by the tool in gfx_tri.inl
+gfx_pc.cpp#95	port/fast3d/gfx_pc.cpp	4526	16	0	(file scope)	(file scope)		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_pc.cpp#96	port/fast3d/gfx_pc.cpp	4528	16	1	(file scope)	(file scope)	FORK-110	back	UPS-002 Task 5: placed by the tool in gfx_tri.inl
+gfx_pc.cpp#97	port/fast3d/gfx_pc.cpp	4619	9	2	(file scope)	(file scope)	FORK-053	back	UPS-002 Task 5: placed by the tool in gfx_tri.inl
+gfx_pc.cpp#98	port/fast3d/gfx_pc.cpp	4628	6	2	(file scope)	(file scope)	FORK-101	back	UPS-002 Task 5: placed by the tool in gfx_tri.inl
+gfx_pc.cpp#99	port/fast3d/gfx_pc.cpp	4742	103	0	(file scope)	(file scope)	FORK-058 FORK-066 FORK-086 FORK-130	back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_pc.cpp#100	port/fast3d/gfx_pc.cpp	4747	3	0	(file scope)	(file scope)	FORK-101	back	UPS-002 Task 5: placed by the tool in gfx_tri.inl
+gfx_pc.cpp#101	port/fast3d/gfx_pc.cpp	4751	24	0	(file scope)	(file scope)	FORK-058 FORK-066	back	UPS-002 Task 5: placed by the tool in gfx_tri.inl
+gfx_pc.cpp#102	port/fast3d/gfx_pc.cpp	4890	1	0	(file scope)	(file scope)		back	UPS-002 Task 5: placed by the tool in gfx_tri.inl
+gfx_pc.cpp#103	port/fast3d/gfx_pc.cpp	4898	2	1	(file scope)	(file scope)		back	UPS-002 Task 5: placed by the tool in gfx_tri.inl
+gfx_pc.cpp#104	port/fast3d/gfx_pc.cpp	5032	25	0	(file scope)	(file scope)	FORK-086 FORK-101	back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_pc.cpp#105	port/fast3d/gfx_pc.cpp	5035	10	0	(file scope)	(file scope)		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_pc.cpp#106	port/fast3d/gfx_pc.cpp	5227	30	0	gfx_adjust_viewport_or_scissor	port/fast3d/gfx_rdp_state.inl	FORK-113	back	UPS-002 Task 5: placed by the tool in gfx_rdp_state.inl
+gfx_pc.cpp#107	port/fast3d/gfx_pc.cpp	5278	6	2	gfx_sp_movemem	port/fast3d/gfx_rdp_state.inl		back	UPS-002 Task 5: placed by the tool in gfx_rdp_state.inl
+gfx_pc.cpp#108	port/fast3d/gfx_pc.cpp	5289	4	1	gfx_sp_moveword	port/fast3d/gfx_rdp_state.inl		back	UPS-002 Task 5: placed by the tool in gfx_rdp_state.inl
+gfx_pc.cpp#109	port/fast3d/gfx_pc.cpp	5739	162	0	gfx_dp_set_subpixel_offset	port/fast3d/gfx_rdp_state.inl	FORK-028 FORK-130	back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_pc.cpp#110	port/fast3d/gfx_pc.cpp	5779	42	0	gfx_draw_rectangle	port/fast3d/gfx_rect.inl		back	UPS-002 Task 5: placed by the tool in gfx_rect.inl
+gfx_pc.cpp#111	port/fast3d/gfx_pc.cpp	5785	2	19	gfx_draw_rectangle	port/fast3d/gfx_rect.inl		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_pc.cpp#112	port/fast3d/gfx_pc.cpp	5817	25	2	gfx_draw_rectangle	port/fast3d/gfx_rect.inl	FORK-130	back	UPS-002 Task 5: placed by the tool in gfx_rect.inl
+gfx_pc.cpp#113	port/fast3d/gfx_pc.cpp	5829	483	0	gfx_draw_rectangle	port/fast3d/gfx_rect.inl	FORK-006 FORK-010 FORK-048 FORK-069 FORK-092 FORK-147	back	UPS-002 Task 5: placed by the tool in gfx_rect.inl
+gfx_pc.cpp#114	port/fast3d/gfx_pc.cpp	5982	1	2	gfx_dp_texture_rectangle	port/fast3d/gfx_rect.inl		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_pc.cpp#115	port/fast3d/gfx_pc.cpp	5992	62	3	gfx_dp_texture_rectangle	port/fast3d/gfx_rect.inl	FORK-050 FORK-052	back	UPS-002 Task 5: placed by the tool in gfx_rect.inl
+gfx_pc.cpp#116	port/fast3d/gfx_pc.cpp	5996	1	1	gfx_dp_texture_rectangle	port/fast3d/gfx_rect.inl		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_pc.cpp#117	port/fast3d/gfx_pc.cpp	6095	19	0	gfx_dp_texture_rectangle	port/fast3d/gfx_rect.inl	FORK-050	back	UPS-002 Task 5: placed by the tool in gfx_rect.inl
+gfx_pc.cpp#118	port/fast3d/gfx_pc.cpp	6135	1	0	gfx_dp_texture_rectangle	port/fast3d/gfx_rect.inl		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_pc.cpp#119	port/fast3d/gfx_pc.cpp	6192	1	2	gfx_dp_fill_rectangle	port/fast3d/gfx_rect.inl		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_pc.cpp#120	port/fast3d/gfx_pc.cpp	7038	6	0	seg_addr	port/fast3d/gfx_interp.inl		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_pc.cpp#121	port/fast3d/gfx_pc.cpp	7078	1	1	(file scope)	(file scope)		back	UPS-002 Task 5: placed by the tool in gfx_interp.inl
+gfx_pc.cpp#122	port/fast3d/gfx_pc.cpp	7133	13	1	gfx_run_dl	port/fast3d/gfx_interp.inl		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_pc.cpp#123	port/fast3d/gfx_pc.cpp	7178	6	0	gfx_run_dl	port/fast3d/gfx_interp.inl		back	UPS-002 Task 5: placed by the tool in gfx_interp.inl
+gfx_pc.cpp#124	port/fast3d/gfx_pc.cpp	7181	1	0	gfx_run_dl	port/fast3d/gfx_interp.inl		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_pc.cpp#125	port/fast3d/gfx_pc.cpp	7188	1	1	gfx_run_dl	port/fast3d/gfx_interp.inl		back	UPS-002 Task 5: placed by the tool in gfx_interp.inl
+gfx_pc.cpp#126	port/fast3d/gfx_pc.cpp	7208	2	2	gfx_run_dl	port/fast3d/gfx_interp.inl		back	UPS-002 Task 5: placed by the tool in gfx_debug.inl
+gfx_pc.cpp#127	port/fast3d/gfx_pc.cpp	7239	129	0	gfx_run_dl	port/fast3d/gfx_interp.inl	FORK-053 FORK-058 FORK-066 FORK-075 FORK-077 FORK-082 FORK-086 FORK-101 FORK-110 FORK-113	back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_pc.cpp#128	port/fast3d/gfx_pc.cpp	7244	4	0	gfx_run_dl	port/fast3d/gfx_interp.inl		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_pc.cpp#129	port/fast3d/gfx_pc.cpp	7292	2	1	gfx_run_dl	port/fast3d/gfx_interp.inl		back	UPS-002 Task 5: placed by the tool in gfx_interp.inl
+gfx_pc.cpp#130	port/fast3d/gfx_pc.cpp	7299	6	2	gfx_run_dl	port/fast3d/gfx_interp.inl	FORK-101	back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_pc.cpp#131	port/fast3d/gfx_pc.cpp	7329	3	0	gfx_run_dl	port/fast3d/gfx_interp.inl	FORK-058	back	UPS-002 Task 5: placed by the tool in gfx_interp.inl
+gfx_pc.cpp#132	port/fast3d/gfx_pc.cpp	7370	1	1	gfx_run_dl	port/fast3d/gfx_interp.inl		back	UPS-002 Task 5: placed by the tool in gfx_interp.inl
+gfx_pc.cpp#133	port/fast3d/gfx_pc.cpp	7373	1	1	gfx_run_dl	port/fast3d/gfx_interp.inl		back	UPS-002 Task 5: placed by the tool in gfx_interp.inl
+gfx_pc.cpp#134	port/fast3d/gfx_pc.cpp	7402	1	1	gfx_run_dl	port/fast3d/gfx_interp.inl		back	UPS-002 Task 5: placed by the tool in gfx_interp.inl
+gfx_pc.cpp#135	port/fast3d/gfx_pc.cpp	7435	1	1	gfx_run_dl	port/fast3d/gfx_interp.inl		back	UPS-002 Task 5: placed by the tool in gfx_interp.inl
+gfx_pc.cpp#136	port/fast3d/gfx_pc.cpp	7539	1	1	gfx_run_dl	port/fast3d/gfx_interp.inl		back	UPS-002 Task 5: placed by the tool in gfx_interp.inl
+gfx_pc.cpp#137	port/fast3d/gfx_pc.cpp	7550	1	1	gfx_run_dl	port/fast3d/gfx_interp.inl		back	UPS-002 Task 5: placed by the tool in gfx_interp.inl
+gfx_pc.cpp#138	port/fast3d/gfx_pc.cpp	7565	1	1	gfx_run_dl	port/fast3d/gfx_interp.inl		back	UPS-002 Task 5: placed by the tool in gfx_interp.inl
+gfx_pc.cpp#139	port/fast3d/gfx_pc.cpp	7578	1	1	gfx_run_dl	port/fast3d/gfx_interp.inl		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_pc.cpp#140	port/fast3d/gfx_pc.cpp	7586	30	0	gfx_run_dl	port/fast3d/gfx_interp.inl		back	UPS-002 Task 5: placed by the tool in gfx_interp.inl
+gfx_pc.cpp#141	port/fast3d/gfx_pc.cpp	7606	1	0	gfx_run_dl	port/fast3d/gfx_interp.inl	FORK-101	back	UPS-002 Task 5: placed by the tool in gfx_interp.inl
+gfx_pc.cpp#142	port/fast3d/gfx_pc.cpp	7628	1	1	gfx_run_dl	port/fast3d/gfx_interp.inl		back	UPS-002 Task 5: placed by the tool in gfx_interp.inl
+gfx_pc.cpp#143	port/fast3d/gfx_pc.cpp	7632	1	1	gfx_run_dl	port/fast3d/gfx_interp.inl		back	UPS-002 Task 5: placed by the tool in gfx_interp.inl
+gfx_pc.cpp#144	port/fast3d/gfx_pc.cpp	7653	19	0	gfx_init	absent upstream		back	UPS-002 Task 5: placed by the tool in gfx_pc.cpp
+gfx_pc.cpp#145	port/fast3d/gfx_pc.cpp	7657	1	0	gfx_init	absent upstream		back	UPS-002 Task 5: placed by the tool in gfx_pc.cpp
+gfx_pc.cpp#146	port/fast3d/gfx_pc.cpp	7691	33	0	gfx_start_frame	absent upstream	FORK-050 FORK-052 FORK-053 FORK-058 FORK-066 FORK-082 FORK-086 FORK-101 FORK-130	back	UPS-002 Task 5: placed by the tool in gfx_pc.cpp
+gfx_pc.cpp#147	port/fast3d/gfx_pc.cpp	7693	2	1	gfx_start_frame	absent upstream	FORK-054	back	UPS-002 Task 5: placed by the tool in gfx_pc.cpp
+gfx_pc.cpp#148	port/fast3d/gfx_pc.cpp	7694	6	0	gfx_start_frame	absent upstream	FORK-019	back	UPS-002 Task 5: placed by the tool in gfx_pc.cpp
+gfx_pc.cpp#149	port/fast3d/gfx_pc.cpp	7699	9	0	gfx_start_frame	absent upstream	FORK-019	back	UPS-002 Task 5: placed by the tool in gfx_pc.cpp
+gfx_pc.cpp#150	port/fast3d/gfx_pc.cpp	7729	11	0	gfx_start_frame	absent upstream	FORK-113	back	UPS-002 Task 5: placed by the tool in gfx_pc.cpp
+gfx_pc.cpp#151	port/fast3d/gfx_pc.cpp	7743	1	1	gfx_start_frame	absent upstream		back	UPS-002 Task 5: placed by the tool in gfx_pc.cpp
+gfx_pc.cpp#152	port/fast3d/gfx_pc.cpp	7780	1	1	gfx_start_frame	absent upstream		back	UPS-002 Task 5: placed by the tool in gfx_pc.cpp
+gfx_pc.cpp#153	port/fast3d/gfx_pc.cpp	7817	3	0	gfx_opengl_poll_gl_error	absent upstream	FORK-130	back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_pc.cpp#154	port/fast3d/gfx_pc.cpp	7829	1	0	gfx_run	absent upstream	FORK-112	back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_pc.cpp#155	port/fast3d/gfx_pc.cpp	7834	4	0	gfx_run	absent upstream		back	UPS-002 Task 5: placed by the tool in gfx_pc.cpp
+gfx_pc.cpp#156	port/fast3d/gfx_pc.cpp	7848	3	0	gfx_run	absent upstream	FORK-134	back	UPS-002 Task 5: placed by the tool in gfx_pc.cpp
+gfx_pc.cpp#157	port/fast3d/gfx_pc.cpp	7896	1	0	gfx_run	absent upstream		back	UPS-002 Task 5: placed by the tool in gfx_pc.cpp
+gfx_pc.cpp#158	port/fast3d/gfx_pc.cpp	7898	1	1	gfx_run	absent upstream		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_pc.cpp#159	port/fast3d/gfx_pc.cpp	7901	7	0	gfx_run	absent upstream	FORK-130	back	UPS-002 Task 5: placed by the tool in gfx_pc.cpp
+gfx_pc.cpp#160	port/fast3d/gfx_pc.cpp	7902	1	0	gfx_run	absent upstream		back	UPS-002 Task 5: placed by the tool in gfx_pc.cpp
+gfx_pc.cpp#161	port/fast3d/gfx_pc.cpp	7931	19	0	gfx_run	absent upstream	FORK-019	back	UPS-002 Task 5: placed by the tool in gfx_pc.cpp
+gfx_pc.cpp#162	port/fast3d/gfx_pc.cpp	7967	13	0	gfx_present_game_fb	port/fast3d/gfx_pc.cpp	FORK-019	back	UPS-002 Task 5: placed by the tool in gfx_pc.cpp
+gfx_pc.cpp#163	port/fast3d/gfx_pc.cpp	7973	1	1	gfx_ge_con2d_set	port/fast3d/gfx_pc.cpp		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_pc.cpp#164	port/fast3d/gfx_pc.cpp	8036	4	0	gfx_set_line_mode	absent upstream	FORK-054	back	UPS-002 Task 5: placed by the tool in gfx_pc.cpp
+input_pc.c#1	port/src/input_pc.c	15	2	2	(file scope)	(file scope)		back	UPS-002 Task 6: placed by the tool in port/src/input_pc.c
+input_pc.c#2	port/src/input_pc.c	33	20	0	(file scope)	(file scope)	FORK-126 FORK-127 FORK-138 FORK-142	back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#3	port/src/input_pc.c	62	5	0	(file scope)	(file scope)	FORK-126	back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#4	port/src/input_pc.c	150	8	3	(file scope)	(file scope)	FORK-006 FORK-072 FORK-073 FORK-082 FORK-136	not-needed	UPS-002 Task 6: upstream replaced the hand-numbered PM_PORT_LAST with PORTACT_COUNT; the fork's actions are in PORT_ACTIONS (port_joyport.h)
+input_pc.c#5	port/src/input_pc.c	172	2	0	(file scope)	(file scope)		not-needed	UPS-002 Task 6: sPadMapNames is made from PORT_ACTIONS, which has the fork's names
+input_pc.c#6	port/src/input_pc.c	173	10	0	(file scope)	(file scope)		not-needed	UPS-002 Task 6: the same list, PORT_ACTIONS and PORT_ACTIONS_RA
+input_pc.c#7	port/src/input_pc.c	343	5	0	inputEntryDown	port/src/input_pc.c	FORK-127	back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#8	port/src/input_pc.c	375	1	1	inputParseMapToken	port/src/input_pc.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#9	port/src/input_pc.c	376	31	0	inputPadStyle	port/src/input_names.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#10	port/src/input_pc.c	378	1	0	inputPadAxisName	port/src/input_names.c		back	UPS-002 Task 6: already in port/include/port_input.h
+input_pc.c#11	port/src/input_pc.c	560	1	0	(file scope)	(file scope)		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#12	port/src/input_pc.c	732	1	0	(file scope)	(file scope)	FORK-126	back	UPS-002 Task 6: placed by the tool in port/src/input_pc.c
+input_pc.c#13	port/src/input_pc.c	787	1	0	(file scope)	(file scope)		not-needed	UPS-002 Task 6: the guard would leave s_FreeDelta undefined in a browser build, where upstream's input_mouse.c reads it in every build
+input_pc.c#14	port/src/input_pc.c	790	3	0	(file scope)	(file scope)		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#15	port/src/input_pc.c	800	114	0	(file scope)	(file scope)		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#16	port/src/input_pc.c	809	16	0	(file scope)	(file scope)		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#17	port/src/input_pc.c	829	1	0	inputOpenController	port/src/input_pc.c	FORK-127	back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#18	port/src/input_pc.c	861	1	0	inputCloseController	port/src/input_pc.c	FORK-127	back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#19	port/src/input_pc.c	980	51	0	portInputP1KbmMuted	port/src/input_assign.c	FORK-142	back	UPS-002 Task 6: placed by the tool in port/src/input_assign.c
+input_pc.c#20	port/src/input_pc.c	1779	22	0	inputFixedKeyDown	port/src/input_kbm.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#21	port/src/input_pc.c	1798	4	1	inputFixedKeyDown	port/src/input_kbm.c	FORK-142	back	UPS-002 Task 6: placed by the tool in port/src/input_kbm.c
+input_pc.c#22	port/src/input_pc.c	1884	106	0	inputFixedKeyDown	port/src/input_kbm.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#23	port/src/input_pc.c	1898	16	0	inputEventWatch	port/src/input_kbm.c	FORK-127	back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#24	port/src/input_pc.c	1908	3	0	inputEventWatch	port/src/input_kbm.c		back	UPS-002 Task 6: placed by the tool in port/src/input_kbm.c
+input_pc.c#25	port/src/input_pc.c	1922	3	0	inputEventWatch	port/src/input_kbm.c		back	UPS-002 Task 6: placed by the tool in port/src/input_kbm.c
+input_pc.c#26	port/src/input_pc.c	1929	2	0	inputEventWatch	port/src/input_kbm.c		back	UPS-002 Task 6: placed by the tool in port/src/input_kbm.c
+input_pc.c#27	port/src/input_pc.c	1934	3	0	inputEventWatch	port/src/input_kbm.c	FORK-091	back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#28	port/src/input_pc.c	1943	6	0	inputEventWatch	port/src/input_kbm.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#29	port/src/input_pc.c	1944	1	0	inputEventWatch	port/src/input_kbm.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#30	port/src/input_pc.c	1947	9	0	inputEventWatch	port/src/input_kbm.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#31	port/src/input_pc.c	1949	5	0	inputEventWatch	port/src/input_kbm.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#32	port/src/input_pc.c	2058	8	0	inputBackendHints	port/src/input_pc.c	FORK-128	not-needed	UPS-002 Task 6: SDL3 names the hint SDL_HINT_JOYSTICK_ENHANCED_REPORTS and upstream already sets it
+input_pc.c#33	port/src/input_pc.c	2126	5	0	portInputInit	port/src/input_pc.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#34	port/src/input_pc.c	2138	6	0	portInputInit	port/src/input_pc.c		back	UPS-002 Task 6: placed by the tool in port/src/input_pc.c
+input_pc.c#35	port/src/input_pc.c	2139	5	0	portInputInit	port/src/input_pc.c		back	UPS-002 Task 6: placed by the tool in port/src/input_pc.c
+input_pc.c#36	port/src/input_pc.c	2141	0	1	portInputInit	port/src/input_pc.c		back	UPS-002 Task 6: placed by the tool in port/src/input_pc.c
+input_pc.c#37	port/src/input_pc.c	2362	1	1	inputAxisInverted	port/src/input_layouts.c		back	UPS-002 Task 6: placed by the tool in port/src/input_layouts.c
+input_pc.c#38	port/src/input_pc.c	2392	1	1	inputIsN64Pad	port/src/input_layouts.c		back	UPS-002 Task 6: placed by the tool in port/src/input_layouts.c
+input_pc.c#39	port/src/input_pc.c	2491	2	14	inputDefaultTokensBuiltin	port/src/input_layouts.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#40	port/src/input_pc.c	2540	1	1	inputDefaultTokensBuiltin	port/src/input_layouts.c		back	UPS-002 Task 6: placed by the tool in port/src/input_internal.h
+input_pc.c#41	port/src/input_pc.c	2544	2	1	inputDefaultTokensBuiltin	port/src/input_layouts.c		back	UPS-002 Task 6: placed by the tool in port/src/input_internal.h
+input_pc.c#42	port/src/input_pc.c	2564	1	0	(file scope)	(file scope)		back	UPS-002 Task 6: placed by the tool in port/src/input_internal.h
+input_pc.c#43	port/src/input_pc.c	2711	1	0	inputLoadLayoutFile	port/src/input_layouts.c		back	UPS-002 Task 6: placed by the tool in port/src/input_layouts.c
+input_pc.c#44	port/src/input_pc.c	2727	6	0	inputLoadLayoutFile	port/src/input_layouts.c	FORK-136	back	UPS-002 Task 6: placed by the tool in port/src/input_layouts.c
+input_pc.c#45	port/src/input_pc.c	2751	5	0	inputLayoutMatches	port/src/input_layouts.c		back	UPS-002 Task 6: placed by the tool in port/src/input_layouts.c
+input_pc.c#46	port/src/input_pc.c	3515	3	0	portInputSetOption	port/src/input_options.c	FORK-127	back	UPS-002 Task 6: placed by hand in port/src/input_options.c, upstream's option table
+input_pc.c#47	port/src/input_pc.c	3764	33	0	portInputDeviceLabel	port/src/input_names.c		back	UPS-002 Task 6: placed by the tool in port/src/input_names.c
+input_pc.c#48	port/src/input_pc.c	4079	6	0	inputPadStyle	port/src/input_names.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#49	port/src/input_pc.c	4103	6	0	inputPadButtonName	port/src/input_names.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#50	port/src/input_pc.c	4161	6	0	inputPadAxisName	port/src/input_names.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#51	port/src/input_pc.c	5953	17	0	portInputPadCaptureTick	port/src/input_rebind.c		back	UPS-002 Task 6: placed by the tool in port/src/input_rebind.c
+input_pc.c#52	port/src/input_pc.c	6130	3	0	portInputP1ViewPad	port/src/input_assign.c		back	UPS-002 Task 6: placed by the tool in port/src/input_assign.c
+input_pc.c#53	port/src/input_pc.c	6131	1	0	portInputP1ViewPad	port/src/input_assign.c		back	UPS-002 Task 6: placed by the tool in port/src/input_assign.c
+input_pc.c#54	port/src/input_pc.c	6770	7	0	portInputAssignTick	port/src/input_assign.c		back	UPS-002 Task 6: placed by the tool in port/src/input_assign.c
+input_pc.c#55	port/src/input_pc.c	7226	3	0	portInputOptionGet	port/src/input_options.c	FORK-127	back	UPS-002 Task 6: placed by hand in port/src/input_options.c
+input_pc.c#56	port/src/input_pc.c	7264	3	0	portInputOptionSet	port/src/input_options.c	FORK-127	back	UPS-002 Task 6: placed by hand in port/src/input_options.c
+input_pc.c#57	port/src/input_pc.c	7326	2	2	inputCircleToOctagon	port/src/input_pc.c		back	UPS-002 Task 6: placed by the tool in port/src/input_pc.c
+input_pc.c#58	port/src/input_pc.c	7342	1	1	inputAxisScaleDz	port/src/input_pc.c		back	UPS-002 Task 6: placed by the tool in port/src/input_pc.c
+input_pc.c#59	port/src/input_pc.c	7349	11	1	inputAxisScale	port/src/input_pc.c	FORK-126	back	UPS-002 Task 6: placed by the tool in port/src/input_pc.c
+input_pc.c#60	port/src/input_pc.c	7352	4	1	inputAxisScale	port/src/input_pc.c		back	UPS-002 Task 6: placed by the tool in port/src/input_pc.c
+input_pc.c#61	port/src/input_pc.c	7354	5	1	inputAxisScaleLook	port/src/input_pc.c		back	UPS-002 Task 6: placed by the tool in port/src/input_pc.c
+input_pc.c#62	port/src/input_pc.c	7566	3	0	portInputPollTick	port/src/input_pc.c		back	UPS-002 Task 6: placed by the tool in port/src/input_pc.c
+input_pc.c#63	port/src/input_pc.c	7570	79	0	portInputPollTick	port/src/input_pc.c	FORK-127	back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#64	port/src/input_pc.c	7587	3	0	portInputPadMerge	port/src/input_pc.c	FORK-127	back	UPS-002 Task 6: placed by the tool in port/src/input_pc.c
+input_pc.c#65	port/src/input_pc.c	7615	8	0	portInputPadMerge	port/src/input_pc.c	FORK-125	back	UPS-002 Task 6: placed by the tool in port/src/input_pc.c
+input_pc.c#66	port/src/input_pc.c	7708	17	0	portInputPadMerge	port/src/input_pc.c		back	UPS-002 Task 6: placed by the tool in port/src/input_pc.c
+input_pc.c#67	port/src/input_pc.c	7711	4	2	portInputPadMerge	port/src/input_pc.c		back	UPS-002 Task 6: placed by the tool in port/src/input_pc.c
+input_pc.c#68	port/src/input_pc.c	7715	2	1	portInputPadMerge	port/src/input_pc.c		back	UPS-002 Task 6: placed by the tool in port/src/input_pc.c
+input_pc.c#69	port/src/input_pc.c	7848	1	1	portInputPadMerge	port/src/input_pc.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#70	port/src/input_pc.c	7854	1	1	portInputPadMerge	port/src/input_pc.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#71	port/src/input_pc.c	8036	2	2	portInputPadMerge	port/src/input_pc.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#72	port/src/input_pc.c	8106	2	2	portInputPadMerge	port/src/input_pc.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#73	port/src/input_pc.c	8139	1	1	portInputPadMerge	port/src/input_pc.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#74	port/src/input_pc.c	8152	1	1	portInputPadMerge	port/src/input_pc.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#75	port/src/input_pc.c	8354	3	0	portMouseApplyCapture	port/src/input_mouse.c		back	UPS-002 Task 6: placed by the tool in port/src/input_mouse.c
+input_pc.c#76	port/src/input_pc.c	8358	5	0	portMouseApplyCapture	port/src/input_mouse.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#77	port/src/input_pc.c	8359	1	0	portMouseApplyCapture	port/src/input_mouse.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#78	port/src/input_pc.c	8360	49	0	portMouseApplyCapture	port/src/input_mouse.c	FORK-092 FORK-138	back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#79	port/src/input_pc.c	8371	3	0	portInputMouseUpdate	port/src/input_mouse.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#80	port/src/input_pc.c	8384	4	1	portInputMouseUpdate	port/src/input_mouse.c	FORK-138	back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#81	port/src/input_pc.c	8392	3	0	portInputMouseUpdate	port/src/input_mouse.c		back	UPS-002 Task 6: placed by the tool in port/src/input_mouse.c
+input_pc.c#82	port/src/input_pc.c	8401	3	0	portInputMouseUpdate	port/src/input_mouse.c		back	UPS-002 Task 6: placed by the tool in port/src/input_mouse.c
+input_pc.c#83	port/src/input_pc.c	8482	12	0	portInputMouseUpdate	port/src/input_mouse.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#84	port/src/input_pc.c	8485	5	0	portInputMouseUpdate	port/src/input_mouse.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#85	port/src/input_pc.c	8508	8	0	portInputMouseUpdate	port/src/input_mouse.c		back	UPS-002 Task 6: placed by the tool in port/src/input_mouse.c
+input_pc.c#86	port/src/input_pc.c	8551	1	0	portInputMouseUpdate	port/src/input_mouse.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#87	port/src/input_pc.c	8555	3	0	portInputMouseUpdate	port/src/input_mouse.c	FORK-138	back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#88	port/src/input_pc.c	8592	4	0	portInputMouseTickConsume	port/src/input_mouse.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#89	port/src/input_pc.c	8619	4	0	portInputMouseWindowPos	port/src/input_mouse.c		back	UPS-002 Task 6: placed by the tool in port/src/input_mouse.c
+input_pc.c#90	port/src/input_pc.c	8629	7	0	mouseWarpFree	port/src/input_mouse.c		back	UPS-002 Task 6: placed by the tool in port/src/input_mouse.c
+input_pc.c#91	port/src/input_pc.c	8667	1	0	mouseWarpFree	port/src/input_mouse.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#92	port/src/input_pc.c	8671	4	0	portInputMouseWarp	port/src/input_mouse.c		back	UPS-002 Task 6: placed by the tool in port/src/input_mouse.c
+input_pc.c#93	port/src/input_pc.c	8689	4	0	portInputMousePark	port/src/input_mouse.c		back	UPS-002 Task 6: placed by the tool in port/src/input_mouse.c
+input_pc.c#94	port/src/input_pc.c	8949	1	0	portInputRumble	port/src/input_pc.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+video.c#1	port/src/video.c	13	19	0	(file scope)	(file scope)	FORK-053 FORK-082 FORK-114 FORK-142	back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+video.c#2	port/src/video.c	24	6	0	(file scope)	(file scope)	FORK-122	back	UPS-002 Task 5: placed by hand, each include in the file that uses it; the SDL_syswm.h include is left out, SDL3 has no such header
+video.c#3	port/src/video.c	31	3	0	(file scope)	(file scope)	FORK-095	back	UPS-002 Task 5: placed by the tool in video_internal.h
+video.c#4	port/src/video.c	79	2	2	(file scope)	(file scope)		back	UPS-002 Task 5: placed by the tool in video.c
+video.c#5	port/src/video.c	122	1	1	(file scope)	(file scope)		back	UPS-002 Task 5: placed by the tool in video.c
+video.c#6	port/src/video.c	157	1	1	(file scope)	(file scope)		back	UPS-002 Task 5: placed by the tool in video.c
+video.c#7	port/src/video.c	160	25	5	(file scope)	(file scope)	FORK-051 FORK-052 FORK-058 FORK-066	back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+video.c#8	port/src/video.c	166	11	4	(file scope)	(file scope)	FORK-123	back	UPS-002 Task 5: placed by the tool in video.c
+video.c#9	port/src/video.c	307	4	0	(file scope)	(file scope)	FORK-067	back	UPS-002 Task 5: placed by the tool in video.c
+video.c#10	port/src/video.c	847	2	0	videoSetDisplayOption	port/src/video.c		back	UPS-002 Task 5: both prototypes are in port_video.h, which upstream's video_internal.h includes
+video.c#11	port/src/video.c	1062	11	0	videoLowResLines	port/src/video.c	FORK-051	back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+video.c#12	port/src/video.c	1072	8	1	videoSetDisplayOption	port/src/video.c		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+video.c#13	port/src/video.c	1077	14	0	videoSetDisplayOption	port/src/video.c	FORK-033 FORK-053	back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+video.c#14	port/src/video.c	1294	1	0	videoSetDisplayOption	port/src/video.c		back	UPS-002 Task 5: placed by the tool in video.c
+video.c#15	port/src/video.c	1430	3	0	videoOnFullscreenChanged	port/src/video.c		back	UPS-002 Task 5: placed by the tool in video.c
+video.c#16	port/src/video.c	1450	9	0	portVideoOptionGet	port/src/video.c		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+video.c#17	port/src/video.c	1603	23	0	portVideoOptionSet	port/src/video.c	FORK-058 FORK-066	back	UPS-002 Task 5: placed by the tool in video.c
+video.c#18	port/src/video.c	1798	4	1	videoMouseWheel	port/src/video_kbm.c	FORK-073	back	UPS-002 Task 5: PORT_BIND_MAX is 64 in video_internal.h since Task 4; the fork's comment is not carried
+video.c#19	port/src/video.c	1871	1	0	portJoyPortPoll	port/src/joy_port.c		back	UPS-002 Task 5: placed by the tool in video_kbm.c
+video.c#20	port/src/video.c	1872	1	0	portConIsOpen	port/src/port_console.c	FORK-019	back	UPS-002 Task 5: placed by the tool in video_kbm.c
+video.c#21	port/src/video.c	1873	3	0	portInputP1KbmMuted	port/src/input_assign.c	FORK-129	back	UPS-002 Task 5: placed by the tool in video_kbm.c
+video.c#22	port/src/video.c	1997	1	1	portReturnStartTickConsume	port/src/video_kbm.c		back	UPS-002 Task 5: placed by the tool in video_kbm.c
+video.c#23	port/src/video.c	2000	1	1	portReturnStartThisTick	port/src/video_kbm.c		back	UPS-002 Task 5: placed by the tool in video_kbm.c
+video.c#24	port/src/video.c	2005	1	0	portReturnStartThisTick	port/src/video_kbm.c		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+video.c#25	port/src/video.c	2155	14	0	videoParseBindValue	port/src/video_kbm.c	FORK-122	back	UPS-002 Task 5: placed by the tool in video_kbm.c
+video.c#26	port/src/video.c	2181	2	1	videoParseBindValue	port/src/video_kbm.c		back	UPS-002 Task 5: placed by the tool in video_kbm.c
+video.c#27	port/src/video.c	2250	6	0	videoWriteDefaultIni	port/src/video.c	FORK-126 FORK-127	back	UPS-002 Task 5: placed by the tool in video.c
+video.c#28	port/src/video.c	2286	9	0	videoWriteDefaultIni	port/src/video.c		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+video.c#29	port/src/video.c	2320	9	0	videoWriteDefaultIni	port/src/video.c	FORK-010 FORK-069	back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+video.c#30	port/src/video.c	2323	70	0	videoWriteDefaultIni	port/src/video.c	FORK-071 FORK-072 FORK-073 FORK-074 FORK-075 FORK-078 FORK-081 FORK-082 FORK-083 FORK-084 FORK-099 FORK-100 FORK-108 FORK-109 FORK-110 FORK-114 FORK-121 FORK-135 FORK-137 FORK-141 FORK-143 FORK-144	back	UPS-002 Task 5: 68 of 70 lines placed by hand; upstream's own lines write skip_intro and hdr_paper_white (ownership: Task 8)
+video.c#31	port/src/video.c	2373	4	2	videoWriteDefaultIni	port/src/video.c	FORK-142	back	UPS-002 Task 5: placed by the tool in video_text.c
+video.c#32	port/src/video.c	2392	11	0	portTextQueuePush	port/src/video_text.c		back	UPS-002 Task 5: placed by the tool in video_text.c
+video.c#33	port/src/video.c	2460	2	0	portTextInputStop	port/src/video_text.c	FORK-142	back	UPS-002 Task 5: placed by the tool in video_text.c
+video.c#34	port/src/video.c	2506	35	0	portTextInputPushKey	port/src/video_text.c	FORK-142	back	UPS-002 Task 5: placed by the tool in video_text.c
+video.c#35	port/src/video.c	2543	4	0	portShowErrorBox	port/src/video_text.c		back	UPS-002 Task 5: placed by the tool in video_text.c
+video.c#36	port/src/video.c	2544	43	0	portShowErrorBox	port/src/video_text.c		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+video.c#37	port/src/video.c	2545	1	0	portShowErrorBox	port/src/video_text.c		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+video.c#38	port/src/video.c	2547	2	4	portShowErrorBox	port/src/video_text.c		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+video.c#39	port/src/video.c	2552	4	0	portRequestQuit	port/src/video_text.c		back	UPS-002 Task 5: placed by the tool in video_text.c
+video.c#40	port/src/video.c	2556	1	0	portRequestQuit	port/src/video_text.c		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+video.c#41	port/src/video.c	2567	1	1	portRequestQuit	port/src/video_text.c	FORK-132	back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+video.c#42	port/src/video.c	2820	36	0	videoIniWriteKeys	port/src/video.c		back	UPS-002 Task 5: placed by the tool in video.c
+video.c#43	port/src/video.c	2840	8	0	portIniWriteStrs	port/src/video.c		back	UPS-002 Task 5: placed by the tool in video.c
+video.c#44	port/src/video.c	2862	1	0	(file scope)	(file scope)		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+video.c#45	port/src/video.c	2880	1	0	portVideoKbmBindsAppend	port/src/video_kbm.c		back	UPS-002 Task 5: placed by the tool in video_kbm.c
+video.c#46	port/src/video.c	2958	5	0	videoApplyBindLine	port/src/video_kbm.c		back	UPS-002 Task 5: placed by the tool in video_kbm.c
+video.c#47	port/src/video.c	3024	19	0	videoKbmBindsLoad	port/src/video_kbm.c		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+video.c#48	port/src/video.c	3027	1	1	videoPortBindNewDefaults	port/src/video_kbm.c		back	UPS-002 Task 5: placed by the tool in video_kbm.c
+video.c#49	port/src/video.c	3160	3	0	videoSaveWindowIni	port/src/video.c		back	UPS-002 Task 5: placed by the tool in video.c
+video.c#50	port/src/video.c	3192	46	0	videoBindToText	port/src/video_kbm.c	FORK-067	back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+video.c#51	port/src/video.c	3204	1	0	videoLoadConfig	port/src/video.c	FORK-082	back	UPS-002 Task 5: placed by the tool in video.c
+video.c#52	port/src/video.c	3205	1	0	videoLoadConfig	port/src/video.c		back	UPS-002 Task 5: placed by the tool in video.c
+video.c#53	port/src/video.c	3270	6	1	videoLoadConfig	port/src/video.c		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+video.c#54	port/src/video.c	3276	1	0	videoLoadConfig	port/src/video.c		back	UPS-002 Task 5: placed by the tool in video.c
+video.c#55	port/src/video.c	3380	23	0	(file scope)	(file scope)		back	UPS-002 Task 5: placed by the tool in video.c
+video.c#56	port/src/video.c	3396	3	0	videoResBuild	port/src/video.c		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+video.c#57	port/src/video.c	3535	3	0	portVideoResCurrent	port/src/video.c		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+video.c#58	port/src/video.c	4151	3	2	videoWheelDrain	port/src/video_kbm.c		back	UPS-002 Task 5: placed by the tool in video_kbm.c
+video.c#59	port/src/video.c	4154	1	1	videoWheelDrain	port/src/video_kbm.c		back	UPS-002 Task 5: placed by the tool in video_kbm.c
+video.c#60	port/src/video.c	4158	1	0	videoWheelDrain	port/src/video_kbm.c		back	UPS-002 Task 5: placed by the tool in video_kbm.c
+video.c#61	port/src/video.c	4163	1	1	videoWheelDrain	port/src/video_kbm.c		back	UPS-002 Task 5: placed by the tool in video_kbm.c
+video.c#62	port/src/video.c	4166	2	1	videoWheelDrain	port/src/video_kbm.c		back	UPS-002 Task 5: placed by the tool in video_kbm.c
+video.c#63	port/src/video.c	4181	10	0	videoWheelDrain	port/src/video_kbm.c		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+video.c#64	port/src/video.c	4207	1	0	videoGetPad	port/src/video_kbm.c		back	UPS-002 Task 5: placed by the tool in video_kbm.c
+video.c#65	port/src/video.c	4280	3	0	videoGetPad	port/src/video_kbm.c	FORK-019	back	UPS-002 Task 5: placed by the tool in video_kbm.c
+video.c#66	port/src/video.c	4282	5	1	videoGetPad	port/src/video_kbm.c	FORK-129	back	UPS-002 Task 5: placed by the tool in video_kbm.c
+video.c#67	port/src/video.c	4364	17	0	videoGetPad	port/src/video_kbm.c		back	UPS-002 Task 5: placed by the tool in video_kbm.c
+video.c#68	port/src/video.c	4375	6	1	videoGetPad	port/src/video_kbm.c	FORK-019 FORK-129	back	UPS-002 Task 5: placed by the tool in video_kbm.c
+video.c#69	port/src/video.c	4390	1	0	videoGetPad	port/src/video_kbm.c		back	UPS-002 Task 5: placed by the tool in video_kbm.c
+video.c#70	port/src/video.c	4632	1	0	videoGetPad	port/src/video_kbm.c	FORK-069	back	UPS-002 Task 5: placed by the tool in video_kbm.c
+video.c#71	port/src/video.c	4645	2	0	videoGetPad	port/src/video_kbm.c		back	UPS-002 Task 5: placed by the tool in video_kbm.c
+video.c#72	port/src/video.c	4661	1	1	videoGetPad	port/src/video_kbm.c		back	UPS-002 Task 5: placed by the tool in video_kbm.c
+video.c#73	port/src/video.c	4783	18	0	videoIniWritableCheck	port/src/video.c		back	UPS-002 Task 5: placed by the tool in video.c
+video.c#74	port/src/video.c	4785	2	2	videoIniWritableCheck	port/src/video.c		back	UPS-002 Task 5: placed by the tool in video.c
+video.c#75	port/src/video.c	4788	1	1	videoIniWritableCheck	port/src/video.c		back	UPS-002 Task 5: placed by the tool in video.c
+video.c#76	port/src/video.c	4790	1	0	videoIniWritableCheck	port/src/video.c		back	UPS-002 Task 5: placed by the tool in video.c
+video.c#77	port/src/video.c	4802	3	0	videoInit	port/src/video.c	FORK-095	back	UPS-002 Task 5: placed by the tool in video.c
+video.c#78	port/src/video.c	4821	4	1	videoInit	port/src/video.c		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+video.c#79	port/src/video.c	4826	1	1	videoInit	port/src/video.c		back	UPS-002 Task 5: placed by the tool in video.c
+video.c#80	port/src/video.c	4843	15	0	videoInit	port/src/video.c		back	UPS-002 Task 5: placed by the tool in video.c
+video.c#81	port/src/video.c	4881	14	0	videoInit	port/src/video.c	FORK-052 FORK-053	back	UPS-002 Task 5: placed by the tool in video.c
+video.c#82	port/src/video.c	4902	0	1	videoInit	port/src/video.c		back	UPS-002 Task 5: placed by the tool in video.c
+video.c#83	port/src/video.c	4903	1	0	videoInit	port/src/video.c	FORK-058	back	UPS-002 Task 5: placed by the tool in video.c
+video.c#84	port/src/video.c	4934	3	0	videoInit	port/src/video.c		back	UPS-002 Task 5: placed by the tool in video.c
+video.c#85	port/src/video.c	4974	2	0	videoStartFrame	port/src/video.c	FORK-052 FORK-053	back	UPS-002 Task 5: placed by the tool in video.c
+video.c#86	port/src/video.c	5083	1	0	(file scope)	(file scope)		back	UPS-002 Task 5: placed by the tool in video_thread.c
+video.c#87	port/src/video.c	5103	6	0	portRenderThreadProc	port/src/video_thread.c	FORK-094	back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+video.c#88	port/src/video.c	5121	1	0	portRenderThreadProc	port/src/video_thread.c		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+video.c#89	port/src/video.c	5140	1	0	portRenderThreadProc	port/src/video_thread.c		back	UPS-002 Task 5: placed by the tool in video_thread.c
+video.c#90	port/src/video.c	5203	13	0	portRenderDrainCompletions	port/src/video_thread.c		back	UPS-002 Task 5: placed by the tool in video_thread.c
+video.c#91	port/src/video.c	5235	5	1	portRenderWaitCompletion	port/src/video_thread.c	FORK-132	back	UPS-002 Task 5: placed by the tool in video_thread.c
+video.c#92	port/src/video.c	5250	7	0	portRenderThreadStop	port/src/video_thread.c		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+video.c#93	port/src/video.c	5252	4	0	portRenderThreadStop	port/src/video_thread.c		back	UPS-002 Task 5: placed by the tool in video_thread.c
+video.c#94	port/src/video.c	5256	205	0	portRenderThreadStop	port/src/video_thread.c	FORK-132	back	UPS-002 Task 5: placed by the tool in video_thread.c
+video.c#95	port/src/video.c	5259	3	0	portRenderThreadWanted	port/src/video_thread.c		back	UPS-002 Task 5: placed by the tool in video_thread.c
+video.c#96	port/src/video.c	5262	4	0	portRenderThreadWanted	port/src/video_thread.c		back	UPS-002 Task 5: placed by the tool in video_thread.c
+video.c#97	port/src/video.c	5263	1	0	portRenderThreadWanted	port/src/video_thread.c		back	UPS-002 Task 5: placed by the tool in video_thread.c
+video.c#98	port/src/video.c	5417	0	1	portMouseBlocksAutoAim	port/src/video.c		back	UPS-002 Task 5: placed by the tool in video.c
+video.c#99	port/src/video.c	5425	13	2	portMouseBlocksAutoAim	port/src/video.c		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+video.c#100	port/src/video.c	5507	1	1	portShadowAlphaPct	port/src/video.c		back	UPS-002 Task 5: placed by the tool in video.c
+options.c#1	src/game/options.c	10	1	0	(file scope)	(file scope)		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+options.c#2	src/game/options.c	13	1	0	(file scope)	(file scope)		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_watch.c
+options.c#3	src/game/options.c	20	2	0	(file scope)	(file scope)		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+options.c#4	src/game/options.c	23	1	0	(file scope)	(file scope)		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+options.c#5	src/game/options.c	24	2	0	(file scope)	(file scope)		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_watch.c
+options.c#6	src/game/options.c	287	0	4	(file scope)	(file scope)		not-needed	UPS-002 Task 8: upstream's options.c keeps its own WatchContButtonPositions and reaches gunfire.c through watch_internal.h; it does not include gun.h, whose typedef the fork used
+options.c#7	src/game/options.c	562	2	2	sub_GAME_7F0A4B40	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+options.c#8	src/game/options.c	1184	1	0	(file scope)	(file scope)	FORK-138	not-needed	UPS-007 Task 5: a comment or a declaration, which upstream's headers (port_game.h, port_video.h) or its own comment has now
+options.c#9	src/game/options.c	1358	1	0	portWatchMouseTick	absent at Core; later: port/src/menu_watchmouse.c	FORK-138	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_watchmouse.c
+options.c#10	src/game/options.c	1886	5	0	portWatchMouseTick	absent at Core; later: port/src/menu_watchmouse.c	FORK-138	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_watchmouse.c
+options.c#11	src/game/options.c	1915	9	0	portWatchMouseTick	absent at Core; later: port/src/menu_watchmouse.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_watchmouse.c
+options.c#12	src/game/options.c	2220	1	1	portWatchMouseDraw	absent at Core; later: port/src/menu_watchmouse.c		back	UPS-007 Task 2: a removal; upstream's menu files do not have the removed lines, or the fork's form of them stands
+options.c#13	src/game/options.c	2229	8	0	portWatchMouseDraw	absent at Core; later: port/src/menu_watchmouse.c	FORK-138	back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_watchmouse.c; 2 of its 6 lines reworded by hand for that file
+options.c#14	src/game/options.c	3647	4	2	draw_background_health_and_armor	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+options.c#15	src/game/options.c	3810	5	5	draw_abort_cancel_confirm	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+options.c#16	src/game/options.c	3884	2	2	draw_text_mission_status	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+options.c#17	src/game/options.c	3890	2	2	draw_text_mission_status	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+options.c#18	src/game/options.c	3942	1	1	draw_text_q_watch_v201_beta	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+options.c#19	src/game/options.c	3947	2	2	draw_text_q_watch_v201_beta	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+options.c#20	src/game/options.c	4008	2	2	draw_current_hand_item_and_ammo	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+options.c#21	src/game/options.c	4290	2	2	draw_watch_inventory_page	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+options.c#22	src/game/options.c	4295	1	1	draw_watch_inventory_page	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+options.c#23	src/game/options.c	4363	1	1	draw_watch_inventory_page	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+options.c#24	src/game/options.c	4365	1	1	draw_watch_inventory_page	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+options.c#25	src/game/options.c	4419	2	2	unused_draw_watch_inventory_page	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+options.c#26	src/game/options.c	4577	6	0	watch_adjust_volume_slider	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+options.c#27	src/game/options.c	4634	1	1	draw_fx_volume_slider	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+options.c#28	src/game/options.c	4637	1	1	draw_fx_volume_slider	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+options.c#29	src/game/options.c	4640	1	1	draw_fx_volume_slider	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+options.c#30	src/game/options.c	4685	1	1	draw_music_volume_slider	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+options.c#31	src/game/options.c	4689	1	1	draw_music_volume_slider	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+options.c#32	src/game/options.c	4692	1	1	draw_music_volume_slider	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+options.c#33	src/game/options.c	4856	10	0	set_mTrack2Vol	src/game/options.c	FORK-107	back	UPS-007 Tasks 1 to 4: on upstream's files, in src/game/options.c
+options.c#34	src/game/options.c	4869	1	0	draw_options_labels	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+options.c#35	src/game/options.c	4876	4	0	draw_options_labels	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+options.c#36	src/game/options.c	4916	1	1	draw_options_labels	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+options.c#37	src/game/options.c	4921	1	1	draw_options_labels	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+options.c#38	src/game/options.c	5334	1	1	display_text_buttons_dual_control	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+options.c#39	src/game/options.c	5527	1	1	draw_watch_controller	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+options.c#40	src/game/options.c	5578	1	1	draw_watch_controller	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+options.c#41	src/game/options.c	5630	2	2	draw_watch_control_options_page	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+options.c#42	src/game/options.c	5950	1	0	(file scope)	(file scope)	FORK-052	back	UPS-007 Tasks 1 to 4: on upstream's files, in src/game/options.c
+options.c#43	src/game/options.c	6378	4	3	portWatchRowInput	absent at Core; later: port/src/menu_watch.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_watch.c
+options.c#44	src/game/options.c	6405	1	1	portWatchDrawValueAt	absent at Core; later: port/src/menu_watch.c		back	UPS-007 Task 2: a removal; upstream's menu files do not have the removed lines, or the fork's form of them stands
+options.c#45	src/game/options.c	6750	5	0	portWatchDrawRowValue	absent at Core; later: port/src/menu_watch.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_watch.c
+options.c#46	src/game/options.c	6899	1	0	portWatchDrawRows	absent at Core; later: port/src/menu_watch.c		back	UPS-007 Task 2: a removal; upstream's menu files do not have the removed lines, or the fork's form of them stands
+options.c#47	src/game/options.c	6993	2	1	portWatchDrawRows	absent at Core; later: port/src/menu_watch.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_sheet.c
+options.c#48	src/game/options.c	6997	10	0	portWatchDrawRows	absent at Core; later: port/src/menu_watch.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_watch.c
+options.c#49	src/game/options.c	7253	2	0	portWatchAssignBegin	absent at Core; later: port/src/menu_watch.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_watch.c
+options.c#50	src/game/options.c	7257	5	1	portWatchAssignBegin	absent at Core; later: port/src/menu_watch.c		back	UPS-007 Tasks 1 to 4: on upstream's files, in port/src/menu_watch.c
+options.c#51	src/game/options.c	7563	10	0	portWatchHarnessTick	port/src/harness_watch.c	FORK-103	back	UPS-002 Task 8: placed by the tool in port/src/harness_watch.c
+options.c#52	src/game/options.c	7947	2	2	draw_watch_game_options_page	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+options.c#53	src/game/options.c	8390	3	0	draw_watch_current_page	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+gfx_sdl2.cpp#1	port/fast3d/gfx_sdl2.cpp	0	3	0	(file scope)	(file scope)	FORK-142	back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_sdl2.cpp#2	port/fast3d/gfx_sdl2.cpp	4	3	0	(file scope)	(file scope)		back	UPS-002 Task 5: placed by the tool in gfx_sdl3.cpp, then moved to SDL3's names by hand
+gfx_sdl2.cpp#3	port/fast3d/gfx_sdl2.cpp	12	13	1	(file scope)	(file scope)	FORK-113 FORK-129	back	UPS-002 Task 5: placed by hand in gfx_sdl3.cpp; the SDL_syswm.h include is left out, SDL3 has no such header
+gfx_sdl2.cpp#4	port/fast3d/gfx_sdl2.cpp	24	3	0	(file scope)	(file scope)	FORK-130	back	UPS-002 Task 5: placed by the tool in gfx_sdl3.cpp, then moved to SDL3's names by hand
+gfx_sdl2.cpp#5	port/fast3d/gfx_sdl2.cpp	47	26	0	(file scope)	(file scope)		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_sdl2.cpp#6	port/fast3d/gfx_sdl2.cpp	61	5	0	remember_window_geometry	port/fast3d/gfx_sdl3.cpp		back	UPS-002 Task 5: placed by the tool in gfx_sdl3.cpp, then moved to SDL3's names by hand
+gfx_sdl2.cpp#7	port/fast3d/gfx_sdl2.cpp	149	278	0	borderless_extra_height	port/fast3d/gfx_sdl3.cpp	FORK-082	back	UPS-002 Task 5: placed by the tool in gfx_sdl3.cpp, then moved to SDL3's names by hand
+gfx_sdl2.cpp#8	port/fast3d/gfx_sdl2.cpp	155	8	0	fit_window_to_display	port/fast3d/gfx_sdl3.cpp		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_sdl2.cpp#9	port/fast3d/gfx_sdl2.cpp	206	29	0	fit_window_to_display	port/fast3d/gfx_sdl3.cpp		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_sdl2.cpp#10	port/fast3d/gfx_sdl2.cpp	231	1	0	set_borderless_fullscreen	port/fast3d/gfx_sdl3.cpp		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_sdl2.cpp#11	port/fast3d/gfx_sdl2.cpp	247	7	0	set_fullscreen	port/fast3d/gfx_sdl3.cpp		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_sdl2.cpp#12	port/fast3d/gfx_sdl2.cpp	248	1	0	set_fullscreen	port/fast3d/gfx_sdl3.cpp		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_sdl2.cpp#13	port/fast3d/gfx_sdl2.cpp	250	3	0	set_fullscreen	port/fast3d/gfx_sdl3.cpp		back	UPS-002 Task 5: placed by the tool in gfx_sdl3.cpp, then moved to SDL3's names by hand
+gfx_sdl2.cpp#14	port/fast3d/gfx_sdl2.cpp	262	3	0	set_maximize_window	port/fast3d/gfx_sdl3.cpp		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_sdl2.cpp#15	port/fast3d/gfx_sdl2.cpp	275	16	0	gfx_sdl_init	port/fast3d/gfx_sdl3.cpp	FORK-130	back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_sdl2.cpp#16	port/fast3d/gfx_sdl2.cpp	289	11	0	gfx_sdl_init	port/fast3d/gfx_sdl3.cpp		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_sdl2.cpp#17	port/fast3d/gfx_sdl2.cpp	292	3	0	gfx_sdl_init	port/fast3d/gfx_sdl3.cpp		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_sdl2.cpp#18	port/fast3d/gfx_sdl2.cpp	328	6	0	gfx_sdl_init	port/fast3d/gfx_sdl3.cpp		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_sdl2.cpp#19	port/fast3d/gfx_sdl2.cpp	347	10	0	gfx_sdl_init	port/fast3d/gfx_sdl3.cpp		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_sdl2.cpp#20	port/fast3d/gfx_sdl2.cpp	369	1	0	gfx_sdl_init	port/fast3d/gfx_sdl3.cpp		back	UPS-002 Task 5: placed by the tool in gfx_sdl3.cpp, then moved to SDL3's names by hand
+gfx_sdl2.cpp#21	port/fast3d/gfx_sdl2.cpp	378	5	1	gfx_sdl_init	port/fast3d/gfx_sdl3.cpp		not-needed	UPS-002 Task 5: upstream asks for high pixel density on every platform when allow_hidpi is set, so the fork's macOS-only guard has no place in gfx_sdl3.cpp
+gfx_sdl2.cpp#22	port/fast3d/gfx_sdl2.cpp	387	12	0	gfx_sdl_init	port/fast3d/gfx_sdl3.cpp		back	UPS-002 Task 5: placed by the tool in gfx_sdl3.cpp, then moved to SDL3's names by hand
+gfx_sdl2.cpp#23	port/fast3d/gfx_sdl2.cpp	392	1	0	gfx_sdl_init	port/fast3d/gfx_sdl3.cpp		back	UPS-002 Task 5: placed by the tool in gfx_sdl3.cpp, then moved to SDL3's names by hand
+gfx_sdl2.cpp#24	port/fast3d/gfx_sdl2.cpp	411	20	0	gfx_sdl_init	port/fast3d/gfx_sdl3.cpp	FORK-082	back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_sdl2.cpp#25	port/fast3d/gfx_sdl2.cpp	428	1	1	gfx_sdl_init	port/fast3d/gfx_sdl3.cpp		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_sdl2.cpp#26	port/fast3d/gfx_sdl2.cpp	445	7	0	gfx_sdl_init	port/fast3d/gfx_sdl3.cpp		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_sdl2.cpp#27	port/fast3d/gfx_sdl2.cpp	450	3	0	gfx_sdl_init	port/fast3d/gfx_sdl3.cpp		back	UPS-002 Task 5: placed by the tool in gfx_sdl3.cpp, then moved to SDL3's names by hand
+gfx_sdl2.cpp#28	port/fast3d/gfx_sdl2.cpp	491	26	1	gfx_sdl_init	port/fast3d/gfx_sdl3.cpp		back	UPS-002 Task 5: placed by hand in gfx_sdl3.cpp on SDL3's calls; the hidden show was there since Task 4
+gfx_sdl2.cpp#29	port/fast3d/gfx_sdl2.cpp	583	3	0	gfx_sdl_set_closest_resolution	port/fast3d/gfx_sdl3.cpp		back	UPS-002 Task 5: placed by the tool in gfx_sdl3.cpp, then moved to SDL3's names by hand
+gfx_sdl2.cpp#30	port/fast3d/gfx_sdl2.cpp	589	9	0	gfx_sdl_set_dimensions	port/fast3d/gfx_sdl3.cpp		back	UPS-002 Task 5: placed by the tool in gfx_sdl3.cpp, then moved to SDL3's names by hand
+gfx_sdl2.cpp#31	port/fast3d/gfx_sdl2.cpp	592	12	0	gfx_sdl_get_dimensions	port/fast3d/gfx_sdl3.cpp		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_sdl2.cpp#32	port/fast3d/gfx_sdl2.cpp	594	1	0	gfx_sdl_get_dimensions	port/fast3d/gfx_sdl3.cpp		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_sdl2.cpp#33	port/fast3d/gfx_sdl2.cpp	602	6	0	portTextInputActive	port/src/video_text.c	FORK-142	back	UPS-002 Task 5: placed by the tool in gfx_sdl3.cpp, then moved to SDL3's names by hand
+gfx_sdl2.cpp#34	port/fast3d/gfx_sdl2.cpp	633	5	0	gfx_sdl_handle_events	port/fast3d/gfx_sdl3.cpp		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_sdl2.cpp#35	port/fast3d/gfx_sdl2.cpp	634	6	0	gfx_sdl_handle_events	port/fast3d/gfx_sdl3.cpp	FORK-129	back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_sdl2.cpp#36	port/fast3d/gfx_sdl2.cpp	665	8	1	gfx_sdl_handle_events	port/fast3d/gfx_sdl3.cpp	FORK-142	back	UPS-002 Task 5: placed by the tool in gfx_sdl3.cpp, then moved to SDL3's names by hand
+gfx_sdl2.cpp#37	port/fast3d/gfx_sdl2.cpp	669	4	0	gfx_sdl_handle_events	port/fast3d/gfx_sdl3.cpp		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_sdl2.cpp#38	port/fast3d/gfx_sdl2.cpp	684	9	0	gfx_sdl_handle_events	port/fast3d/gfx_sdl3.cpp		back	UPS-002 Task 5: placed by the tool in gfx_sdl3.cpp, then moved to SDL3's names by hand
+gfx_sdl2.cpp#39	port/fast3d/gfx_sdl2.cpp	687	1	0	gfx_sdl_handle_events	port/fast3d/gfx_sdl3.cpp		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_sdl2.cpp#40	port/fast3d/gfx_sdl2.cpp	771	1	0	(file scope)	(file scope)		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_sdl2.cpp#41	port/fast3d/gfx_sdl2.cpp	782	3	1	gfx_sdl_maybe_screenshot	port/fast3d/gfx_sdl3.cpp		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_sdl2.cpp#42	port/fast3d/gfx_sdl2.cpp	787	9	0	gfx_sdl_maybe_screenshot	port/fast3d/gfx_sdl3.cpp		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_sdl2.cpp#43	port/fast3d/gfx_sdl2.cpp	788	1	0	gfx_sdl_maybe_screenshot	port/fast3d/gfx_sdl3.cpp		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_sdl2.cpp#44	port/fast3d/gfx_sdl2.cpp	796	11	0	gfx_sdl_maybe_screenshot	port/fast3d/gfx_sdl3.cpp	FORK-130	back	UPS-002 Task 5: placed by the tool in gfx_sdl3.cpp, then moved to SDL3's names by hand
+gfx_sdl2.cpp#45	port/fast3d/gfx_sdl2.cpp	798	4	11	gfx_sdl_maybe_screenshot	port/fast3d/gfx_sdl3.cpp		back	UPS-002 Task 5: the icon worker hand-off placed by hand in gfx_sdl3.cpp; the fixed 4,096-pixel row loop it removed is already gone from upstream's text
+gfx_sdl2.cpp#46	port/fast3d/gfx_sdl2.cpp	809	4	0	gfx_sdl_maybe_screenshot	port/fast3d/gfx_sdl3.cpp		not-needed	UPS-002 Task 5: upstream's own loop repacks the rows at any width, so portBmpPackRows is not called in gfx_sdl3.cpp
+gfx_sdl2.cpp#47	port/fast3d/gfx_sdl2.cpp	811	5	0	gfx_sdl_maybe_screenshot	port/fast3d/gfx_sdl3.cpp		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_sdl2.cpp#48	port/fast3d/gfx_sdl2.cpp	991	1	0	portProfNow	port/src/pcsched.c		back	UPS-002 Task 5: placed by the tool in gfx_sdl3.cpp, then moved to SDL3's names by hand
+gfx_sdl2.cpp#49	port/fast3d/gfx_sdl2.cpp	994	27	0	portHitchFrame	port/src/hitchlog.c	FORK-082	back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_sdl2.cpp#50	port/fast3d/gfx_sdl2.cpp	1004	27	1	gfx_sdl_swap_buffers_begin	port/fast3d/gfx_sdl3.cpp	FORK-082 FORK-129 FORK-130	back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
+gfx_sdl2.cpp#51	port/fast3d/gfx_sdl2.cpp	1023	8	0	gfx_sdl_swap_buffers_begin	port/fast3d/gfx_sdl3.cpp	FORK-130	back	UPS-002 Task 5: placed by the tool in gfx_sdl3.cpp, then moved to SDL3's names by hand
+gfx_sdl2.cpp#52	port/fast3d/gfx_sdl2.cpp	1154	3	0	(file scope)	(file scope)	FORK-130	back	UPS-002 Task 5: placed by the tool in gfx_sdl3.cpp, then moved to SDL3's names by hand
+gfx_sdl2.cpp#53	port/fast3d/gfx_sdl2.cpp	1155	1	0	(file scope)	(file scope)		back	UPS-002 Task 5: placed by the tool in gfx_sdl3.cpp, then moved to SDL3's names by hand
+main.c#1	port/src/main.c	14	2	0	(file scope)	(file scope)		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+main.c#2	port/src/main.c	27	1	0	portConLogf	port/src/port_console.c		back	UPS-002 Task 7: placed by the tool in port/src/crash_handlers.c
+main.c#3	port/src/main.c	28	3	0	portConLogf	port/src/port_console.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+main.c#4	port/src/main.c	31	1	1	portConLogf	port/src/port_console.c		back	UPS-002 Task 7: placed by the tool in port/src/crash_handlers.c
+main.c#5	port/src/main.c	86	1	1	crashPrintf	port/src/crash_handlers.c		not-needed	UPS-003 Task 7: not needed. Upstream's own address types and unwind-table walk serve the Windows x64 build (decision 10), with the fork's thread label, access kind and Sentry frame functions on top in crash_handlers.c; a forced crash and a parked main thread in the x64 game wrote their reports with module offsets
+main.c#6	port/src/main.c	99	2	2	portModuleFor	port/src/crash_handlers.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+main.c#7	port/src/main.c	106	4	3	portModuleFor	port/src/crash_handlers.c		not-needed	UPS-003 Task 7: not needed. Upstream's own address types and unwind-table walk serve the Windows x64 build (decision 10), with the fork's thread label, access kind and Sentry frame functions on top in crash_handlers.c; a forced crash and a parked main thread in the x64 game wrote their reports with module offsets
+main.c#8	port/src/main.c	110	1	1	portModuleFor	port/src/crash_handlers.c		not-needed	UPS-003 Task 7: not needed. Upstream's own address types and unwind-table walk serve the Windows x64 build (decision 10), with the fork's thread label, access kind and Sentry frame functions on top in crash_handlers.c; a forced crash and a parked main thread in the x64 game wrote their reports with module offsets
+main.c#9	port/src/main.c	113	1	1	portModuleFor	port/src/crash_handlers.c		not-needed	UPS-003 Task 7: not needed. Upstream's own address types and unwind-table walk serve the Windows x64 build (decision 10), with the fork's thread label, access kind and Sentry frame functions on top in crash_handlers.c; a forced crash and a parked main thread in the x64 game wrote their reports with module offsets
+main.c#10	port/src/main.c	125	1	1	portModuleFor	port/src/crash_handlers.c		not-needed	UPS-003 Task 7: not needed. Upstream's own address types and unwind-table walk serve the Windows x64 build (decision 10), with the fork's thread label, access kind and Sentry frame functions on top in crash_handlers.c; a forced crash and a parked main thread in the x64 game wrote their reports with module offsets
+main.c#11	port/src/main.c	128	147	0	portModuleFor	port/src/crash_handlers.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+main.c#12	port/src/main.c	139	2	1	portSehHandler	port/src/crash_handlers.c		back	UPS-002 Task 7: placed by the tool in port/src/crash_handlers.c
+main.c#13	port/src/main.c	146	2	2	portSehHandler	port/src/crash_handlers.c		not-needed	UPS-003 Task 7: not needed. Upstream's own address types and unwind-table walk serve the Windows x64 build (decision 10), with the fork's thread label, access kind and Sentry frame functions on top in crash_handlers.c; a forced crash and a parked main thread in the x64 game wrote their reports with module offsets
+main.c#14	port/src/main.c	152	1	0	portSehHandler	port/src/crash_handlers.c		back	UPS-002 Task 7: placed by the tool in port/src/crash_handlers.c
+main.c#15	port/src/main.c	155	4	4	portSehHandler	port/src/crash_handlers.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+main.c#16	port/src/main.c	159	8	0	portSehHandler	port/src/crash_handlers.c		not-needed	UPS-003 Task 7: not needed. Upstream's own address types and unwind-table walk serve the Windows x64 build (decision 10), with the fork's thread label, access kind and Sentry frame functions on top in crash_handlers.c; a forced crash and a parked main thread in the x64 game wrote their reports with module offsets
+main.c#17	port/src/main.c	161	1	0	portSehHandler	port/src/crash_handlers.c		not-needed	UPS-003 Task 7: not needed. Upstream's own address types and unwind-table walk serve the Windows x64 build (decision 10), with the fork's thread label, access kind and Sentry frame functions on top in crash_handlers.c; a forced crash and a parked main thread in the x64 game wrote their reports with module offsets
+main.c#18	port/src/main.c	164	5	0	portSehHandler	port/src/crash_handlers.c	FORK-146	back	UPS-002 Task 7: placed by the tool in port/src/crash_handlers.c
+main.c#19	port/src/main.c	175	3	3	portSehHandler	port/src/crash_handlers.c		not-needed	UPS-003 Task 7: not needed. Upstream's own address types and unwind-table walk serve the Windows x64 build (decision 10), with the fork's thread label, access kind and Sentry frame functions on top in crash_handlers.c; a forced crash and a parked main thread in the x64 game wrote their reports with module offsets
+main.c#20	port/src/main.c	180	1	1	portSehHandler	port/src/crash_handlers.c		not-needed	UPS-003 Task 7: not needed. Upstream's own address types and unwind-table walk serve the Windows x64 build (decision 10), with the fork's thread label, access kind and Sentry frame functions on top in crash_handlers.c; a forced crash and a parked main thread in the x64 game wrote their reports with module offsets
+main.c#21	port/src/main.c	186	15	0	portSehHandler	port/src/crash_handlers.c		not-needed	UPS-003 Task 7: not needed. Upstream's own address types and unwind-table walk serve the Windows x64 build (decision 10), with the fork's thread label, access kind and Sentry frame functions on top in crash_handlers.c; a forced crash and a parked main thread in the x64 game wrote their reports with module offsets
+main.c#22	port/src/main.c	191	1	1	portSehHandler	port/src/crash_handlers.c		not-needed	UPS-003 Task 7: not needed. Upstream's own address types and unwind-table walk serve the Windows x64 build (decision 10), with the fork's thread label, access kind and Sentry frame functions on top in crash_handlers.c; a forced crash and a parked main thread in the x64 game wrote their reports with module offsets
+main.c#23	port/src/main.c	193	1	1	portSehHandler	port/src/crash_handlers.c		not-needed	UPS-003 Task 7: not needed. Upstream's own address types and unwind-table walk serve the Windows x64 build (decision 10), with the fork's thread label, access kind and Sentry frame functions on top in crash_handlers.c; a forced crash and a parked main thread in the x64 game wrote their reports with module offsets
+main.c#24	port/src/main.c	197	2	2	portSehHandler	port/src/crash_handlers.c		not-needed	UPS-003 Task 7: not needed. Upstream's own address types and unwind-table walk serve the Windows x64 build (decision 10), with the fork's thread label, access kind and Sentry frame functions on top in crash_handlers.c; a forced crash and a parked main thread in the x64 game wrote their reports with module offsets
+main.c#25	port/src/main.c	200	1	1	portSehHandler	port/src/crash_handlers.c		not-needed	UPS-002 Task 7: upstream has 2 * sizeof(portAddr), the same value
+main.c#26	port/src/main.c	203	1	1	portSehHandler	port/src/crash_handlers.c		not-needed	UPS-003 Task 7: not needed. Upstream's own address types and unwind-table walk serve the Windows x64 build (decision 10), with the fork's thread label, access kind and Sentry frame functions on top in crash_handlers.c; a forced crash and a parked main thread in the x64 game wrote their reports with module offsets
+main.c#27	port/src/main.c	206	1	0	portSehHandler	port/src/crash_handlers.c		not-needed	UPS-003 Task 7: not needed. Upstream's own address types and unwind-table walk serve the Windows x64 build (decision 10), with the fork's thread label, access kind and Sentry frame functions on top in crash_handlers.c; a forced crash and a parked main thread in the x64 game wrote their reports with module offsets
+main.c#28	port/src/main.c	210	1	0	portSehHandler	port/src/crash_handlers.c		back	UPS-002 Task 7: placed by the tool in port/src/crash_handlers.c
+main.c#29	port/src/main.c	211	1	0	_exit	absent upstream		back	UPS-002 Task 7: placed by the tool in port/src/crash_handlers.c
+main.c#30	port/src/main.c	230	1	1	portWatchHandler	port/src/crash_handlers.c		not-needed	UPS-003 Task 7: not needed. Upstream's own address types and unwind-table walk serve the Windows x64 build (decision 10), with the fork's thread label, access kind and Sentry frame functions on top in crash_handlers.c; a forced crash and a parked main thread in the x64 game wrote their reports with module offsets
+main.c#31	port/src/main.c	232	1	1	portWatchHandler	port/src/crash_handlers.c		not-needed	UPS-003 Task 7: not needed. Upstream's own address types and unwind-table walk serve the Windows x64 build (decision 10), with the fork's thread label, access kind and Sentry frame functions on top in crash_handlers.c; a forced crash and a parked main thread in the x64 game wrote their reports with module offsets
+main.c#32	port/src/main.c	253	4	4	portWatchArmThread	port/src/crash_handlers.c		not-needed	UPS-003 Task 7: not needed. Upstream's own address types and unwind-table walk serve the Windows x64 build (decision 10), with the fork's thread label, access kind and Sentry frame functions on top in crash_handlers.c; a forced crash and a parked main thread in the x64 game wrote their reports with module offsets
+main.c#33	port/src/main.c	291	3	1	portFirstChanceAV	port/src/crash_handlers.c		not-needed	UPS-003 Task 7: not needed. Upstream's own address types and unwind-table walk serve the Windows x64 build (decision 10), with the fork's thread label, access kind and Sentry frame functions on top in crash_handlers.c; a forced crash and a parked main thread in the x64 game wrote their reports with module offsets
+main.c#34	port/src/main.c	293	17	7	portFirstChanceAV	port/src/crash_handlers.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+main.c#35	port/src/main.c	300	1	0	portFirstChanceAV	port/src/crash_handlers.c		not-needed	UPS-003 Task 7: not needed. Upstream's own address types and unwind-table walk serve the Windows x64 build (decision 10), with the fork's thread label, access kind and Sentry frame functions on top in crash_handlers.c; a forced crash and a parked main thread in the x64 game wrote their reports with module offsets
+main.c#36	port/src/main.c	329	8	0	portStallWatchdog	port/src/crash_handlers.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+main.c#37	port/src/main.c	377	1	1	portStallWatchdog	port/src/crash_handlers.c		not-needed	UPS-003 Task 7: not needed. Upstream's own address types and unwind-table walk serve the Windows x64 build (decision 10), with the fork's thread label, access kind and Sentry frame functions on top in crash_handlers.c; a forced crash and a parked main thread in the x64 game wrote their reports with module offsets
+main.c#38	port/src/main.c	380	9	1	portStallWatchdog	port/src/crash_handlers.c		not-needed	UPS-003 Task 7: not needed. Upstream's own address types and unwind-table walk serve the Windows x64 build (decision 10), with the fork's thread label, access kind and Sentry frame functions on top in crash_handlers.c; a forced crash and a parked main thread in the x64 game wrote their reports with module offsets
+main.c#39	port/src/main.c	383	1	0	portStallWatchdog	port/src/crash_handlers.c		not-needed	UPS-003 Task 7: not needed. Upstream's own address types and unwind-table walk serve the Windows x64 build (decision 10), with the fork's thread label, access kind and Sentry frame functions on top in crash_handlers.c; a forced crash and a parked main thread in the x64 game wrote their reports with module offsets
+main.c#40	port/src/main.c	413	2	2	portStallWatchdog	port/src/crash_handlers.c		not-needed	UPS-003 Task 7: not needed. Upstream's own address types and unwind-table walk serve the Windows x64 build (decision 10), with the fork's thread label, access kind and Sentry frame functions on top in crash_handlers.c; a forced crash and a parked main thread in the x64 game wrote their reports with module offsets
+main.c#41	port/src/main.c	417	15	5	portStallWatchdog	port/src/crash_handlers.c		not-needed	UPS-003 Task 7: not needed. Upstream's own address types and unwind-table walk serve the Windows x64 build (decision 10), with the fork's thread label, access kind and Sentry frame functions on top in crash_handlers.c; a forced crash and a parked main thread in the x64 game wrote their reports with module offsets
+main.c#42	port/src/main.c	423	2	2	portStallWatchdog	port/src/crash_handlers.c		not-needed	UPS-003 Task 7: not needed. Upstream's own address types and unwind-table walk serve the Windows x64 build (decision 10), with the fork's thread label, access kind and Sentry frame functions on top in crash_handlers.c; a forced crash and a parked main thread in the x64 game wrote their reports with module offsets
+main.c#43	port/src/main.c	425	1	0	portStallWatchdog	port/src/crash_handlers.c		not-needed	UPS-003 Task 7: not needed. Upstream's own address types and unwind-table walk serve the Windows x64 build (decision 10), with the fork's thread label, access kind and Sentry frame functions on top in crash_handlers.c; a forced crash and a parked main thread in the x64 game wrote their reports with module offsets
+main.c#44	port/src/main.c	445	54	3	portStallWatchdog	port/src/crash_handlers.c	FORK-094 FORK-132	back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+main.c#45	port/src/main.c	484	1	1	portArmWatchpoints	port/src/crash_handlers.c		back	UPS-002 Task 7: placed by the tool in port/src/crash_handlers.c
+main.c#46	port/src/main.c	514	2	0	portArmWatchpoints	port/src/crash_handlers.c		back	UPS-002 Task 7: placed by the tool in port/src/crash_handlers.c
+main.c#47	port/src/main.c	516	1	0	portArmWatchpoints	port/src/crash_handlers.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+main.c#48	port/src/main.c	586	117	0	(file scope)	(file scope)		back	UPS-002 Task 7: placed by the tool in port/src/main.c
+main.c#49	port/src/main.c	592	8	0	portInitRootDir	port/src/main.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+main.c#50	port/src/main.c	600	4	0	portInitRootDir	port/src/main.c		back	UPS-002 Task 7: placed by the tool in port/src/main.c
+main.c#51	port/src/main.c	607	29	1	portInitRootDir	port/src/main.c		back	UPS-002 Task 7: placed by the tool in port/src/main.c
+main.c#52	port/src/main.c	623	14	1	portInitRootDir	port/src/main.c		back	UPS-002 Task 7: placed by the tool in port/src/main.c
+main.c#53	port/src/main.c	625	15	0	portInitRootDir	port/src/main.c		back	UPS-002 Task 7: placed by the tool in port/src/main.c
+main.c#54	port/src/main.c	696	5	1	portDirectLaunchLog	port/src/main.c		back	UPS-002 Task 7: placed by the tool in port/src/main.c
+main.c#55	port/src/main.c	739	11	0	portDirectLaunchLog	port/src/main.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+main.c#56	port/src/main.c	741	15	0	main	port/src/main.c		back	UPS-002 Task 7: placed by the tool in port/src/main.c
+main.c#57	port/src/main.c	746	6	0	main	port/src/main.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+main.c#58	port/src/main.c	747	16	0	main	port/src/main.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+main.c#59	port/src/main.c	774	5	0	main	port/src/main.c	FORK-127	back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+main.c#60	port/src/main.c	784	11	1	main	port/src/main.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+main.c#61	port/src/main.c	785	1	0	main	port/src/main.c		back	UPS-002 Task 7: placed by the tool in port/src/crash_handlers.c
+main.c#62	port/src/main.c	786	1	0	main	port/src/main.c		back	UPS-002 Task 7: placed by the tool in port/src/crash_handlers.c
+main.c#63	port/src/main.c	793	1	0	main	port/src/main.c		back	UPS-002 Task 7: placed by the tool in port/src/crash_handlers.c
+main.c#64	port/src/main.c	795	1	0	main	port/src/main.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+main.c#65	port/src/main.c	800	8	2	main	port/src/main.c	FORK-132	back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+main.c#66	port/src/main.c	808	9	0	main	port/src/main.c	FORK-095	back	UPS-002 Task 7: placed by the tool in port/src/main.c
+main.c#67	port/src/main.c	821	4	0	main	port/src/main.c		back	UPS-002 Task 7: placed by the tool in port/src/main.c
+main.c#68	port/src/main.c	822	2	0	main	port/src/main.c		back	UPS-002 Task 7: placed by the tool in port/src/main.c
+main.c#69	port/src/main.c	831	11	0	main	port/src/main.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+main.c#70	port/src/main.c	839	9	0	main	port/src/main.c		back	UPS-002 Task 7: placed by the tool in port/src/main.c
+main.c#71	port/src/main.c	854	5	0	main	port/src/main.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+main.c#72	port/src/main.c	857	6	0	main	port/src/main.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+libultra_shim.c#1	port/src/libultra_shim.c	39	1	0	(file scope)	(file scope)		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+libultra_shim.c#2	port/src/libultra_shim.c	70	11	0	portShowErrorBox	port/src/video_text.c		back	UPS-002 Task 7: placed by the tool in port/src/port_weak_defaults.c
+libultra_shim.c#3	port/src/libultra_shim.c	109	53	0	portInputPadLookYP1	port/src/input_pc.c	FORK-050 FORK-052 FORK-053 FORK-100	back	UPS-002 Task 7: placed by the tool in port/src/port_weak_defaults.c
+libultra_shim.c#4	port/src/libultra_shim.c	360	1	0	portConIsOpen	port/src/port_console.c		back	UPS-002 Task 7: placed by the tool in port/src/port_weak_defaults.c
+libultra_shim.c#5	port/src/libultra_shim.c	514	7	0	portMouseMenuPos	port/src/video.c	FORK-138	back	UPS-002 Task 7: placed by the tool in port/src/port_weak_defaults.c
+libultra_shim.c#6	port/src/libultra_shim.c	794	6	0	portCrosshairColor	port/src/video.c		back	UPS-002 Task 7: placed by the tool in port/src/port_weak_defaults.c
+libultra_shim.c#7	port/src/libultra_shim.c	855	6	0	osGetTime	port/src/libultra_shim.c src/libultra/os/gettime.c		back	UPS-002 Task 7: placed by the tool in port/src/libultra_shim.c
+libultra_shim.c#8	port/src/libultra_shim.c	1036	1	1	osSetTimer	port/src/libultra_shim.c src/libultra/os/settimer.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+libultra_shim.c#9	port/src/libultra_shim.c	1038	4	0	osPiStartDma	port/src/libultra_shim.c src/libultra/io/pidma.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+libultra_shim.c#10	port/src/libultra_shim.c	1062	1	1	osPiStartDma	port/src/libultra_shim.c src/libultra/io/pidma.c		back	UPS-002 Task 7: placed by the tool in port/src/libultra_shim.c
+libultra_shim.c#11	port/src/libultra_shim.c	1103	1	1	osCreatePiManager	port/src/libultra_shim.c src/libultrare/io/pimgr.c		back	UPS-002 Task 7: placed by the tool in port/src/libultra_shim.c
+libultra_shim.c#12	port/src/libultra_shim.c	1105	1	1	osVirtualToPhysical	port/src/libultra_shim.c src/libultra/os/virtualtophysical.c		back	UPS-002 Task 7: placed by the tool in port/src/libultra_shim.c
+libultra_shim.c#13	port/src/libultra_shim.c	1317	2	1	osContStartQuery	port/src/libultra_shim.c src/libultra/io/contquery.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+libultra_shim.c#14	port/src/libultra_shim.c	1377	5	2	osContGetReadData	port/src/libultra_shim.c src/libultrare/io/contreaddata.c	FORK-019	back	UPS-002 Task 7: placed by the tool in port/src/libultra_shim.c
+libultra_shim.c#15	port/src/libultra_shim.c	1396	3	0	osContGetReadData	port/src/libultra_shim.c src/libultrare/io/contreaddata.c		back	UPS-002 Task 7: placed by the tool in port/src/libultra_shim.c
+libultra_shim.c#16	port/src/libultra_shim.c	1417	8	0	osContGetReadData	port/src/libultra_shim.c src/libultrare/io/contreaddata.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+objecthandler_2.c#1	src/game/objecthandler_2.c	3	2	0	(file scope)	(file scope)		back	UPS-002 Task 7: placed by the tool in port/src/harness_watch.c
+objecthandler_2.c#2	src/game/objecthandler_2.c	15	4	0	(file scope)	(file scope)		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+objecthandler_2.c#3	src/game/objecthandler_2.c	31	1	1	(file scope)	(file scope)		back	UPS-003 Task 5: the comment's sentences on the fork's 64-bit model path put back by hand, after upstream's own paragraph about PORT_WIDEN
+objecthandler_2.c#4	src/game/objecthandler_2.c	33	3	1	(file scope)	(file scope)		back	UPS-003 Task 5: the comment's sentences on the fork's 64-bit model path put back by hand, after upstream's own paragraph about PORT_WIDEN
+objecthandler_2.c#5	src/game/objecthandler_2.c	34	1	0	(file scope)	(file scope)		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+objecthandler_2.c#6	src/game/objecthandler_2.c	65	1	0	portConvertModelGdl	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by the tool in src/game/objecthandler_2.c
+objecthandler_2.c#7	src/game/objecthandler_2.c	79	2	2	portModelTexPool	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+objecthandler_2.c#8	src/game/objecthandler_2.c	104	1	1	sub_GAME_7F0762E0	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by the tool in src/game/objecthandler_2.c
+objecthandler_2.c#9	src/game/objecthandler_2.c	107	2	2	sub_GAME_7F0762E0	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by the tool in src/game/objecthandler_2.c
+objecthandler_2.c#10	src/game/objecthandler_2.c	120	5	0	sub_GAME_7F0762E0	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by the tool in src/game/objecthandler_2.c
+objecthandler_2.c#11	src/game/objecthandler_2.c	133	3	0	sub_GAME_7F0762E0	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by the tool in src/game/objecthandler_2.c
+objecthandler_2.c#12	src/game/objecthandler_2.c	134	1	0	sub_GAME_7F0762E0	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by the tool in src/game/objecthandler_2.c
+objecthandler_2.c#13	src/game/objecthandler_2.c	137	1	1	sub_GAME_7F0762E0	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by the tool in src/game/objecthandler_2.c
+objecthandler_2.c#14	src/game/objecthandler_2.c	143	1	1	sub_GAME_7F0762E0	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by the tool in src/game/objecthandler_2.c
+objecthandler_2.c#15	src/game/objecthandler_2.c	153	1	1	sub_GAME_7F0762E0	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by the tool in src/game/objecthandler_2.c
+objecthandler_2.c#16	src/game/objecthandler_2.c	156	1	1	sub_GAME_7F0762E0	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by the tool in src/game/objecthandler_2.c
+objecthandler_2.c#17	src/game/objecthandler_2.c	158	1	1	sub_GAME_7F0762E0	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by the tool in src/game/objecthandler_2.c
+objecthandler_2.c#18	src/game/objecthandler_2.c	160	1	1	sub_GAME_7F0762E0	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by the tool in src/game/objecthandler_2.c
+objecthandler_2.c#19	src/game/objecthandler_2.c	174	1	1	sub_GAME_7F0762E0	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by the tool in src/game/objecthandler_2.c
+objecthandler_2.c#20	src/game/objecthandler_2.c	178	1	1	sub_GAME_7F0762E0	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by the tool in src/game/objecthandler_2.c
+objecthandler_2.c#21	src/game/objecthandler_2.c	181	1	1	sub_GAME_7F0762E0	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by the tool in src/game/objecthandler_2.c
+objecthandler_2.c#22	src/game/objecthandler_2.c	183	1	1	sub_GAME_7F0762E0	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by the tool in src/game/objecthandler_2.c
+objecthandler_2.c#23	src/game/objecthandler_2.c	188	1	1	sub_GAME_7F0762E0	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+objecthandler_2.c#24	src/game/objecthandler_2.c	190	1	1	sub_GAME_7F0762E0	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+objecthandler_2.c#25	src/game/objecthandler_2.c	206	1	1	(file scope)	(file scope)		back	UPS-002 Task 4 (the merge of 9b25caee): kept by the merge itself, at its place in objecthandler_2.c
+objecthandler_2.c#26	src/game/objecthandler_2.c	213	1	1	portSwapInlineTextures	src/game/objecthandler_2.c		not-needed	UPS-002 Task 7: upstream has the same fromRom test; the tool's copy doubled it and was taken out
+objecthandler_2.c#27	src/game/objecthandler_2.c	225	1	1	portSwapInlineTextures	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by the tool in src/game/objecthandler_2.c
+objecthandler_2.c#28	src/game/objecthandler_2.c	262	1	1	portSwapInlineTextures	src/game/objecthandler_2.c		back	UPS-002 Task 4 (the merge of 9b25caee): kept by the merge itself, at its place in objecthandler_2.c
+objecthandler_2.c#29	src/game/objecthandler_2.c	278	1	1	load_object_fill_header	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+objecthandler_2.c#30	src/game/objecthandler_2.c	301	5	0	load_object_fill_header	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by the tool in src/game/objecthandler_2.c
+objecthandler_2.c#31	src/game/objecthandler_2.c	303	1	0	load_object_fill_header	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by the tool in src/game/objecthandler_2.c
+objecthandler_2.c#32	src/game/objecthandler_2.c	324	13	0	load_object_fill_header	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+objecthandler_2.c#33	src/game/objecthandler_2.c	330	1	0	load_object_fill_header	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+objecthandler_2.c#34	src/game/objecthandler_2.c	348	3	0	load_object_fill_header	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by the tool in src/game/objecthandler_2.c
+objecthandler_2.c#35	src/game/objecthandler_2.c	349	1	0	load_object_fill_header	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+objecthandler_2.c#36	src/game/objecthandler_2.c	354	1	1	load_object_fill_header	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+objecthandler_2.c#37	src/game/objecthandler_2.c	369	8	0	load_object_fill_header	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by the tool in src/game/objecthandler_2.c
+objecthandler_2.c#38	src/game/objecthandler_2.c	372	1	1	load_object_fill_header	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by the tool in src/game/objecthandler_2.c
+objecthandler_2.c#39	src/game/objecthandler_2.c	375	4	1	load_object_fill_header	src/game/objecthandler_2.c		not-needed	UPS-002 Task 7: upstream does this itself: portSwapInlineTextures has its own fromRom parameter
+objecthandler_2.c#40	src/game/objecthandler_2.c	406	5	1	load_object_fill_header	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by the tool in src/game/objecthandler_2.c
+objecthandler_2.c#41	src/game/objecthandler_2.c	407	1	0	load_object_fill_header	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by the tool in src/game/objecthandler_2.c
+objecthandler_2.c#42	src/game/objecthandler_2.c	412	1	1	load_object_fill_header	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any

@@ -1,10 +1,12 @@
-"""Build the macOS release tree: SDL2 from its pinned source archive, the pinned Sentry SDK, then the
+"""Build the macOS release tree: SDL3 from its pinned source archive, the pinned Sentry SDK, then the
 game against both.
 
-MAC-004 (scripts/port/macos_mac_004.md, Task 1), beside linux_build.py. SDL2 is 2.32.10, the
-version every macOS check ran with (the plan's decision 2), checked against a pinned SHA-256 and
-built for arm64 at the deployment target CMakeLists.txt names (GE_MACOS_DEPLOYMENT_TARGET,
-decision 4). Its install name is absolute, as Homebrew's is, so the tree's game runs where it is
+MAC-004 (scripts/port/macos_mac_004.md, Task 1), beside linux_build.py. SDL is 3.4.18 since the
+merge of upstream 1.1.0 (FORK-148, UPS-004), the version upstream pins and every other build of
+the fork takes, checked against a pinned SHA-256 and built for arm64 at the deployment target
+CMakeLists.txt names (GE_MACOS_DEPLOYMENT_TARGET, decision 4). The development trees take the
+same library (UPS-004's decision 2): `--sdl-only` builds it and stops, and CMakeLists.txt looks
+for it under build/mac/deps. Its install name is absolute, as Homebrew's is, so the tree's game runs where it is
 built; package_macos.py rewrites it for the bundle. Source paths are mapped to relative ones, so
 neither file names the tree or the builder's home.
 
@@ -15,9 +17,10 @@ paths are mapped for macros only, so that its dSYMs keep the absolute source pat
 bundles (decision 4).
 
     python3 scripts/port/macos_build.py --work build/mac/deps --output build/mac/release
+    python3 scripts/port/macos_build.py --sdl-only      (SDL3 alone, for build/mac/headless and video)
 
 The output holds the game, libsentry.dylib and sentry-crash beside it, include/sentry.h,
-symbols/ with the three dSYMs, SDL2-LICENSE.txt, Sentry-LICENSE.txt and macos-build.json, which
+symbols/ with the three dSYMs, SDL3-LICENSE.txt, Sentry-LICENSE.txt and macos-build.json, which
 records what the package's inputs were (package_macos.py checks the library against it).
 """
 import argparse
@@ -35,10 +38,10 @@ from linux_build import download  # noqa: E402  (beside this file)
 from sentry_tools import CONFIG, checkout_source, licenses  # noqa: E402  (beside this file)
 
 ROOT = Path(__file__).resolve().parents[2]
-SDL_VERSION = "2.32.10"
-SDL_SHA256 = "5f5993c530f084535c65a6879e9b26ad441169b3e25d789d83287040a9ca5165"
-SDL_URL = f"https://github.com/libsdl-org/SDL/releases/download/release-{SDL_VERSION}/SDL2-{SDL_VERSION}.tar.gz"
-SDL_LIBRARY = "libSDL2-2.0.0.dylib"
+SDL_VERSION = "3.4.18"
+SDL_SHA256 = "9c75cf16330322c217dedd2e0609f1124f1b54b8633e763467b4684d0f4334a3"
+SDL_URL = f"https://github.com/libsdl-org/SDL/releases/download/release-{SDL_VERSION}/SDL3-{SDL_VERSION}.tar.gz"
+SDL_LIBRARY = "libSDL3.0.dylib"
 SENTRY_LIBRARY = "libsentry.dylib"
 SENTRY_INSTALL_NAME = f"@executable_path/../Frameworks/{SENTRY_LIBRARY}"
 SENTRY_FILES = (SENTRY_LIBRARY, "sentry-crash")
@@ -68,17 +71,18 @@ def macro_map(source: Path) -> str:
 
 
 # A call newer than the deployment target without an @available check fails the build, as it does
-# in the game (CMakeLists.txt; MAC-006 decision 1). SDL2 and the SDK built at 11.0 with none.
+# in the game (CMakeLists.txt; MAC-006 decision 1). SDL and the SDK build at 11.0 with none.
 AVAILABILITY = "-Werror=unguarded-availability"
 
 
 def sdl_configure_args(source: Path, build: Path, prefix: Path, target: str) -> list:
-    """The argument list that configures SDL2 for arm64 at TARGET, installing into PREFIX."""
+    """The argument list that configures SDL3 for arm64 at TARGET, installing into PREFIX."""
     flag = prefix_map(source) + " " + AVAILABILITY
     return ["cmake", "-S", source, "-B", build, "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release",
             "-DCMAKE_OSX_ARCHITECTURES=arm64", "-DCMAKE_OSX_DEPLOYMENT_TARGET=" + target,
             "-DCMAKE_C_FLAGS=" + flag, "-DCMAKE_OBJC_FLAGS=" + flag,
-            "-DSDL_SHARED=ON", "-DSDL_STATIC=OFF", "-DSDL_TESTS=OFF",
+            "-DSDL_SHARED=ON", "-DSDL_STATIC=OFF", "-DSDL_TESTS=OFF", "-DSDL_TEST_LIBRARY=OFF",
+            "-DSDL_EXAMPLES=OFF",
             "-DCMAKE_INSTALL_PREFIX=" + str(prefix), "-DCMAKE_INSTALL_NAME_DIR=" + str(prefix / "lib")]
 
 
@@ -94,13 +98,13 @@ def sentry_configure_args(source: Path, build: Path, target: str) -> list:
 
 
 def game_configure_args(output: Path, prefix: Path, target: str, defines: list | tuple = ()) -> list:
-    """The argument list that configures the game's release tree in OUTPUT against PREFIX's SDL2,
+    """The argument list that configures the game's release tree in OUTPUT against PREFIX's SDL3,
     with each NAME=VALUE of DEFINES last."""
     flag = macro_map(ROOT)
     return ["cmake", "-S", ROOT, "-B", output, "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Debug",
             "-DGE_POINTER_BITS=64", "-DGE_VIDEO=ON", "-DGE_ROMDATA_FALLBACK=OFF",
             "-DGE_RETROACHIEVEMENTS=ON", "-DGE_MAC_UPDATER=ON",
-            "-DSDL2_MACOS_ROOT=" + str(prefix), "-DCMAKE_OSX_DEPLOYMENT_TARGET=" + target,
+            "-DSDL3_MACOS_ROOT=" + str(prefix), "-DCMAKE_OSX_DEPLOYMENT_TARGET=" + target,
             "-DMIDAS_SENTRY_INCLUDE_DIR=" + str(output / "include"),
             "-DCMAKE_C_FLAGS=" + flag, "-DCMAKE_CXX_FLAGS=" + flag, *("-D" + define for define in defines)]
 
@@ -118,7 +122,7 @@ def output_of(*args) -> str:
 
 
 def sdl(work: Path, target: str) -> tuple:
-    """Fetch, build and install SDL2 under WORK; return its source folder and install prefix."""
+    """Fetch, build and install SDL3 under WORK; return its source folder and install prefix."""
     source, build, prefix = work / "sdl-source", work / "sdl-build", work / "sdl"
     archive = download(SDL_URL, SDL_SHA256, work / "downloads/sdl.tar.gz")
     if not source.exists():
@@ -126,7 +130,7 @@ def sdl(work: Path, target: str) -> tuple:
         shutil.rmtree(unpack, ignore_errors=True)
         with tarfile.open(archive) as stream:
             stream.extractall(unpack, filter="data")
-        (unpack / f"SDL2-{SDL_VERSION}").rename(source)
+        (unpack / f"SDL3-{SDL_VERSION}").rename(source)
         unpack.rmdir()
     run(*sdl_configure_args(source, build, prefix, target))
     run("cmake", "--build", build)
@@ -215,7 +219,7 @@ def build(work: Path, output: Path, defines: list | tuple = ()) -> None:
     shutil.rmtree(symbols / "IronSights.dSYM", ignore_errors=True)
     symbols.mkdir(exist_ok=True)
     run("dsymutil", output / "IronSights", "-o", symbols / "IronSights.dSYM")
-    shutil.copy2(source / "LICENSE.txt", output / "SDL2-LICENSE.txt")
+    shutil.copy2(source / "LICENSE.txt", output / "SDL3-LICENSE.txt")
     (output / "macos-build.json").write_text(
         json.dumps(record(prefix, target, defines) | sentry_record(digests), indent=2) + "\n")
     print(output / "IronSights")
@@ -234,9 +238,14 @@ def main(argv=None) -> None:
     parser.add_argument("--output", type=Path, default=ROOT / "build/mac/release")
     parser.add_argument("--define", type=cmake_define, action="append", default=[], metavar="NAME=VALUE",
                         help="one more CMake option for the game (repeatable); the tree keeps it, so give --output too")
+    parser.add_argument("--sdl-only", action="store_true",
+                        help="build the pinned SDL3 under --work and stop: what a development tree needs")
     args = parser.parse_args(argv)
     if sys.platform != "darwin":
         parser.error("the macOS release tree is built on a Mac")
+    if args.sdl_only:
+        print(sdl(args.work.resolve(), deployment_target())[1])
+        return
     build(args.work.resolve(), args.output.resolve(), args.define)
 
 

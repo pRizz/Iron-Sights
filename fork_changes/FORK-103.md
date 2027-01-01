@@ -139,3 +139,33 @@ under `build_win/reset-audit` (removed afterwards), with a 960x540 window:
   Reset All to completion, a Controller page reset with a pad attached.
   No benchmark: the change adds one menu row a page and no render pass,
   shader, texture or per-frame build; no late load: it loads nothing.
+
+**Since upstream 1.1.0 (FORK-148, UPS-005 Task 2, 2026-12-30):**
+Video's reset section has upstream's HD Font (`hd_font`), whose row is on the
+Video page of both menus.
+
+**Upstream 1.1.0's controller rows (since
+2026-12-30, FORK-148):** the Controller section also holds the gyro,
+touchpad, light, rumble strength, trigger rumble and upstream's Adaptive
+Triggers rows, Mouse and Keyboard holds Mouse Acceleration, and General
+Control Options holds Cutscene Actions and Steam Controller. A pad's own
+rows reset for that pad only, as its other rows do.
+
+Since upstream 1.1.0 (FORK-148, UPS-007, 2026-12-31)
+upstream's new option pages end with Reset This Page too: Tweaks and Fixes
+in both menus, HD, Renderer, Haptics and Gyro in the Options folder. Each has
+a section in `port/src/port_settings_reset.c` and a line on the Reset
+Settings page. A section can take in the pages it opens: Port Options resets
+Tweaks and Fixes with it, Video resets HD and Renderer, and Controller
+resets Haptics and Gyro, for its own pad. A build lists only the pages it
+has: no HD on Apple TV or in the browser, no Achievements without the
+client. The folder's lists are read from `port/src/menu_sheet.c` now.
+`test_settings_reset.py` has a case for a page under a section.
+
+Since upstream 1.1.0 (FORK-148, UPS-010, 2027-01-01) the
+Multiplayer Options page's section lists upstream's rows, and the
+multiplayer Cheats page has no section: its switches are `[session]` keys,
+never saved and cleared when the game is closed, as the original's Cheats
+page is. `settings_reset.py` lets a page of nothing but such keys go without
+one (`session_keys`), and no finding is held back any more.
+`test_settings_reset.py` covers it.

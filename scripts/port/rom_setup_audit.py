@@ -310,8 +310,14 @@ def case_live_window(folder, options, checks):
     live = LiveWindow(folder, options)
     checks.expect(live.window is not None, f'a window titled "{WINDOW_TITLE}" is up')
     if live.window is not None:
+        # SDL2 asked for WM_DROPFILES (WS_EX_ACCEPTFILES). SDL3 registers an OLE drop target, which
+        # Windows keeps as this window property, and still reads a posted WM_DROPFILES (below).
         style = user32.GetWindowLongW(live.window, GWL_EXSTYLE)
-        checks.expect(bool(style & WS_EX_ACCEPTFILES), 'Windows will give it dropped files (WS_EX_ACCEPTFILES)')
+        user32.GetPropW.restype = ctypes.c_void_p
+        user32.GetPropW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p]
+        ole_target = user32.GetPropW(live.window, 'OleDropTargetInterface')
+        checks.expect(bool(style & WS_EX_ACCEPTFILES) or bool(ole_target),
+                      'Windows will give it dropped files (WS_EX_ACCEPTFILES or an OLE drop target)')
         checks.expect(bool(user32.IsWindowVisible(live.window)) == options.visible, 'it is shown only in a --visible run')
         drop_on(live.window, packed)
         time.sleep(1.5)

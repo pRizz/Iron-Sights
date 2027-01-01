@@ -32,7 +32,7 @@ extern void portConLogf(const char *fmt, ...);
 
 /* romfile_model.c: the in-place conversion the 32-bit game runs. */
 extern s32 romfileModelConvert(u8 *data, u32 size, s32 numSwitches, s32 numtextures, const char *name,
-        const u8 *compiled);
+        const u8 *compiled, u32 compiledRoot);
 
 extern resource_lookup_data_entry resource_lookup_data_array[];
 
@@ -80,7 +80,7 @@ void portModelOracle(const u8 *file, u32 size, s32 numSwitches, s32 numtextures,
         return;
     }
     memcpy(inplace, file, size);
-    accepted = romfileModelConvert(inplace, size, numSwitches, numtextures, name, NULL);
+    accepted = romfileModelConvert(inplace, size, numSwitches, numtextures, name, NULL, 0);
     n = portModelConvertedSize(file, size, numSwitches, numtextures, name);
     if (!accepted || n == 0)
     {

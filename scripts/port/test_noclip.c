@@ -64,12 +64,16 @@ static void testNoclip(void)
     assert(!portNoclipFliesFor(TRUE, TRUE, FALSE, FALSE, TRUE));
 
     /* The setting and the bind: off by default, N on the keyboard,
-     * appended after the watch controls so saved bindings keep their slots. */
+     * appended so that every action before it keeps its number. Since the
+     * merge of upstream 1.1.0 (FORK-148) the list is upstream's 28 actions,
+     * then the fork's in the order it added them, and noclip's three come
+     * straight after undo_load: 33 to 35, where they were 28 to 30. */
     assert(portJoyPortOptionGet("allow_noclip", &setting) && setting == PORT_NOCLIP_ALLOW_DEFAULT);
     assert(portOptFind("allow_noclip") >= 0 && portOptIsToggle(portOptFind("allow_noclip")));
-    assert(PORTACT_NOCLIP == 28 && strcmp(portJoyPortBindDefault(PORTACT_NOCLIP), "N") == 0);
-    assert(PORTACT_NOCLIP_UP == 29 && strcmp(portJoyPortBindDefault(PORTACT_NOCLIP_UP), "Space") == 0);
-    assert(PORTACT_NOCLIP_DOWN == 30 && strcmp(portJoyPortBindDefault(PORTACT_NOCLIP_DOWN), "") == 0);
+    assert(PORTACT_NOCLIP == PORTACT_UNDO_LOAD + 1);
+    assert(PORTACT_NOCLIP == 33 && strcmp(portJoyPortBindDefault(PORTACT_NOCLIP), "N") == 0);
+    assert(PORTACT_NOCLIP_UP == 34 && strcmp(portJoyPortBindDefault(PORTACT_NOCLIP_UP), "Space") == 0);
+    assert(PORTACT_NOCLIP_DOWN == 35 && strcmp(portJoyPortBindDefault(PORTACT_NOCLIP_DOWN), "") == 0);
 
     selectPlayer(0);
     pl = g_CurrentPlayer;

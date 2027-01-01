@@ -425,6 +425,11 @@
     "src/game/bgfog.c"
   ],
   [
+    "frontUpdateControlStickPosition",
+    "void (void)",
+    "src/game/front.c"
+  ],
+  [
     "generate_player_thrown_grenade",
     "void (s32)",
     "src/game/gun.c"
@@ -615,6 +620,11 @@
     "src/game/ramromreplay.c"
   ],
   [
+    "load_walletbond",
+    "void (void)",
+    "src/game/front.c"
+  ],
+  [
     "loop_set_sound_effect_all_slots",
     "void (void)",
     "src/game/chrai.c"
@@ -708,6 +718,26 @@
     "portDisplayCrosshairImage",
     "void (Gfx **, f32 *, f32 *, s32, s32, u32, u32)",
     "src/game/bondwalk2.c"
+  ],
+  [
+    "portIconStageFrontTick",
+    "void (void)",
+    "port/fast3d/weapon_cache.cpp"
+  ],
+  [
+    "portInputLayoutReconcileMode",
+    "void (s32)",
+    "port/src/input_layouts.c"
+  ],
+  [
+    "portJoyPortPadOptSet",
+    "void (s32, s32, s32)",
+    "port/src/joy_port.c"
+  ],
+  [
+    "portWatchGotoPage",
+    "void (s32)",
+    "src/game/options.c"
   ],
   [
     "redarken_lights_in_room",

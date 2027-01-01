@@ -57,7 +57,7 @@ u32 portBankConvertedSize(const u8 *file, u32 size, u32 tablesize, const char *n
  */
 ALBankFile *portBankConvert(u8 *file, u32 size, u8 *table, u32 tablesize, u8 *out, u32 outsize, const char *name);
 
-/** audio_stubs.c, at 64 bits: converts the copied bank file FILE (SIZE bytes),
+/** audio_bnkf_lp64.c, at 64 bits: converts the copied bank file FILE (SIZE bytes),
  * whose wave table TABLE is the ROM segment TBLNAME, into records allocated
  * from HEAP and returns them; stops the game, naming NAME, when the file is
  * refused or TABLE is not that segment. */
@@ -96,7 +96,7 @@ int portBankGraphsEqual(const struct PortBankGraph *a, const struct PortBankGrap
 void portBankOracle(const char *name, const ALBankFile *inplace, const u8 *inplacetable, u8 *pristine, u32 size,
         u8 *tablecopy, u32 tablesize);
 
-/** audio_stubs.c, in the oracle build: alBnkfNew(FILE, TABLE) with
+/** audio_bnkf_lp64.c, in the oracle build: alBnkfNew(FILE, TABLE) with
  * portBankOracle beside it; TBLNAME is the table's ROM segment. */
 void portBnkfOracle(ALBankFile *file, u32 size, u8 *table, const char *name, const char *tblname);
 #endif
@@ -143,7 +143,7 @@ u32 portSeqTableSize(const u8 *file);
  */
 int portSeqTableConvert(const u8 *file, u32 filesize, RareALSeqBankFile *out, u32 outsize);
 
-/** audio_stubs.c, at 64 bits: converts the sequence bank SEGMENT, the ROM
+/** audio_bnkf_lp64.c, at 64 bits: converts the sequence bank SEGMENT, the ROM
  * segment NAME, into a table allocated from HEAP at portSeqTableSize, and
  * returns it; stops the game, naming NAME, when SEGMENT is not that segment,
  * the segment is shorter than the header, or the converter refuses. */
@@ -158,7 +158,7 @@ RareALSeqBankFile *portSeqTableLoad(ALHeap *heap, const u8 *segment, const char 
  */
 void portSeqTableOracle(const RareALSeqBankFile *inplace, const u8 *file, u32 filesize);
 
-/** audio_stubs.c, in the oracle build: portSeqTableOracle for SEGMENT, the ROM
+/** audio_bnkf_lp64.c, in the oracle build: portSeqTableOracle for SEGMENT, the ROM
  * segment NAME, with the segment's size from romdataSeg. */
 void portSeqOracle(const RareALSeqBankFile *inplace, const u8 *segment, const char *name);
 #endif

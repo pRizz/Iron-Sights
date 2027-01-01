@@ -19,6 +19,12 @@ reason none of them pauses, or when those places have changed since the
 review. A pause that must happen under such a function needs the call made
 direct instead, as gfx_run's call of the swap is (port/fast3d/gfx_pc.cpp).
 
+A function in scripts/port/web_asyncify_removed.txt is one the link is told
+never pauses (`-sASYNCIFY_REMOVE`, which cmake/emscripten.cmake takes from
+the same file), so it is no way to a pause here either: SDL's delay, whose
+pause is switched off for the whole run (UPS-004, FORK-148). The check fails
+when a function of that list is not in the runtime or calls no pause itself.
+
     python scripts/port/web_asyncify.py check RUNTIME.wat [GLUE.mjs]
     python scripts/port/web_asyncify.py stacks RUNTIME.wat RUN.yields.json...
 
@@ -35,6 +41,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 REVIEWED = ROOT/'scripts/port/web_asyncify_reviewed.txt'
+REMOVED = ROOT/'scripts/port/web_asyncify_removed.txt'
 NAME = r'\$"(?:[^"\\]|\\.)*"|\$[^\s()]+'
 FUNC = re.compile(r'^ \(func (' + NAME + r')')
 CALL = re.compile(r'\((?:return_)?call (' + NAME + r')')
@@ -55,7 +62,8 @@ def plain(token):
 class Runtime:
     """The call graph of a disassembled runtime."""
 
-    def __init__(self, lines, glue=''):
+    def __init__(self, lines, glue='', removed=()):
+        self.removed = set(removed)  # the link is told these never pause
         self.calls = collections.defaultdict(set)
         self.imports = {}
         self.table = set()
@@ -88,7 +96,7 @@ class Runtime:
         seen, todo = set(seeds), list(seeds)
         while todo:
             for caller in self.callers.get(todo.pop(), ()):
-                if caller not in seen:
+                if caller not in seen and caller not in self.removed:
                     seen.add(caller)
                     todo.append(caller)
         return seen
@@ -122,8 +130,8 @@ class Runtime:
         it."""
         last = set()
         for pause in self.pauses:
-            for gate in self.callers.get(pause, ()):
-                last |= self.callers.get(gate, set()) | {gate}
+            for gate in self.callers.get(pause, set()) - self.removed:
+                last |= (self.callers.get(gate, set()) | {gate}) - self.removed
         found, under, todo = set(), {function}, [function]
         if function in last:
             found.add(function)
@@ -156,12 +164,35 @@ def reviewed(path=REVIEWED):
     return found
 
 
+def removed(path=REMOVED):
+    """name -> reason from the list of functions the link is told never
+    pause; a line is `function | why it never pauses`, with no semicolon,
+    since CMake reads the file as a list too."""
+    found = {}
+    if not path.is_file():
+        return found
+    for number, line in enumerate(path.read_bytes().decode('utf-8').splitlines(), 1):
+        if not line.strip() or line.startswith('#'):
+            continue
+        parts = [part.strip() for part in line.split(' | ')]
+        if len(parts) != 2 or not all(parts) or ';' in line or not re.fullmatch(r'\w+', parts[0]):
+            raise SystemExit(f'{path.name}:{number}: a line is `function | why it never pauses`, '
+                             'the function a plain C name and no semicolon in the line')
+        found[parts[0]] = parts[1]
+    return found
+
+
 def check_problems(runtime, accepted):
     """What is wrong, a line each: [] when every pointer-called function that
     can reach a pause is reviewed, with the waits it was reviewed with."""
     if not runtime.pauses:
         return ['the runtime imports nothing that pauses: is this the browser build?']
     wrong = []
+    for function in sorted(runtime.removed):
+        if function not in runtime.calls:
+            wrong.append(f'{function} is in {REMOVED.name} and is not a function of this runtime: take its line out')
+        elif not runtime.calls[function] & runtime.pauses:
+            wrong.append(f'{function} is in {REMOVED.name} and calls no pause itself: take its line out')
     for function in runtime.pointer_called():
         waits = '; '.join(runtime.waits(function))
         if function not in accepted:
@@ -188,21 +219,22 @@ def stack_problems(runtime, stacks):
     return wrong
 
 
-def load(path, glue=None):
+def load(path, glue=None, never=()):
     text = Path(glue).read_bytes().decode('utf-8', errors='replace') if glue else ''
     with open(path, encoding='utf-8', errors='replace') as lines:
-        return Runtime(lines, text)
+        return Runtime(lines, text, never)
 
 
 def main(argv):
     if len(argv) >= 2 and argv[0] == 'check':
-        runtime = load(argv[1], argv[2] if len(argv) > 2 else None)
+        runtime = load(argv[1], argv[2] if len(argv) > 2 else None, removed())
         accepted = reviewed()
         wrong = check_problems(runtime, accepted)
         pointer = runtime.pointer_called()
         print(f'web asyncify: {len(runtime.calls)} functions, {len(runtime.reaching)} reach a pause by direct '
               f'calls, {len(pointer)} of those are called through a pointer, '
-              f'{sum(1 for name in pointer if name in accepted)} reviewed')
+              f'{sum(1 for name in pointer if name in accepted)} reviewed; '
+              f'{len(runtime.removed)} told to the link as never pausing')
         for line in wrong:
             print('web asyncify: ' + line, file=sys.stderr)
         if wrong:

@@ -1,4 +1,4 @@
-import { allowedUserPath, MAX_USER_FILE_BYTES, MAX_BACKUP_TEXT, createBackup, parseBackup, validateUserFiles, type UserFile } from './backup';
+import { allowedUserPath, CAMPAIGN_SAVE, OLD_CAMPAIGN_SAVE, MAX_USER_FILE_BYTES, MAX_BACKUP_TEXT, createBackup, parseBackup, validateUserFiles, type UserFile } from './backup';
 import { fontPackPath } from './font-pack-paths';
 import { iconCachePath } from './icon-cache-paths';
 import type { GameFS } from './runtime-types';
@@ -15,7 +15,7 @@ function synchronize(fs: GameFS, populate: boolean): Promise<void> {
 }
 
 function knownPaths(fs: GameFS): string[] {
-  const candidates = ['midas.ini', 'gamecontrolleruser.txt', 'Data/Saves/eeprom.bin', 'Data/Saves/headshots.ini',
+  const candidates = ['midas.ini', 'gamecontrolleruser.txt', OLD_CAMPAIGN_SAVE, CAMPAIGN_SAVE, 'Data/Saves/headshots.ini',
     'Data/Saves/missionstats.ini', 'Data/Saves/reinforcementrecords.ini',
     'Data/Saves/whats_new_seen.txt'];
   for (const directory of ['Data/Profiles', 'Data/Devices']) {
@@ -95,6 +95,13 @@ export async function mountPersistentFiles(fs: GameFS, idbfs: unknown, report: (
 
   function writeSnapshot(files: UserFile[]): void {
     for (const old of knownPaths(fs)) fs.unlink(`${USER_MOUNT}/${old}`);
+    // The game's writer leaves the save before last beside the save (midas.sav.bak) and writes
+    // through midas.sav.tmp. Neither is in a backup, and neither may outlive the save it belongs
+    // to: the game restores a damaged save from its .bak (port/src/port_save_guard.c).
+    for (const suffix of ['.bak', '.tmp']) {
+      const path = `${USER_MOUNT}/${CAMPAIGN_SAVE}${suffix}`;
+      if (fs.analyzePath(path).exists) fs.unlink(path);
+    }
     for (const file of files) {
       const path = `${USER_MOUNT}/${file.path}`;
       fs.mkdirTree(path.slice(0, path.lastIndexOf('/')));

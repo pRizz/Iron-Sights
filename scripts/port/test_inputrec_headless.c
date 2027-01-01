@@ -25,6 +25,13 @@ void ge_dbg_vec(const char *tag, const f32 *v, s32 n)
     (void) n;
 }
 
+/* joy_port.c's commit of the Port actions, which upstream 1.1.0's pad read
+ * makes in a headless build too. joy_port.c is not in this program and the
+ * checks read the pads alone, so it does nothing. */
+void portJoyPortPollCommit(void)
+{
+}
+
 static int failures;
 
 static void expect(int ok, const char *what, int call)

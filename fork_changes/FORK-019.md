@@ -513,7 +513,7 @@ tvOS and was not timed.
 [Dam navigation](../web/tools/native-game-audit.mjs),
 [the worker's sound](../port/src/audio_pc.c),
 [format](../port/include/port_icon_cache_format.h),
-[capture](../port/fast3d/gfx_sdl2.cpp), [renderer](../port/fast3d/gfx_pc.cpp),
+[capture](../port/fast3d/gfx_sdl3.cpp), [renderer](../port/fast3d/gfx_pc.cpp),
 [startup](../port/src/main.c), [HUD](../port/src/port_hud.c),
 [guide](../scripts/port/weapon_icons.md),
 [progress model](../port/src/port_icon_progress.c),
@@ -525,3 +525,48 @@ the prior cache byte-for-byte on this laptop; cross-GPU identity is not assumed.
 The contact sheet was visually reviewed; an isolated gameplay audit of the
 downloaded, attested ZIP also displayed the cached icons correctly. Codec/HUD tests cover malformed
 cache cases and text layout without a cache. Python exporter tests passed.
+
+Since upstream 1.1.0 (FORK-148, UPS-002 Task 9) `weapon_cache.cpp`
+and `weapon_worker.cpp` call SDL3: `SDL_IOStream` for the cache file, with
+each read and write tested against the byte count, and the worker's copy of
+the game takes `SDL3.dll` beside it. A hidden run of Facility with an empty
+`GE_ICON_CACHE_DIR` and `GE_ICON_CACHE_FORCE=1` prepared all 38 icons, wrote
+the cache and drew the weapon strip from it. The text above describes the game before it.
+
+Since upstream 1.1.0 (FORK-148, UPS-003, the Linux packages,
+2026-12-29) `port/fast3d/weapon_cache.cpp` and
+`port/fast3d/weapon_worker.cpp` include `<cstdio>` before SDL's header on
+Linux. The 32-bit Linux release build, made on the branch for the first
+time, did not compile them: `<algorithm>` reaches `pthread.h`, whose
+`<sched.h>` is the game's `src/sched.h` on the include path, so `os.h`
+declared `sprintf` as a C++ function before `stdio.h` declared it as a C
+one. SDL2's `SDL.h` had included `stdio.h` first; SDL3's does not. The
+include is under `#ifdef __linux__` because moving it for every platform
+changed the 32-bit Windows program (48 bytes of code); with the guard
+`compare_win32.py commits` finds that program identical in loaded code and
+data. The x86_64 build did not need it.
+
+Since upstream 1.1.0 (FORK-148, UPS-004 Task 11) the Apple TV
+makes its icons with HDR Output off. In the owner's sittings its icon screen
+stood at 0 and went away with no icons. The second time its log was kept:
+"empty/clipped icon 1", then OpenGL error 0x0500. HDR Output, on from the
+first start since TV-006, gives every target a half-float picture, and the
+stage reads its captures back as bytes, which OpenGL ES refuses of one, so
+each capture was blank. `gl_hdr_sync` (`port/fast3d/gfx_hdr.inl`, tvOS only)
+now holds HDR Output off while the stage draws and starts it after. The
+simulator has no HDR Output; with every target made half-float there by a
+temporary switch it failed with the same line and the same error, and not
+with that line without. `main` has the same code, so a fresh install of its
+app should fail the same way; the owner's had made its icons before TV-006.
+
+The first try blamed a stray pixel, which was wrong for the Apple TV. That
+change stays: a repeated capture no longer has to match to the byte.
+`portIconSamePicture` (`port/include/port_icon_compare.h`) adds the
+differences up and takes up to 1,024 steps of 255 in all, about one pixel
+turned from black to white, as the same picture, and a refusal's log line
+says how many values differ and by how much. It is for the Apple TV
+simulator, whose software renderer draws a pixel or two differently from one
+frame to the next, on `main` too. It does not cure it: two simulators made
+all 38 icons once (with the stage's 60-second limit raised for the check),
+and later runs were still refused at icon 1 by 348 values.
+`test_icon_progress.sh` covers the rule at both widths.

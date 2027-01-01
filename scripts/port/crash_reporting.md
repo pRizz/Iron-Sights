@@ -16,7 +16,7 @@ initialization. Switching OFF stops reporting and removes its pending queue.
 saved preference. Audit runs with `GE_NOINISAVE`, `GE_NOINPUT` or `GE_HAND_GALLERY` are suppressed.
 If the INI cannot be written, switching OFF still stops this process's uploads;
 the console explains that the preference could not be saved for future runs.
-Local Windows `Data/Logs/crash.log` diagnostics and Linux stderr backtraces remain available with reporting OFF.
+Local Windows crash logs (`Data/Logs/crash-<date>_<time>.log`, the newest 30) and Linux stderr backtraces remain available with reporting OFF.
 
 ## Data sent
 
@@ -145,7 +145,7 @@ The SDK owns fatal-signal capture while enabled; closing it restores the prior
 handlers. No Windows SEH code or MSVC binaries are used on Linux.
 
 `linux-release.Dockerfile` pins the Ubuntu 22.04 base image. `linux_build.py`
-builds the GCC i686 game, checksum-pinned portable SDL2 and commit-pinned Sentry
+builds the GCC i686 game, checksum-pinned portable SDL3 and commit-pinned Sentry
 runtime. The SDK uses its native stacktrace-only mode and vendored libunwind;
 the crash helper loads the bundled 32-bit libcurl. ELF build IDs match separate
 debug files and uploaded source bundles. Auth tokens stay in the trusted upload

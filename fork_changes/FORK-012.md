@@ -138,3 +138,11 @@ gallery stale: it was regenerated from this worktree's own build with 0
 changed image cells (only `index.html` and `manifest.json` changed) and
 `hand_gallery.py verify` passes. Not run: CI with the new lines, and a
 carry-over of the three real branches open at the time.
+
+**Since upstream 1.1.0 (FORK-148, UPS-004 Tasks 8 and 10):**
+[the 64-bit rules](../scripts/port/native_64bit_rules.md) name SDL3 where
+the macOS sections named SDL2: a development tree links the pinned SDL3
+that `macos_build.py --sdl-only` builds under `build/mac/deps` and nothing
+comes from Homebrew, `SDL3_MACOS_ROOT` is the prefix, and the package is
+made from a release tree with that same library. The rules themselves are
+unchanged.

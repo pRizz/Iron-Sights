@@ -17,6 +17,7 @@ STARTUP_ONLY = {
     'GL_SAMPLES': "the window's multisample count, asked once",
     'GL_SAMPLE_BUFFERS': 'whether the window is multisampled, asked once',
     'GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT': 'a driver limit read at start-up',
+    'GL_MAX_VERTEX_ATTRIBS': "a driver limit read at start-up, for upstream 1.1.0's attribute shadow (FORK-148)",
 }
 QUERY = re.compile(r'\bgl(?:GetIntegerv|GetBooleanv|GetFloatv|IsEnabled)\(\s*(GL_[A-Z0-9_]+)')
 

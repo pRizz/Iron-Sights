@@ -3798,3 +3798,36 @@ the record of N, whose CI passed at the first attempt.
   signer replaced in a real Applications folder; a rollback, or the
   removal box, with a real release; a real update of the Windows and
   Linux builds was not repeated here (UPD-004 has theirs).
+
+Since upstream 1.1.0 (FORK-148, UPS-002 Task 9) the updater's files
+call SDL3 (`SDL_AtomicInt` and its functions, a 64-bit `SDL_GetTicks`,
+`SDL_OpenURL` returning true on success) and are built again (`GE_UPDATER=1`).
+`update_e2e.py` puts whichever SDL library sits beside the game into its
+package. A hidden run of the branch's local build logged `a local build never
+updates`. `test_update.sh` passes; no update was made or offered in a run, and
+`update_e2e.py` was not run. The text above describes the game before it.
+
+Since upstream 1.1.0 (FORK-148, UPS-003 Tasks 1 to 3, 2026-12-28)
+`port/src/port_update_removed_ui.c`, which `main` added after UPS-002 moved
+the updater's files, calls SDL3 as they do: `<SDL3/SDL.h>`, and
+`SDL_ShowSimpleMessageBox` returning true when the box was shown. The
+32-bit Windows game builds with it with no warning; the dialog was not
+opened in a run, and `test_update.sh` was not rerun.
+
+Since upstream 1.1.0 (FORK-148, UPS-007, 2026-12-31) the
+whole game is compiled with `GE_UPDATER` where the updater is built, no
+longer a list of files. The list had missed `port/src/menu_sheet.c`, which
+upstream split off `front.c`, so on that branch Iron Sights > System had no
+Updates row in the Options folder from UPS-002 until this change. The watch's
+page, the startup check and the install were on the list and were not
+affected.
+
+Since upstream 1.1.0 (FORK-148, UPS-011 Task 2, 2027-01-01) `update_e2e.py`
+can update one game to another: `--to-exe EXE` makes build 200 that game, with
+the SDL library beside it, and `--eeprom FILE` puts an old save in the
+install. It then also checks that SDL3's library is in, that SDL2's is gone,
+that `eeprom.bin` is byte for byte as it was, and that `midas.sav` holds its
+first folder's missions. `--work` may be a relative folder; the game restarts
+by the path it was started with, so a relative one had made the restart fail
+in the harness. UPS-011's plan has the results of updating the published
+SDL2 game to the merged one.

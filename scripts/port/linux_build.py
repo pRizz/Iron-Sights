@@ -17,8 +17,10 @@ from download_retry import fetch
 from sentry_tools import checkout_source, licenses, run, CONFIG
 
 ROOT = Path(__file__).resolve().parents[2]
-SDL_VERSION = "2.30.11"
-SDL_SHA256 = "8b8d4aef2038533da814965220f88f77d60dfa0f32685f80ead65e501337da7f"
+# SDL3 since upstream 1.1.0 (FORK-148, UPS-003): the source archive upstream pins, by the SHA-256
+# the root Dockerfile checks as well.
+SDL_VERSION = "3.4.18"
+SDL_SHA256 = "9c75cf16330322c217dedd2e0609f1124f1b54b8633e763467b4684d0f4334a3"
 
 
 class Architecture(NamedTuple):
@@ -27,15 +29,17 @@ class Architecture(NamedTuple):
     pointer_bits: int
     sdl_libdir: str
     sdl_flags: tuple
+    sdl_gpu: str
     sentry_force32: bool
 
 
 ARCHITECTURES = {
-    "i686": Architecture("i686", 32, "lib/i386-linux-gnu",
+    # CMakeLists.txt links SDL3_LINUX_ROOT/lib/libSDL3.so at either width, so both install there.
+    # SDL3's Vulkan and GPU parts are built at 64 bits only, as in the development image.
+    "i686": Architecture("i686", 32, "lib",
                          ("-DCMAKE_C_FLAGS=-m32", "-DCMAKE_CXX_FLAGS=-m32", "-DCMAKE_SHARED_LINKER_FLAGS=-m32"),
-                         True),
-    # CMakeLists.txt links a 64-bit SDL2_LINUX_ROOT from its lib directory.
-    "x86_64": Architecture("x86_64", 64, "lib", (), False),
+                         "OFF", True),
+    "x86_64": Architecture("x86_64", 64, "lib", (), "ON", False),
 }
 
 
@@ -56,9 +60,12 @@ def sdl_configure_args(arch, source, build, prefix):
             "-DCMAKE_C_COMPILER_LAUNCHER=ccache", "-DCMAKE_CXX_COMPILER_LAUNCHER=ccache",
             *record.sdl_flags,
             "-DCMAKE_INSTALL_PREFIX=" + str(prefix), "-DCMAKE_INSTALL_LIBDIR=" + record.sdl_libdir,
-            "-DSDL_SHARED=ON", "-DSDL_STATIC=OFF", "-DSDL_TESTS=OFF", "-DSDL_WAYLAND=OFF",
+            "-DSDL_SHARED=ON", "-DSDL_STATIC=OFF", "-DSDL_TESTS=OFF", "-DSDL_TEST_LIBRARY=OFF",
+            "-DSDL_EXAMPLES=OFF", "-DSDL_WAYLAND=OFF",
             "-DSDL_IBUS=OFF", "-DSDL_FCITX=OFF", "-DSDL_DBUS=OFF", "-DSDL_JACK=OFF",
-            "-DSDL_SNDIO=OFF", "-DSDL_LIBSAMPLERATE=OFF", "-DSDL_X11=ON", "-DSDL_X11_SHARED=ON",
+            "-DSDL_SNDIO=OFF", "-DSDL_PIPEWIRE=OFF", "-DSDL_CAMERA=OFF",
+            "-DSDL_VULKAN=" + record.sdl_gpu, "-DSDL_GPU=" + record.sdl_gpu,
+            "-DSDL_X11=ON", "-DSDL_X11_SHARED=ON",
             "-DSDL_OPENGL=ON", "-DSDL_ALSA=ON", "-DSDL_ALSA_SHARED=ON",
             "-DSDL_PULSEAUDIO=ON", "-DSDL_PULSEAUDIO_SHARED=ON"]
 
@@ -77,19 +84,19 @@ def game_configure_args(arch, output, prefix, sentry_include):
     """Return the argument list that configures the game for ARCH in OUTPUT."""
     pointers = ["-DGE_POINTER_BITS=64"] if ARCHITECTURES[arch].pointer_bits == 64 else []
     return ["cmake", "-S", ROOT, "-B", output, "-DCMAKE_BUILD_TYPE=Debug", "-DGE_VIDEO=ON",
-            "-DGE_ROMDATA_FALLBACK=OFF", "-DGE_RETROACHIEVEMENTS=ON", "-DSDL2_LINUX_ROOT=" + str(prefix),
+            "-DGE_ROMDATA_FALLBACK=OFF", "-DGE_RETROACHIEVEMENTS=ON", "-DSDL3_LINUX_ROOT=" + str(prefix),
             "-DMIDAS_SENTRY_INCLUDE_DIR=" + str(sentry_include),
             "-DCMAKE_C_COMPILER_LAUNCHER=ccache", "-DCMAKE_CXX_COMPILER_LAUNCHER=ccache", *pointers]
 
 
 def sdl(work, arch):
     source, build, prefix = work / "sdl-source", work / "sdl-build", work / "sdl"
-    archive = download(f"https://github.com/libsdl-org/SDL/releases/download/release-{SDL_VERSION}/SDL2-{SDL_VERSION}.tar.gz",
+    archive = download(f"https://github.com/libsdl-org/SDL/releases/download/release-{SDL_VERSION}/SDL3-{SDL_VERSION}.tar.gz",
                        SDL_SHA256, work / "downloads/sdl.tar.gz")
     if not source.exists():
         with tarfile.open(archive) as stream:
             stream.extractall(work / "sdl-unpack")
-        (work / "sdl-unpack" / f"SDL2-{SDL_VERSION}").rename(source)
+        (work / "sdl-unpack" / f"SDL3-{SDL_VERSION}").rename(source)
     run(*sdl_configure_args(arch, source, build, prefix))
     run("cmake", "--build", build, "--parallel", "4")
     run("cmake", "--install", build)
@@ -120,8 +127,8 @@ def build(work, output, arch="i686"):
         os.environ["CCACHE_DISABLE"] = "1"
     source, prefix = sdl(work, arch)
     sentry_source = sdk(work, output, arch)
-    shutil.copy2(prefix / record.sdl_libdir / "libSDL2-2.0.so.0", output / "lib/libSDL2-2.0.so.0")
-    shutil.copy2(source / "LICENSE.txt", output / "SDL2-LICENSE.txt")
+    shutil.copy2(prefix / record.sdl_libdir / "libSDL3.so.0", output / "lib/libSDL3.so.0")
+    shutil.copy2(source / "LICENSE.txt", output / "SDL3-LICENSE.txt")
     run(*game_configure_args(arch, output, prefix, sentry_source / "include"))
     run("cmake", "--build", output, "--parallel", "4")
     symbols = output / "symbols"

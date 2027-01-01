@@ -23,10 +23,37 @@
 #include "port_briefing_span.h"
 #include "game/front.h"
 #include "snd.h"
+#include "game/gun.h" /* CartridgeModelFileRecord (probe_overlays.h) */
 #include "probe_overlays.h"
 #include "probe_stored.h"
 #include "probe_views.h"
 #include "probe_conversions.h"
+#include "game/mp_weapon.h"
+#include "game/cheat.h"
+#include "game/tex.h"
+
+/* The compiled tables upstream 1.1.0 serves from the ROM's data segment
+ * (port/src/romdata_tables.c): port/generated/cdata_tables.h holds each
+ * element's host size and its members' host offsets, measured on upstream's
+ * own 32- and 64-bit builds, and that file sees the tables only as bytes.
+ * This fork's 64-bit records are its own (FORK-148, UPS-003), so each record
+ * with a pointer in it, the ones whose host layout follows the width, must
+ * have the generated size here; test_abi_probe.sh copies the sizes into
+ * probe_extracted.h. A member moved inside a record of the same size would
+ * pass: that needs scripts/port/gen_cdata_maps.py run on this fork's
+ * objects. */
+#define CDATA_HOST(i686, x64) (IS_64_BIT ? (x64) : (i686))
+#define SERVED(type, name) \
+    _Static_assert(sizeof(type) == CDATA_HOSTSIZE_##name, "served table element " #type " has the generated host size")
+SERVED(struct s_mp_weapon_set, s_mp_weapon_set);
+SERVED(struct s_mp_weapon_set_text, s_mp_weapon_set_text);
+SERVED(struct levelentry, levelentry);
+SERVED(ChrModelFileRecord, ChrModelFileRecord);
+SERVED(ItemModelFileRecord, ItemModelFileRecord);
+SERVED(struct mission_folder_setup, mission_folder_setup);
+SERVED(CheatInfo, g_CheatInfo);
+SERVED(struct image_sound, image_sound);
+SERVED(ModelFileHeader, ModelFileHeader);
 
 /* Fixed at every width: the renderer reads these as N64 formats. */
 _Static_assert(sizeof(s32) == 4 && sizeof(u32) == 4, "32-bit integer types");
@@ -147,158 +174,86 @@ _Static_assert(!PORT_IS_HOST_ADDR(0x0E000000u), "a segment-14 word is not a host
 _Static_assert(!PORT_IS_HOST_ADDR(0xFFFFFFFFu), "a 32-bit value is not a host address at 64 bits");
 _Static_assert(PORT_IS_HOST_ADDR(0x100000000ull), "4 GB is a host address at 64 bits");
 #endif
-/* Model storage (LP64-003): model.c hands out slots as Models, gunfire.c
- * builds the gun's Model in the hand from field_B68 with its read-write data
- * from modeldatas (32 slots), and bondview2.c the pause watch's in the player
- * from something_with_watch_object_instance with its data from field_2EC (50
- * slots). At 32 bits the N64 layout stays; the slot fields alias the Model
- * members MODEL_SLOT_OBJ and MODEL_SLOT_RWDATA name. */
+/* Model storage (LP64-003; on upstream 1.1.0's records since FORK-148,
+ * UPS-003): model.c hands out slots as Models, and a slot's fields are the
+ * Model members MODEL_SLOT_OBJ and MODEL_SLOT_RWDATA name, at both widths.
+ * The player's watch and gait Models are whole members (watchmodel, model)
+ * with their read-write data in pointer-wide slots beside them (watchrwdata,
+ * 50, and bodyrwdata, 31: initBondDATAdefaults.c complains at 31 records).
+ * The gun's Model is the hand's eight console words at 32 bits, which the
+ * RetroAchievements memory map needs where the console has them, and
+ * handmodel, sharing their storage, at 64 bits; its data is modeldatas, 32
+ * slots. */
 #define OFFSET(type, member, at) _Static_assert(offsetof(type, member) == (at), #type "." #member " offset")
+#define SLOT_IS(type, slot, member)                                                             \
+    _Static_assert(offsetof(type, slot) == offsetof(Model, member)                              \
+                       && sizeof(((type *) 0)->slot) == sizeof(((Model *) 0)->member),          \
+                   #type "." #slot " is Model." #member)
+SLOT_IS(struct ModelSlot, unk02, rwdatalen);
+SLOT_IS(struct ModelSlot, chr, chr);
+SLOT_IS(struct ModelSlot, unk08, obj);
+SLOT_IS(struct ModelSlot, render_pos, render_pos);
+SLOT_IS(struct ModelSlot, unk10, datas);
+SLOT_IS(struct ModelSlot, scale, scale);
+SLOT_IS(struct ModelSlot, attachedto, attachedto);
+SLOT_IS(struct ModelSlot, attachedto_objinst, attachedto_objinst);
+SLOT_IS(struct AnimModelSlot, unk02, rwdatalen);
+SLOT_IS(struct AnimModelSlot, chr, chr);
+SLOT_IS(struct AnimModelSlot, unk08, obj);
+SLOT_IS(struct AnimModelSlot, render_pos, render_pos);
+SLOT_IS(struct AnimModelSlot, unk10, datas);
+OFFSET(struct AnimModelSlot, rest, offsetof(Model, scale));
+_Static_assert(sizeof(struct AnimModelSlot) == sizeof(Model) && sizeof(struct ModelSlot) == offsetof(Model, anim),
+               "model slots stride like a Model and like its members before anim");
+#define RWDATA_SLOTS(type, member, count)                                                        \
+    _Static_assert(sizeof(((type *) 0)->member) == (count) * sizeof(union ModelRwData *),       \
+                   #type "." #member " holds " #count " read-write slots")
+RWDATA_SLOTS(struct hand, modeldatas, 32);
+RWDATA_SLOTS(struct player, watchrwdata, 50);
+RWDATA_SLOTS(struct player, bodyrwdata, 31);
 #if IS_64_BIT
-_Static_assert(sizeof(struct ModelSlot) >= sizeof(Model) && sizeof(struct AnimModelSlot) >= sizeof(Model),
-               "model slots hold a Model");
-OFFSET(struct ModelSlot, model, 0);
-OFFSET(struct AnimModelSlot, model, 0);
-OFFSET(struct ModelSlot, unk02, offsetof(Model, rwdatalen));
-OFFSET(struct AnimModelSlot, unk02, offsetof(Model, rwdatalen));
-_Static_assert(offsetof(struct hand, field_B68_model) == offsetof(struct hand, field_B68)
-               && offsetof(struct hand, modeldatas) - offsetof(struct hand, field_B68) >= sizeof(Model),
-               "the hand's gun model run holds a Model");
-_Static_assert(offsetof(struct hand, modeldatas_slots) == offsetof(struct hand, modeldatas)
-               && offsetof(struct hand, volley) - offsetof(struct hand, modeldatas) >= 32 * sizeof(void *),
-               "the hand's read-write run holds 32 slots");
-_Static_assert(offsetof(struct player, watch_model) == offsetof(struct player, something_with_watch_object_instance)
-               && offsetof(struct player, field_2EC) - offsetof(struct player, something_with_watch_object_instance)
-                      >= sizeof(Model),
-               "the player's watch model run holds a Model");
-_Static_assert(offsetof(struct player, watch_rwdata_slots) == offsetof(struct player, field_2EC)
-               && offsetof(struct player, buttons_pressed) - offsetof(struct player, field_2EC) >= 50 * sizeof(void *),
-               "the player's watch read-write run holds 50 slots");
-OFFSET(struct player, gait_rwdata_slots, offsetof(struct player, field_654));
-_Static_assert(offsetof(struct player, gait_model_storage) == offsetof(struct player, model)
-                   && offsetof(struct player, field_654) - offsetof(struct player, model) >= sizeof(Model),
-               "the player's gait model run holds a Model");
+_Static_assert(offsetof(struct hand, handmodel) == offsetof(struct hand, field_B68)
+                   && offsetof(struct hand, modeldatas) - offsetof(struct hand, field_B68) >= sizeof(Model),
+               "the hand's gun model storage holds a Model");
+_Static_assert(offsetof(struct hand, mtxlist) - offsetof(struct hand, field_B68) != offsetof(Model, render_pos),
+               "at 64 bits the hand's mtxlist word is not its Model's render_pos: read GUN_MODEL_RENDER_POS");
 #else
 _Static_assert(sizeof(Model) == 0xbc, "32-bit Model layout");
 OFFSET(Model, rwdatalen, 0x02);
 OFFSET(Model, obj, 0x08);
 OFFSET(Model, datas, 0x10);
 _Static_assert(sizeof(struct ModelSlot) == 0x20, "32-bit model slot layout");
-OFFSET(struct ModelSlot, unk02, 0x02);
-OFFSET(struct ModelSlot, unk04, 0x04);
-OFFSET(struct ModelSlot, unk08, 0x08);
-OFFSET(struct ModelSlot, unk0c, 0x0c);
-OFFSET(struct ModelSlot, unk10, 0x10);
-OFFSET(struct ModelSlot, unk14, 0x14);
-OFFSET(struct ModelSlot, unk1c, 0x1c);
-/* Every field from unk14 to unkb8 is an s32, so these place all of them. */
 _Static_assert(sizeof(struct AnimModelSlot) == 0xbc, "32-bit animated model slot layout");
-OFFSET(struct AnimModelSlot, unk02, 0x02);
-OFFSET(struct AnimModelSlot, unk04, 0x04);
-OFFSET(struct AnimModelSlot, unk08, 0x08);
-OFFSET(struct AnimModelSlot, unk0c, 0x0c);
-OFFSET(struct AnimModelSlot, unk10, 0x10);
-OFFSET(struct AnimModelSlot, unk14, 0x14);
-OFFSET(struct AnimModelSlot, unkb8, 0xb8);
 /* The hand's fields from field_B68 to volley are s32 apart from mtxlist. */
 _Static_assert(sizeof(struct hand) == 0x3a8, "32-bit hand layout");
 OFFSET(struct hand, field_B68, 0x2f8);
 OFFSET(struct hand, mtxlist, 0x304);
 OFFSET(struct hand, modeldatas, 0x318);
-OFFSET(struct hand, field_C04, 0x394);
 OFFSET(struct hand, volley, 0x398);
-/* bondview2.c's raw offsets 0x220, 0x230 and 0x2ec, and the fields that
- * alias the watch Model's render_pos, scale and animframe1. */
+/* bondview2.c's raw offsets 0x220, 0x230 and 0x2ec, and the gait Model's
+ * place, which the RetroAchievements memory map reads by console offset. */
 _Static_assert(sizeof(struct player) == 0x2a80, "32-bit player layout");
 OFFSET(struct player, step_in_view_watch_animation, 0x220);
-OFFSET(struct player, something_with_watch_object_instance, 0x230);
-OFFSET(struct player, field_23C, 0x230 + 0x0c);
-OFFSET(struct player, watch_scale_destination, 0x230 + 0x14);
-OFFSET(struct player, pause_watch_related_adjust, 0x230 + 0x28);
-OFFSET(struct player, field_2EC, 0x2ec);
-OFFSET(struct player, field_3B0, 0x3b0);
+OFFSET(struct player, watchmodel, 0x230);
+OFFSET(struct player, watchrwdata, 0x2ec);
 OFFSET(struct player, buttons_pressed, 0x3b4);
-/* These named fields are the watch's and the gun's Model members at 32 bits;
- * the WATCH_MODEL_* and GUN_MODEL_* names in bondview.h read them through the
- * Model at 64 bits. */
-#define MODEL_ALIAS(type, base, field, member)                                                            \
-    _Static_assert(offsetof(type, field) - offsetof(type, base) == offsetof(Model, member),             \
-                   #type "." #field " is " #base "'s Model." #member)
-MODEL_ALIAS(struct player, something_with_watch_object_instance, field_23C, render_pos);
-MODEL_ALIAS(struct player, something_with_watch_object_instance, watch_scale_destination, scale);
-MODEL_ALIAS(struct player, something_with_watch_object_instance, pause_watch_related_adjust, animframe1);
-MODEL_ALIAS(struct hand, field_B68, mtxlist, render_pos);
+OFFSET(struct player, model, 0x598);
+OFFSET(struct player, bodyrwdata, 0x654);
+/* At 32 bits the gun's Model is read through HAND_MODEL's cast of field_B68,
+ * so mtxlist is its render_pos. */
+_Static_assert(offsetof(struct hand, mtxlist) - offsetof(struct hand, field_B68) == offsetof(Model, render_pos),
+               "struct hand.mtxlist is field_B68's Model.render_pos");
 #endif
-/* The player's gait model run (bondview.h, model to field_650): at 32 bits
- * each named word is the Model field it overlays. At 64 bits the Model is
- * larger and the names land elsewhere, so each is SAME (the names still meet
- * at 64 bits), BRANCHED (every reader takes gait_model_storage's field at 64
- * bits: bondhead.c) or UNREAD (no code names it; test_abi_probe.sh fails on a
- * reader). The 64-bit assertion fails for any name marked SAME that is not. */
-/* The number of GAIT_RUN lines below; test_abi_probe.sh fails unless it
- * reads exactly this many, so a line it cannot parse does not drop out. */
-#define GAIT_RUN_NAMES 50
-#define GAIT_SAME 0
-#define GAIT_BRANCHED 1
-#define GAIT_UNREAD 2
-#define GAIT_OFF(name) (offsetof(struct player, name) - offsetof(struct player, model))
-#if IS_64_BIT
-#define GAIT_RUN(name, field, how) \
-    _Static_assert((how) != GAIT_SAME || GAIT_OFF(name) == offsetof(Model, field), "gait run " #name " is Model." #field)
-#else
-#define GAIT_RUN(name, field, how) \
-    _Static_assert(GAIT_OFF(name) == offsetof(Model, field), "gait run " #name " is Model." #field)
-#endif
-GAIT_RUN(model, unk00, GAIT_SAME);
-GAIT_RUN(field_59C, chr, GAIT_SAME);
-GAIT_RUN(field_5A0, obj, GAIT_UNREAD);
-GAIT_RUN(field_5A4, render_pos, GAIT_UNREAD);
-GAIT_RUN(field_5A8, datas, GAIT_UNREAD);
-GAIT_RUN(field_5AC, scale, GAIT_UNREAD);
-GAIT_RUN(field_5B0, attachedto, GAIT_UNREAD);
-GAIT_RUN(field_5B4, attachedto_objinst, GAIT_UNREAD);
-GAIT_RUN(field_5B8, anim, GAIT_UNREAD);
-GAIT_RUN(animFlipFlag, gunhand, GAIT_BRANCHED);
-GAIT_RUN(field_5BD, unk25, GAIT_UNREAD);
-GAIT_RUN(field_5BE, animlooping, GAIT_UNREAD);
-GAIT_RUN(field_5BF, unk27, GAIT_UNREAD);
-GAIT_RUN(field_5C0, animframe1, GAIT_BRANCHED);
-GAIT_RUN(field_5C4, unk2c, GAIT_UNREAD);
-GAIT_RUN(field_5C8, framea, GAIT_UNREAD);
-GAIT_RUN(field_5CC, unk34, GAIT_UNREAD);
-GAIT_RUN(field_5D0, unk38, GAIT_UNREAD);
-GAIT_RUN(field_5D4, endframe, GAIT_UNREAD);
-GAIT_RUN(field_5D8, speed, GAIT_UNREAD);
-GAIT_RUN(field_5DC, newspeed, GAIT_UNREAD);
-GAIT_RUN(field_5E0, oldspeed, GAIT_UNREAD);
-GAIT_RUN(field_5E4, timespeed, GAIT_UNREAD);
-GAIT_RUN(field_5E8, elapsespeed, GAIT_UNREAD);
-GAIT_RUN(field_5EC, anim2, GAIT_UNREAD);
-GAIT_RUN(field_5F0, animframe2, GAIT_UNREAD);
-GAIT_RUN(field_5F4, unk5c, GAIT_UNREAD);
-GAIT_RUN(field_5F8, frame2a, GAIT_UNREAD);
-GAIT_RUN(field_5FC, unk64, GAIT_UNREAD);
-GAIT_RUN(field_600, unk68, GAIT_UNREAD);
-GAIT_RUN(field_604, unk6c, GAIT_UNREAD);
-GAIT_RUN(field_608, speed2, GAIT_UNREAD);
-GAIT_RUN(field_60C, unk74, GAIT_UNREAD);
-GAIT_RUN(field_610, unk78, GAIT_UNREAD);
-GAIT_RUN(field_614, unk7c, GAIT_UNREAD);
-GAIT_RUN(field_618, unk80, GAIT_UNREAD);
-GAIT_RUN(field_61C, unk84, GAIT_UNREAD);
-GAIT_RUN(field_620, unk88, GAIT_UNREAD);
-GAIT_RUN(field_624, unk8c, GAIT_UNREAD);
-GAIT_RUN(field_628, animloopframe, GAIT_UNREAD);
-GAIT_RUN(field_62C, animloopmerge, GAIT_UNREAD);
-GAIT_RUN(field_630, animflipfunc, GAIT_UNREAD);
-GAIT_RUN(field_634, unk9c, GAIT_UNREAD);
-GAIT_RUN(field_638, unka0, GAIT_UNREAD);
-GAIT_RUN(field_63C, playspeed, GAIT_UNREAD);
-GAIT_RUN(field_640, animrate, GAIT_UNREAD);
-GAIT_RUN(field_644, unkac, GAIT_UNREAD);
-GAIT_RUN(field_648, unkb0, GAIT_UNREAD);
-GAIT_RUN(field_64C, unkb4, GAIT_UNREAD);
-GAIT_RUN(field_650, anim_translation_scale, GAIT_UNREAD);
+/* The player's gait model (bondview.h): upstream 1.1.0 made the console's
+ * run of words from model to field_650 one Model member at both widths, so
+ * the names that overlaid its members are gone and the two that code reads,
+ * animFlipFlag and field_5C0, are names for model.gunhand and
+ * model.animframe1. The run's 50 per-name assertions and the reader search
+ * in test_abi_probe.sh went with it (FORK-148, UPS-003). */
+_Static_assert(offsetof(struct player, bodyrwdata) - offsetof(struct player, model) >= sizeof(Model),
+               "the player's gait Model ends before its read-write slots");
+_Static_assert(offsetof(struct player, watchrwdata) - offsetof(struct player, watchmodel) >= sizeof(Model),
+               "the player's watch Model ends before its read-write slots");
 /* Model read-write data (LP64-003 final review): a record covers
  * MODEL_RWDATA_UNITS slots of Model.datas, and no record takes more slots at
  * 64 bits than at 32, so the runs sized for the N64's counts hold every model
@@ -317,11 +272,6 @@ RWDATA_UNITS(ModelRwData_DisplayList_CollisionRecord, 2, 2);
 _Static_assert(MODEL_RWDATA_BYTES(1) == sizeof(union ModelRwData *), "a read-write slot's bytes");
 _Static_assert(MODEL_NODE_SLOT_BYTES(1) == sizeof(ModelNode *), "a node-array entry's bytes");
 _Static_assert(MODEL_STORAGE_PAD == sizeof(Model) + 0x3f, "bondview2.c's Model step in weaponbuf0");
-/* initBondDATAdefaults.c gives the player's gait model field_654 to
- * field_6CC as its read-write data: 31 slots (it complains at 31 records). */
-_Static_assert(offsetof(struct player, bondheadmatrices) - offsetof(struct player, field_654)
-                   >= 31 * sizeof(union ModelRwData *),
-               "the player's gait read-write run holds 31 slots");
 /* glass2.c's bullet spark steps its image table by the element and reads its
  * colour by name (LP64-003 final review): the entry is 12 bytes at 32 bits and
  * 16 at 64, and the colour moves with the pointer before it. */

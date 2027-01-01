@@ -264,7 +264,7 @@ arrows it gives) at both pointer widths, and
   and the fade to black between them),
   `src/game/gunfire.c` (the
   fixture's still pose follows the blend part way up, the orbit camera and
-  the handles, below), `port/fast3d/gfx_sdl2.cpp` (the panel's events, its
+  the handles, below), `port/fast3d/gfx_sdl3.cpp` (the panel's events, its
   draw before the swap, and the picture's name) and `port/fast3d/gfx_pc.cpp`
   (where the gun pass lands in the window, and the picture's move to the
   right in `gfx_start_frame`, which uses the pillarbox's own offset and

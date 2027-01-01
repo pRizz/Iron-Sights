@@ -3,7 +3,11 @@
  * portIconWorkerCapture), under a per-user lock. */
 #if defined(_WIN32) || defined(__linux__) || defined(__APPLE__)
 #include <cmath> /* Must precede SDL's math.h include on Linux. */
-#include <SDL.h>
+#ifdef __linux__
+#include <cstdio> /* Before <algorithm>: on 32-bit Linux that reaches the game's sched.h through pthread.h, and os.h's
+                    sprintf must not be declared before stdio.h's. SDL2's header included stdio.h; SDL3's does not. */
+#endif
+#include <SDL3/SDL.h>
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
@@ -40,10 +44,10 @@ std::string utf8(const fs::path &path)
 { auto s = path.u8string(); return std::string(reinterpret_cast<const char *>(s.data()),s.size()); }
 bool writeFile(const fs::path &path, const Bytes &bytes)
 {
-    SDL_RWops *file = SDL_RWFromFile(utf8(path).c_str(), "wb");
+    SDL_IOStream *file = SDL_IOFromFile(utf8(path).c_str(), "wb");
     if (!file) return false;
-    bool ok = SDL_RWwrite(file, bytes.data(), 1, bytes.size()) == bytes.size();
-    return SDL_RWclose(file) == 0 && ok;
+    bool ok = SDL_WriteIO(file, bytes.data(), bytes.size()) == bytes.size();
+    return SDL_CloseIO(file) && ok;
 }
 }
 
@@ -149,7 +153,7 @@ bool generate(const fs::path &cache, const char *rom, unsigned romFingerprint)
     ChildFiles files {cache.parent_path()/("worker-"+std::to_string(GetCurrentProcessId())+"-"+std::to_string(GetTickCount()))};
     fs::create_directory(files.dir);
     fs::copy_file(source,files.dir/"IronSights.exe");
-    fs::copy_file(base/"SDL2.dll",files.dir/"SDL2.dll");
+    fs::copy_file(base/"SDL3.dll",files.dir/"SDL3.dll");  /* UPS-002: the game links SDL3 */
     if (!writeWorkerFiles(files.dir)) return false;
     /* Build a private environment, with diagnostic/launch overrides removed.
      * Never change the parent game's environment or copy the user's ROM. */
@@ -291,7 +295,7 @@ bool generate(const fs::path &cache, const char *rom, unsigned romFingerprint)
         if (chdir(dir.c_str())==0) execve(self,argv,environment.data());
         _exit(127);
     }
-    for (Uint32 start=SDL_GetTicks();child.running();SDL_Delay(50)) {
+    for (Uint64 start=SDL_GetTicks();child.running();SDL_Delay(50)) {  /* UPS-002: SDL3 counts ticks in 64 bits */
         if (SDL_GetTicks()-start>kWorkerTimeoutMs) { child.stop(); break; }
     }
     const bool ok=child.pid<0 && child.status!=-1 && WIFEXITED(child.status) && WEXITSTATUS(child.status)==0;

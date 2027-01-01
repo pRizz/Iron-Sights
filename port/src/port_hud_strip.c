@@ -2,7 +2,9 @@
  * ammo counters, with the selected weapon's name under the cards. A
  * split-screen view is half as tall, so there the cards share the ammo
  * counters' row, in the widest gap the counters leave, with the name above.
- * In every view the strip stays between the health and armour arcs. */
+ * In every view the strip stays between the health and armour arcs. A Co-Op
+ * player's view is a whole solo frame drawn into their part of the window, so
+ * portViewPlayerCount is 1 there and the strip takes the solo place. */
 #include <math.h>
 #include <ultra64.h>
 #include <bondtypes.h>
@@ -56,7 +58,7 @@ s32 portHudStripTopInset(s32 caption)
 {
     /* The row is reserved whenever names can show, so the cards do not move
      * when the name fades or a gadget is equipped. */
-    return (getPlayerCount() >= 2 ? SPLIT_TOP : PORT_HUD_WEAPON_BOTTOM) + (caption ? CAPTION_ROW : 0);
+    return (portViewPlayerCount() >= 2 ? SPLIT_TOP : PORT_HUD_WEAPON_BOTTOM) + (caption ? CAPTION_ROW : 0);
 }
 
 void portHudStripGap(f32 lo, f32 hi, f32 (*blocks)[2], s32 n, f32 *gapLo, f32 *gapHi)
@@ -119,7 +121,7 @@ static f32 phsArcReach(f32 low, f32 high, f32 height)
  * projection's cases are bondviewRenderGaugeBars'. */
 static void phsBetweenArcs(f32 low, f32 high, f32 *lo, f32 *hi)
 {
-    const s32 players = getPlayerCount();
+    const s32 players = portViewPlayerCount();
     const f32 width = viGetViewWidth(), height = viGetViewHeight();
     const f32 centre = viGetViewLeft() + width * 0.5f;
     f32 reach = phsArcReach(low, high, height) * width * 0.5f / ARC_VIEW_X, out = 0.0f;
@@ -148,14 +150,14 @@ static void phsCounter(f32 block[2], f32 centre, f32 corner, f32 slide)
 
 HudStripLayout portHudStripLayout(s32 count, s32 caption)
 {
-    const s32 width = viGetViewWidth(), quad = getPlayerCount() >= 3;
+    const s32 width = viGetViewWidth(), quad = portViewPlayerCount() >= 3;
     const s32 top = portHudStripTopInset(caption);
     const f32 left = viGetViewLeft(), right = left + width;
     const f32 bottom = viGetViewTop() + viGetViewHeight();
     HudStripLayout layout;
     f32 blocks[2][2], slide, lo = left + VIEW_MARGIN, hi = right - VIEW_MARGIN;
     s32 n = 0;
-    if (getPlayerCount() < 2) {
+    if (portViewPlayerCount() < 2) {
         /* The counters are under the strip here, so only the arcs narrow it. */
         phsBetweenArcs(top - CARD_ROWS - (caption ? CAPTION_UNDER : 0), top, &lo, &hi);
         portHudStripFit(&layout, count, lo, hi, left + width * 0.5f);

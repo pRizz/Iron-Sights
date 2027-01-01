@@ -318,6 +318,13 @@ _Static_assert(sizeof(NearFogRecord) == sizeof(coord3d) && offsetof(NearFogRecor
                    && offsetof(NearFogRecord, MaxObfuscationRange) == offsetof(coord3d, z)
                    && IS_TYPE(((NearFogRecord *) 0)->MaxObfuscationRange, f32),
                "the US NearFogRecord is coord3d's three floats");
+/* romdata_tables.c (upstream 1.1.0) points a cart's own cartridge file names into gun.c's
+ * ejected_cartridge through its own record, struct cdataCartridge { void *header; const char
+ * *text; }, which no header declares: the real record is those two pointers (FORK-148). */
+_Static_assert(sizeof(CartridgeModelFileRecord) == 2 * sizeof(void *)
+                   && offsetof(CartridgeModelFileRecord, text) == sizeof(void *)
+                   && sizeof(((CartridgeModelFileRecord *) 0)->text) == sizeof(const char *),
+               "a cartridge model record is a header pointer and a name pointer");
 /* stanMatchTileName walks tiles as StandTilePoint and reads ->link as the tail. */
 _Static_assert(offsetof(StandTilePoint, link) == offsetof(StandTile, tail)
                    && sizeof(((StandTilePoint *) 0)->link) == sizeof(((StandTile *) 0)->tail),

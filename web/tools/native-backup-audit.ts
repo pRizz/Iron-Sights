@@ -17,6 +17,11 @@ try {
             bytes: Uint8Array.from({ length: 512 }, (_, i) => i % 256),
         },
         {
+            // upstream 1.1.0's text save (FORK-148), beside the cartridge save it was made from
+            path: 'Data/Saves/midas.sav',
+            bytes: new TextEncoder().encode('version=1\nselected=0\n\n[folder1]\nbond=0\n'),
+        },
+        {
             path: 'Data/Profiles/Web!.geprofile',
             bytes: new TextEncoder().encode('native-web-profile\n'),
         },

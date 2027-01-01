@@ -143,3 +143,8 @@ the Import/Export icons, with "modified" on the time line. An earlier one-line
 The browser build's smaller SELECT FILE art was not captured.
 Both independent gallery passes reproduced all 72 views and 38 icons with zero
 changed image cells; only the gallery's source fingerprint changed.
+
+Since upstream 1.1.0 (FORK-148, UPS-002 Task 9) `about.cpp` calls
+SDL3: `SDL_OpenURL` and the message boxes return true on success, so each test
+of their result is turned round. The About page was not opened in a run. The
+text above describes the game before it.

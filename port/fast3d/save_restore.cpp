@@ -57,7 +57,10 @@ static std::vector<std::string> paths(const fs::path &root)
         if (!fs::exists(root / utf8Path(path))) return;
         files.push_back(path);
     };
-    for (const char *path : {"Data/Saves/eeprom.bin", "midas.ini", "gamecontrolleruser.txt"}) append(path);
+    // FORK-148: midas.sav is upstream 1.1.0's save; an eeprom.bin beside it is the one it was
+    // made from, kept by the game and no longer written
+    for (const char *path : {"Data/Saves/eeprom.bin", "Data/Saves/midas.sav", "midas.ini", "gamecontrolleruser.txt"})
+        append(path);
     for (const char *dir : {"Data/Profiles", "Data/Devices"}) {
         // Check the directory itself, too: do not traverse junctions/symlinks.
         safePath(root, fs::path(dir) / ".transfer-check");

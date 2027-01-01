@@ -1,6 +1,6 @@
 /* RetroAchievements fair play (FORK-136): the settings that pause above
- * Original, and the hold that keeps Allow Noclip's, the two ammo settings'
- * and Damage Cooldown's pause for the mission (port_ra_hold.c). Part of test_ra_play.sh. */
+ * Original, and the hold that keeps Allow Noclip's, the two ammo settings',
+ * Damage Cooldown's, Train Patch's and Cutscene Actions' pause for the mission (port_ra_hold.c). Part of test_ra_play.sh. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -35,6 +35,11 @@ static void caseFairRaised(void)
           "Set it to Original and start a mission to earn achievements." },
         { PORT_RA_FAIR_DAMAGE_COOLDOWN, "Damage Cooldown above Original",
           "Set it to Original and start a mission to earn achievements." },
+        { PORT_RA_FAIR_TRAIN_PATCH, "Train Patch is on", "Turn it off and start a mission to earn achievements." },
+        { PORT_RA_FAIR_CUTSCENE_ACTIONS, "Cutscene Actions is on",
+          "Turn it off and start a mission to earn achievements." },
+        /* not a setting (owner decision, 2026-12-31) */
+        { PORT_RA_FAIR_COOP, "Co-Op mission", "Play a mission alone to earn achievements." },
     };
     PortRaFairInput input;
     char title[PORT_RA_TOAST_TITLE], text[PORT_RA_TOAST_TEXT];
@@ -43,7 +48,11 @@ static void caseFairRaised(void)
     /* the first on the list is named, and lifting it names the next */
     memset(&input, 0, sizeof(input));
     input.reinforcements = input.aimbot = input.fast_reload = input.ammo_capacity = input.ammo_pickups = 1;
-    input.damage_cooldown = 1;
+    input.damage_cooldown = input.train_patch = input.cutscene_actions = 1;
+    input.coop = 1;
+    CHECK(portRaFairPlay(&input, NULL) == PORT_RA_FAIR_COOP); /* before any setting, after a switch */
+    CHECK(portRaFairPlay(&input, "GE_INVIS") == PORT_RA_FAIR_DEBUG_SWITCH);
+    input.coop = 0;
     CHECK(portRaFairPlay(&input, NULL) == PORT_RA_FAIR_REINFORCEMENTS);
     input.reinforcements = 0;
     CHECK(portRaFairPlay(&input, NULL) == PORT_RA_FAIR_AIMBOT);
@@ -56,6 +65,10 @@ static void caseFairRaised(void)
     input.ammo_pickups = 0;
     CHECK(portRaFairPlay(&input, NULL) == PORT_RA_FAIR_DAMAGE_COOLDOWN);
     input.damage_cooldown = 0;
+    CHECK(portRaFairPlay(&input, NULL) == PORT_RA_FAIR_TRAIN_PATCH);
+    input.train_patch = 0;
+    CHECK(portRaFairPlay(&input, NULL) == PORT_RA_FAIR_CUTSCENE_ACTIONS);
+    input.cutscene_actions = 0;
     CHECK(portRaFairPlay(&input, NULL) == PORT_RA_FAIR_ACTIVE);
 
     /* above Original is 2 and up; 0 is Unlimited and Instant, but Ammo Pickups' and Damage Cooldown's None; less never pauses */
@@ -70,10 +83,15 @@ static void caseFairRaised(void)
     }
 }
 
+static int heldSix(int stage, int noclip, int capacity, int pickups, int cooldown, int train_patch, int cutscene)
+{
+    portRaHoldMission(stage, &noclip, &capacity, &pickups, &cooldown, &train_patch, &cutscene);
+    return cutscene * 32 + train_patch * 16 + cooldown * 8 + noclip * 4 + capacity * 2 + pickups;
+}
+
 static int heldFour(int stage, int noclip, int capacity, int pickups, int cooldown)
 {
-    portRaHoldMission(stage, &noclip, &capacity, &pickups, &cooldown);
-    return cooldown * 8 + noclip * 4 + capacity * 2 + pickups;
+    return heldSix(stage, noclip, capacity, pickups, cooldown, 0, 0);
 }
 
 static int heldAll(int stage, int noclip, int capacity, int pickups)
@@ -92,6 +110,18 @@ static void caseHoldCooldown(void)
     CHECK(heldFour(33, 0, 0, 0, 1) == 8 && heldFour(33, 0, 0, 0, 0) == 8);
     CHECK(heldFour(33, 0, 1, 0, 0) == 10 && heldFour(33, 0, 0, 0, 0) == 10);
     CHECK(heldFour(34, 0, 0, 0, 0) == 0 && heldFour(-1, 0, 0, 0, 0) == 0);
+}
+
+/* Upstream 1.1.0's Train Patch and Cutscene Actions (owner decision, 2026-12-31). */
+static void caseHoldUpstream(void)
+{
+    /* on in the menus and turned off there: nothing is held */
+    CHECK(heldSix(-1, 0, 0, 0, 0, 1, 1) == 48 && heldSix(25, 0, 0, 0, 0, 0, 0) == 0);
+    /* on for one tick of a mission, each holds by itself to its end */
+    CHECK(heldSix(25, 0, 0, 0, 0, 1, 0) == 16 && heldSix(25, 0, 0, 0, 0, 0, 0) == 16);
+    CHECK(heldSix(26, 0, 0, 0, 0, 0, 1) == 32 && heldSix(26, 0, 0, 0, 0, 0, 0) == 32);
+    /* the next mission starts afresh */
+    CHECK(heldSix(27, 0, 0, 0, 0, 0, 0) == 0 && heldSix(-1, 0, 0, 0, 0, 0, 0) == 0);
 }
 
 static void caseHoldNoclip(void)
@@ -140,4 +170,5 @@ void testRaHold(void)
     caseHold();
     caseHoldNoclip();
     caseHoldCooldown();
+    caseHoldUpstream();
 }

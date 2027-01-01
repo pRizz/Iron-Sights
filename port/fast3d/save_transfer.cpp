@@ -2,7 +2,7 @@
 #include "save_backup.h"
 #include "port_save_transfer.h"
 #include "port_modal.h"
-#include <SDL.h>
+#include <SDL3/SDL.h>
 #include <cstdio>
 #include <cstdlib>
 #include <stdexcept>
@@ -13,7 +13,6 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <commdlg.h>
-#include <SDL_syswm.h>
 #else
 #include <unistd.h>
 #include <fstream>
@@ -23,18 +22,15 @@
 #include "posix_dialog.h"
 #ifdef __APPLE__
 #include "port_macos.h" /* MAC-002: portMacExecutablePath; MAC-003: portMacChooseFile */
-#include <SDL_syswm.h> /* the game's NSWindow, which takes the keys back after a panel */
 #include <TargetConditionals.h>
 #endif
-/* FORK-092: the game window's X11 id, a dialog's parent, needs both SDL's
- * X11 driver and Xlib's headers (SDL_syswm.h includes them for the type); one
- * macro guards the include and the use, so neither is compiled without the
- * other. Never on macOS, where the game's window is Cocoa's. */
-#if !defined(__APPLE__) && defined(SDL_VIDEO_DRIVER_X11) && __has_include(<X11/Xlib.h>)
+/* FORK-092: the game window's X11 id, a dialog's parent. UPS-002: SDL3 has no
+ * SDL_syswm.h and its headers no longer show SDL_VIDEO_DRIVER_X11; the id is
+ * a window property, a number that is 0 when the window is not X11's, so
+ * neither SDL's X11 driver nor Xlib's headers are needed for it. Never on
+ * macOS, where the game's window is Cocoa's. */
+#if !defined(__APPLE__)
 #define SAVE_TRANSFER_X11_PARENT 1
-#endif
-#ifdef SAVE_TRANSFER_X11_PARENT
-#include <SDL_syswm.h>
 #endif
 #endif
 
@@ -70,14 +66,15 @@ static void pumpEvents(void) { SDL_PumpEvents(); }
 static posix_dialog::Result dialog(std::vector<std::string> zenity, std::vector<std::string> kdialog, bool overGame = true)
 {
     if (overGame) {
-        SDL_SetRelativeMouseMode(SDL_FALSE);
-        SDL_ShowCursor(SDL_ENABLE);
-#ifdef SAVE_TRANSFER_X11_PARENT
-        SDL_SysWMinfo native;
-        SDL_VERSION(&native.version);
+        /* UPS-002: SDL3's relative mode is a window's, not the program's */
         SDL_Window *window = gfx_sdl_get_window();
-        if (window && SDL_GetWindowWMInfo(window, &native) && native.subsystem == SDL_SYSWM_X11) {
-            const std::string parent = std::to_string((unsigned long) native.info.x11.window);
+        if (window) SDL_SetWindowRelativeMouseMode(window, false);
+        SDL_ShowCursor();
+#ifdef SAVE_TRANSFER_X11_PARENT
+        const Sint64 x11Window = window
+            ? SDL_GetNumberProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0) : 0;
+        if (x11Window != 0) {
+            const std::string parent = std::to_string((unsigned long) x11Window);
             zenity.push_back("--attach=" + parent);
             kdialog.insert(kdialog.begin(), {"--attach", parent});
         }
@@ -126,7 +123,7 @@ static bool confirmReplace(const fs::path &file)
     SDL_MessageBoxData box = {SDL_MESSAGEBOX_WARNING, gfx_sdl_get_window(), "Export Save", question.c_str(),
         2, buttons, nullptr};
     int choice = 0;
-    if (SDL_ShowMessageBox(&box, &choice) == 0) return choice == 1;
+    if (SDL_ShowMessageBox(&box, &choice)) return choice == 1;
     std::fprintf(stderr, "ge: save transfer: SDL message box unavailable (%s); using zenity or kdialog\n", SDL_GetError());
     return posix_dialog::accepted(dialog(
         {"--question", "--title=Export Save", "--no-markup", "--ok-label=Replace", "--cancel-label=Cancel",
@@ -140,7 +137,7 @@ static void message(const char *text, bool error = false, bool afterShutdown = f
 {
     std::fprintf(stderr, "ge: save transfer: %s\n", text);
     if (SDL_ShowSimpleMessageBox(error ? SDL_MESSAGEBOX_ERROR : SDL_MESSAGEBOX_INFORMATION,
-            "Iron Sights - Save transfer", text, afterShutdown ? nullptr : gfx_sdl_get_window()) == 0)
+            "Iron Sights - Save transfer", text, afterShutdown ? nullptr : gfx_sdl_get_window()))
         return;
 #ifndef _WIN32
     /* FORK-092: under WSLg SDL could not open its message box ("No message
@@ -227,25 +224,29 @@ static std::string exportFilename()
  * console afterwards. */
 static fs::path chooseFileMac(bool exporting, const std::string &filename)
 {
-    SDL_SysWMinfo native;
-    SDL_VERSION(&native.version);
+    /* the game's NSWindow, which takes the keys back after a panel: a window
+     * property in SDL3, null when the window is not Cocoa's */
     SDL_Window *maybeWindow = gfx_sdl_get_window();
-    void *maybeNsWindow = maybeWindow && SDL_GetWindowWMInfo(maybeWindow, &native) && native.subsystem == SDL_SYSWM_COCOA
-        ? static_cast<void *>(native.info.cocoa.window) : nullptr;
+    void *maybeNsWindow = maybeWindow
+        ? SDL_GetPointerProperty(SDL_GetWindowProperties(maybeWindow), SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, nullptr) : nullptr;
     /* before SDL's state is changed: nothing between the change and its
      * undoing may throw */
     const std::string folder = startFolder().string();
-    const SDL_bool relative = SDL_GetRelativeMouseMode();
-    SDL_SetRelativeMouseMode(SDL_FALSE);
-    const int shown = SDL_ShowCursor(SDL_ENABLE);
-    const Uint8 text = SDL_EventState(SDL_TEXTINPUT, SDL_DISABLE);
+    /* UPS-002: SDL3's relative mode is a window's, and its cursor and event
+     * switches no longer return what they replaced: each is read first */
+    const bool relative = maybeWindow && SDL_GetWindowRelativeMouseMode(maybeWindow);
+    if (maybeWindow) SDL_SetWindowRelativeMouseMode(maybeWindow, false);
+    const bool shown = SDL_CursorVisible();
+    SDL_ShowCursor();
+    const bool text = SDL_EventEnabled(SDL_EVENT_TEXT_INPUT);
+    SDL_SetEventEnabled(SDL_EVENT_TEXT_INPUT, false);
     char chosen[4096];
     const int result = portMacChooseFile(exporting, exporting ? "Export Save" : "Import Save",
         folder.c_str(), filename.c_str(), maybeNsWindow, chosen, sizeof(chosen));
-    SDL_EventState(SDL_TEXTINPUT, text);
-    SDL_FlushEvents(SDL_KEYDOWN, SDL_TEXTINPUT);
-    SDL_ShowCursor(shown);
-    SDL_SetRelativeMouseMode(relative);
+    SDL_SetEventEnabled(SDL_EVENT_TEXT_INPUT, text);
+    SDL_FlushEvents(SDL_EVENT_KEY_DOWN, SDL_EVENT_TEXT_INPUT);
+    if (!shown) SDL_HideCursor();
+    if (maybeWindow) SDL_SetWindowRelativeMouseMode(maybeWindow, relative);
     /* -1 is a panel that did not open or an answer the game cannot use (no
      * file, or a path too long); the log says which. */
     if (result < 0) throw std::runtime_error("The macOS file panel did not open, or returned a file the game cannot use.");
@@ -261,9 +262,9 @@ static fs::path chooseFile(bool exporting)
     std::copy(filename.begin(), filename.end(), path);
     OPENFILENAMEW picker = {};
     picker.lStructSize = sizeof(picker);
-    SDL_SysWMinfo native;
-    SDL_VERSION(&native.version);
-    if (SDL_GetWindowWMInfo(gfx_sdl_get_window(), &native)) picker.hwndOwner = native.info.win.window;
+    /* UPS-002: the HWND is a window property in SDL3; null, as before, without a window */
+    picker.hwndOwner = (HWND) SDL_GetPointerProperty(SDL_GetWindowProperties(gfx_sdl_get_window()),
+        SDL_PROP_WINDOW_WIN32_HWND_POINTER, NULL);
     picker.lpstrFilter = L"Iron Sights save backup (*.json)\0*.json\0All files\0*.*\0\0";
     picker.lpstrFile = path;
     picker.nMaxFile = sizeof(path) / sizeof(path[0]);
@@ -333,7 +334,7 @@ static bool confirmImport()
     SDL_MessageBoxData box = {SDL_MESSAGEBOX_WARNING, gfx_sdl_get_window(), "Import Save", question,
         2, buttons, nullptr};
     int choice = 0;
-    if (SDL_ShowMessageBox(&box, &choice) == 0) return choice == 1;
+    if (SDL_ShowMessageBox(&box, &choice)) return choice == 1;
 #ifndef _WIN32
     /* FORK-092: without SDL's box (WSLg) Import could never be confirmed. Only a
      * clean Yes imports; a failed or crashed dialog is Cancel. */

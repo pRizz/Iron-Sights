@@ -64,9 +64,10 @@ FORK-022.)
 
 The package (MAC-004, "The package" in [the macOS guide](macos.md)) is
 made only from a release tree, which lives in `build/mac/release` with
-its pinned SDL2 built in `build/mac/deps` beside it, both by
-`macos_build.py`; a development tree keeps Homebrew's SDL2 and is never
-packaged. Every file the package carries is on the packager's list
+its pinned SDL3 built in `build/mac/deps` beside it, both by
+`macos_build.py`; a development tree links that same SDL3 (FORK-148,
+UPS-004: `macos_build.py --sdl-only`; nothing comes from Homebrew) and is
+never packaged. Every file the package carries is on the packager's list
 (`bundle_sources` in `scripts/port/package_macos_checks.py`), and the
 check compares the bundle with that list, so a file joins the bundle by
 joining the list in the same change. An image is made with `hdiutil
@@ -94,8 +95,9 @@ cmake --build build/mac/video`, the gate and `narrowing --check` over
 `build/mac/video`, and `python3 scripts/port/audit_buffers.py
 --mission-smoke build/mac/video/IronSights --rom ROM --video --frames
 1800 --jobs 4 --output build/mac/smoke-video/missions.json` (20 `PASS`).
-SDL2 comes from `SDL2_MACOS_ROOT` (Homebrew's prefix by default); the
-link names that one library. An automated run on a Mac is hidden: the
+SDL3 comes from `SDL3_MACOS_ROOT` (the checkout's `build/mac/deps/sdl` by
+default, built by `macos_build.py --sdl-only`); the link names that one
+library. An automated run on a Mac is hidden: the
 tools give a video case `SDL_VIDEODRIVER=cocoa`, `GE_WINDOW_HIDDEN=1` (a
 real Cocoa window that is created and never shown) and
 `SDL_MAC_BACKGROUND_APP=1`, and refuse them from `--env`;
@@ -141,7 +143,7 @@ the x86_64 MinGW compiler too. On Windows, `lp64_play.py run --video`,
 `lp64_equiv.py run --video` and `audit_buffers.py --mission-smoke
 --video` run natively from Windows' Python on a `build_win64` or
 comparison exe: SDL's offscreen driver has no GL there, so each case opens
-a real 640x480 window (`SDL_VIDEODRIVER=windows`), and `SDL2.dll` is linked
+a real 640x480 window (`SDL_VIDEODRIVER=windows`), and `SDL3.dll` is linked
 beside each case's copy (`run_copies.py`). The 64-bit headless tree does
 not link on Windows, so Windows runs are video runs.
 
@@ -257,7 +259,7 @@ times its frames (the sanitizer video runs use 3). The 32-bit video
 reference runs in its own image, `midas-lp64-i686-video`:
 `python3 scripts/port/lp64_env.py run --arch i686 --video -- sh -c 'cmake
 -S . -B build/lp64/ref-i686-video -DCMAKE_BUILD_TYPE=Debug -DGE_VIDEO=ON
--DSDL2_LINUX_ROOT=/home/dev/sdl2-linux-i686
+-DSDL3_LINUX_ROOT=/home/dev/sdl3-linux-i686
 -DCMAKE_CXX_FLAGS=-D_scheduler_h_ && cmake --build
 build/lp64/ref-i686-video -j"$(nproc)"'` (the `-D_scheduler_h_` keeps
 `src/sched.h`'s game definitions out of GCC 13's C++ `<chrono>` at 32
@@ -326,7 +328,10 @@ scripts/port/lp64_equiv_expected.txt DIR...` then compares the builds
 (`lp64_equiv_compare.py`); it refuses a folder whose runs failed or did
 not repeat (its `equiv.json` records whether each case ran and agreed
 with itself), and `sensitivity` requires every stream to
-differ between two seeds. A demo is paced, so its `sim` stream is its
+differ between two seeds. The `coop` set, outside the 38, plays Dam with
+two Co-Op players and Silo with four (FORK-148). The `modes` set, also outside
+the 38, plays a match of each of upstream 1.1.0's modes, one in a mirrored
+arena. A demo is paced, so its `sim` stream is its
 playback only: the trace's `demo=K` lines (`port_simtrace.h`), keyed by
 the recording's tick and compared without `n` and `timer`, which the
 host's pace sets (`lp64_equiv_streams.py`'s `sim-demo`). The lockstep

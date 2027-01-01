@@ -12,9 +12,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <commdlg.h>
-#include <SDL_syswm.h>
 #elif defined(__APPLE__)
-#include <SDL_syswm.h>
 #include "port_macos.h" /* portMacChooseRom */
 #else
 #include "../fast3d/posix_dialog.h"
@@ -78,10 +76,9 @@ int rom_setup::chooseFile(SDL_Window *window, std::string &utf8)
 #ifdef _WIN32
     std::vector<wchar_t> file(32768, L'\0');
     OPENFILENAMEW picker = {};
-    SDL_SysWMinfo native;
-    SDL_VERSION(&native.version);
     picker.lStructSize = sizeof(picker);
-    if (SDL_GetWindowWMInfo(window, &native)) picker.hwndOwner = native.info.win.window;
+    /* UPS-002: the HWND is a window property in SDL3 (no SDL_syswm.h); null when it has none */
+    picker.hwndOwner = (HWND) SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_WIN32_HWND_POINTER, NULL);
     picker.lpstrFilter = L"Nintendo 64 ROM (*.z64;*.v64;*.n64)\0*.z64;*.v64;*.n64\0All files\0*.*\0\0";
     picker.lpstrFile = file.data();
     picker.nMaxFile = DWORD(file.size());
@@ -93,17 +90,15 @@ int rom_setup::chooseFile(SDL_Window *window, std::string &utf8)
     }
     return CommDlgExtendedError() ? -1 : 0;
 #elif defined(__APPLE__)
-    SDL_SysWMinfo native;
-    SDL_VERSION(&native.version);
-    void *maybeNsWindow = SDL_GetWindowWMInfo(window, &native) && native.subsystem == SDL_SYSWM_COCOA
-        ? static_cast<void *>(native.info.cocoa.window) : nullptr;
+    /* UPS-002: the NSWindow is a window property in SDL3; null when the window is not Cocoa's */
+    void *maybeNsWindow = SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, nullptr);
     char chosen[4096];
     /* no folder to start in: the panel opens where the player last chose a file */
     const int result = portMacChooseRom("Choose your GoldenEye 007 ROM", nullptr, maybeNsWindow, chosen, sizeof(chosen));
     /* A key pressed in the panel is not the window's: the Return that chose
      * the file would press Choose File... again. */
     SDL_PumpEvents();
-    SDL_FlushEvents(SDL_KEYDOWN, SDL_TEXTINPUT);
+    SDL_FlushEvents(SDL_EVENT_KEY_DOWN, SDL_EVENT_TEXT_INPUT);
     if (result > 0) utf8 = chosen;
     return result;
 #else

@@ -41,7 +41,7 @@ $auditExe = [IO.Path]::GetFullPath((Join-Path $dir 'IronSights.exe'))
 if (!$auditExe.StartsWith($repoDir+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)) { throw 'Audit executable must stay inside the workspace.' }
 New-Item -ItemType Directory -Path $dir | Out-Null
 Copy-Item -LiteralPath $Executable -Destination $auditExe
-Copy-Item -LiteralPath (Join-Path (Split-Path $Executable) 'SDL2.dll') -Destination $dir
+Copy-Item -Path (Join-Path (Split-Path $Executable) 'SDL*.dll') -Destination $dir
 $noclipKeys = @("allow_noclip=$(if ($NotAllowed) { 0 } else { 1 })", "noclip_view=$View")
 if ($UserIni) {
     $userLines = Get-Content -LiteralPath (Join-Path $repoDir 'build_win\midas.ini') | Where-Object { $_ -notmatch '^(fullscreen|vsync|allow_noclip|noclip_view|music_volume|sfx_volume)=' -and ($Set | ForEach-Object { $_.Split('=')[0] }) -notcontains $_.Split('=')[0] }

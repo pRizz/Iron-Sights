@@ -506,3 +506,43 @@ bottoms of the 0 and the 1 within 0.06 of a mask row of each other.
   cell. So each digit has its own vertical scale: the fitted 0 is 90.3
   mask rows tall, the 1 86.2 and the 6 88.3, and the 0 stands about 4
   pixels taller than the 1 at 2160 lines. That is unchanged.
+
+**Since upstream 1.1.0 (FORK-148, UPS-005 Task 3, 2026-12-30):**
+upstream's HD Font (Video > HD Font, `[display] hd_font`) draws the game's
+text from the player's own `.ttf` or `.otf` files, and Fonts stays beside it
+on Iron Sights > System.
+
+- **One system draws a letter.** Both hang on the same ROM glyph, and with
+  files present both grew its rectangle. `ge_glyph_field` and `ge_glyph_mask`
+  (`port/fast3d/gfx_texture.inl`) are now the only places that look a letter
+  up for Fonts, and both ask [glyph_source.h](../port/fast3d/glyph_source.h)
+  first: a letter the player's file has is its alone, in the rectangle, the
+  upload and the cache key. A letter the file lacks, and the infinity sign
+  (FORK-100), are drawn as Fonts says. `portFontTag` names a glyph only when
+  it is one of the font's 94; the infinity sign is not, and its distance from
+  the table could have named any letter.
+- **A damaged file cannot take the game down.** stb_truetype follows a file's
+  offsets unchecked. [port_font_check.inl](../port/src/port_font_check.inl)
+  checks the tables before the file is opened and each letter before it is
+  drawn, the file's buffer has clear room after it, and a CFF outline's
+  buffer ends with the file (`STBTT_cff_size`, one marked edit in the
+  vendored header). `test_port_fonts.sh` builds a TrueType and an OpenType
+  font, checks 93 letters and the missing one, and reads 2,000 damaged copies
+  of each at both widths under AddressSanitizer; the workflow runs it. With
+  the check taken out the same run overflows the stack. 600 damaged copies
+  each of Arial Bold, Verdana and an OpenType font on the laptop were also
+  refused or read safely.
+- **Where.** Windows, Linux and the Mac. On an Apple TV and in the browser
+  a player cannot put a file in the folder, so the row is left out of both
+  menus and no file is looked for. The help of each row names the other.
+- **An outline of a name or a chat line** uses the file's outline pictures
+  only when the file has every letter of the text; else the copies, which
+  outline whatever is drawn.
+- **Pictures** (hidden 1280x720 runs, 32-bit Windows): the folder's Video and
+  Controls pages with their side tabs, the watch, the HUD in Dam and
+  four-player Temple, each with Fonts at Original and Enhanced. Without files
+  every scene is the picture from before the merge, but for the Video page's
+  new row and up to 577 pixels of the opening watch by at most 9 of 255, which
+  differ between runs of one build. With files the picture is the same under
+  both Fonts choices. HD Font off with files present is the picture without.
+  A font without a `q` drew the ROM's or the pack's `q` among its own letters.

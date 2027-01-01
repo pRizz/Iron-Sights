@@ -57,6 +57,11 @@ enum {
 #define SHADER_OPT_GE_FARCLIP (1u << 28) /* GE: fogless world draws clip at the projection far plane like the console - fragment discard where clip z > w */
 #define SHADER_OPT_GE_PIXFOG (1u << 29)  /* GE: PER-PIXEL fog for G_FOG world draws like the RDP - vertex fog interpolated across GE's huge terrain tris under a steep fog ramp mid-fogs whole slabs (e.g. the olive band in Jungle); fragment recomputes clamp(z/w*mul+off) */      /* GE: sky/water draws land in the N64's RGBA5551 framebuffer - truncate to 5 bits so the faint near-horizon cloud gradient collapses to sky colour as it does on hardware */
 #define SHADER_OPT_MSDF (1u << 31) /* FORK-050: texel 0 is an open-font MSDF; sample it plainly and turn the median into coverage */
+/* Merge of upstream 1.1.0 (FORK-148): upstream gave SHADER_OPT_GE_XLU_CUT bit 31,
+ * which SHADER_OPT_MSDF (FORK-050) already had. The cut moved to bit 27: it is
+ * safe under the mask named above because gfx_sp_tri1 sets it only on a draw
+ * that uses alpha (ts.xlu_cut), and the mask runs only on one that does not. */
+#define SHADER_OPT_GE_XLU_CUT (1u << 27) /* GE: solid-core XLU (gfx_dxlu.inl) - the fragment is kept only inside the alpha window xlu_cut (lo <= a < hi), so one translucent draw can be split into its opaque texels (depth-resolved) and its soft remainder (sorted) */
 #define SHADER_OPT_GE_SKY_PIXDIV (1u << 30) /* GE: sky/water do the perspective texture divide per pixel like the RDP (vertex carries u*q, v*q, q), replacing the CPU subdivision grid */
 
 struct ColorCombinerKey {
@@ -87,6 +92,7 @@ struct CCFeatures {
     bool opt_msdf;
     bool opt_tex_border;
     bool opt_ge_sky_pixdiv;
+    bool opt_ge_xlu_cut;
     bool used_textures[2];
     bool clamp[2][2];
     int num_inputs;

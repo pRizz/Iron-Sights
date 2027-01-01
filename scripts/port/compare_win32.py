@@ -54,9 +54,10 @@ from typing import Optional
 ROOT = Path(__file__).resolve().parents[2]
 COMPARE_DIR = ROOT/'build'/'lp64'/'compare'
 WORKTREE = 'WORKTREE'
-SDL2_ROOT = '$HOME/sdl2-mingw/SDL2-2.30.11/i686-w64-mingw32'
+# SDL3 since the merge of upstream 1.1.0 (FORK-148, UPS-003): the image's copy
+SDL3_ROOT = '$HOME/sdl3-mingw/SDL3-3.4.18/i686-w64-mingw32'
 CONFIGURE = ('cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-i686.cmake -DCMAKE_BUILD_TYPE=Debug '
-             f'-DGE_VIDEO=ON -DSDL2_MINGW_ROOT={SDL2_ROOT}')
+             f'-DGE_VIDEO=ON -DSDL3_MINGW_ROOT={SDL3_ROOT}')
 # Both builds see one clock: the build's About-page stamp (port/src/port_build_time.c via
 # scripts/port/build_info.py), GCC's __DATE__/__TIME__ and the linker's header stamps all honour it.
 SOURCE_DATE_EPOCH = '1700000000'

@@ -23,9 +23,6 @@ struct levelentry
 // cannonical name
 #define PORTMAX 200
 
-#ifdef TARGET_N64
-#define BG_SEG_TO_PTR(base, off) ((void *) (((u32) (base)) + (((u32) (off)) + 0xF1000000)))
-#else
 /* PC: compiled-in bg files already hold real pointers, which pass through
  * unchanged; only values below 0x400000 or tagged with segment 0x0F are treated
  * as offsets (a `>= 0x10000000` test breaks on Windows). */
@@ -34,7 +31,6 @@ struct levelentry
 #define BG_SEG_TO_PTR(base, off) \
     (BG_SEG_IS_OFFSET(off) ? ((void *) (((uintptr_t) (base)) + (((uintptr_t) (off)) & 0x00FFFFFFu))) \
                            : ((void *) (uintptr_t) (off)))
-#endif
 
 typedef struct RoomVtxBatchBounds {
     s16 gdlindex;    // 0x00
@@ -244,7 +240,6 @@ s32 bgGetPortalBetweenRooms(s32 arg0, s32 arg1, struct coord3d *arg2, struct coo
 void sub_GAME_7F0B96CC(s32 portalnum, f32 *out);
 void bgApplyDynamicCCRMLUT(Gfx *arg0, Gfx *arg1, enum CCRMLUT arg2);
 void sub_GAME_7F0BA2D4(coord3d *, coord3d *, s32 *, s32 *, s32);
-#ifndef TARGET_N64
 /* Sentinel for "no room in this level has a measurable bounding box", so a
  * caller can tell that apart from a genuine floor height and do nothing. */
 #define BG_LEVEL_FLOOR_NONE 3.0e38f
@@ -252,7 +247,6 @@ void sub_GAME_7F0BA2D4(coord3d *, coord3d *, s32 *, s32 *, s32);
  * (world * room_data_float1). Computed once per level load; returns
  * BG_LEVEL_FLOOR_NONE when no room had a real box. See bg.c. */
 f32 bgGetLevelFloorY(void);
-#endif
 void bgFindRoomsAlongSegment(coord3d *pos1, coord3d *pos2, u8 *initialRooms, u8 *outRoomSet, s32 *outRoomNums, s32 *outRoomNumsCount, s32 outRoomNumsMax);
 s32 sub_GAME_7F0B9E04(coord3d *arg0, coord3d *arg1);
 void bgRoomCalcBB(s32 room);
@@ -265,4 +259,12 @@ void sub_GAME_7F0B7F84(s32 roomnum, s32 portalnum, s32 depth, bbox2d *parentbox)
 s32 sub_GAME_7F0B7F84(s32 value, s32 roomnum, s32 portalnum, s32 depth, bbox2d *parentbox);
 #endif
 s32 bgGetConnectedRooms(s32 roomIndex, s32* list, s32 max);
+/* PORT: prototypes for bg.c functions that other files called undeclared (implicit int: a pointer/float/narrow return was garbled on 64-bit) */
+char *bgDebPrintROOMID(s32 roomId);
+bool bgProjectRoomCoordToScreen(coord3d *src, coord3d *dst);
+bool bgTestRayIntersectsBbox(coord3d *origin, coord3d *dir, s32 *bbox_min, s32 *bbox_max);
+u8 getROOMID_isNeighborToRendered(s32 roomID);
+/* line_tri_intersect.c */
+bool intersectRayTriangle(Vertex *vertex0, Vertex *vertex1, Vertex *vertex2, coord3d *vertexOffset, coord3d *rayStart, coord3d *linePoint, coord3d *rayDirection, HitThing *hit);
+
 #endif

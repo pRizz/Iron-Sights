@@ -77,6 +77,17 @@ if(APPLE)
     add_compile_options(-Werror=unguarded-availability)
 endif()
 
+# Upstream's switch for its i386 flags (-m32, the i386 symbol prefix of the
+# asset objects, the i686 SDL3 folder) follows GE_POINTER_BITS, which stays
+# the one width setting (FORK-148, UPS-002 decision 9). The browser build
+# takes none of them; its place in upstream's scheme is settled with the
+# browser's own stage of the merge.
+if(GE_POINTER_BITS EQUAL 32 AND NOT EMSCRIPTEN)
+    set(GE_32BIT ON CACHE BOOL "32-bit (i386) build with the old -m32 flags" FORCE)
+else()
+    set(GE_32BIT OFF CACHE BOOL "32-bit (i386) build with the old -m32 flags" FORCE)
+endif()
+
 # The converter oracle (LP64-004, scripts/port/native_64bit_lp64_004.md): a
 # 32-bit headless build that also compiles the 64-bit ROM data converters and
 # compares their output with the game's in-place conversions. Never shipped;
@@ -184,6 +195,44 @@ else()
     endif()
 endif()
 
+# GE_CCACHE: compile through ccache (a rebuild after a branch switch or a
+# clean then costs seconds). Opt-in: OFF (the default) leaves the compile
+# commands as they are even where ccache happens to be installed; AUTO = use
+# it if found; ON = required. A launcher given on the command line
+# (-DCMAKE_C_COMPILER_LAUNCHER=...) is left alone. Not covered: the asset
+# objects below (custom commands, not through the launcher), and the .incbin
+# TUs (port/src/segments.c, port/src/ramrom_data.c) are a known hazard -
+# ccache keys on the preprocessed source, which does not contain the bytes an
+# .incbin pulls in, and whether it spots the directive inside an asm("...")
+# string depends on its version (not tested here: no ccache on the machine
+# this was written on). With it on, make sure those two recompile when the
+# data they embed changes.
+set(GE_CCACHE OFF CACHE STRING "Compile through ccache: OFF (default), AUTO (if found), ON (required)")
+set_property(CACHE GE_CCACHE PROPERTY STRINGS OFF AUTO ON)
+if(GE_CCACHE AND NOT CMAKE_C_COMPILER_LAUNCHER AND NOT CMAKE_CXX_COMPILER_LAUNCHER)
+    find_program(GE_CCACHE_PROGRAM ccache)
+    if(GE_CCACHE_PROGRAM)
+        set(CMAKE_C_COMPILER_LAUNCHER ${GE_CCACHE_PROGRAM})
+        set(CMAKE_CXX_COMPILER_LAUNCHER ${GE_CCACHE_PROGRAM})
+        message(STATUS "GE_CCACHE: compiling through ${GE_CCACHE_PROGRAM}")
+    elseif(NOT GE_CCACHE STREQUAL "AUTO")
+        message(FATAL_ERROR "GE_CCACHE=${GE_CCACHE} but no ccache was found (install it, or -DGE_CCACHE=OFF)")
+    endif()
+endif()
+
+# GE_32BIT: the pre-x64 i386 build (-m32 everywhere, i386 PE symbol prefix,
+# i386 SDL), kept so testers can A/B against the 64-bit one.
+# cmake/mingw-i686.cmake turns it on; the default native build is 64-bit.
+option(GE_32BIT "32-bit (i386) build with the old -m32 flags" OFF)
+# A toolchain that is already 32-bit (MSYS2 mingw32, a native i686 compiler)
+# needs the same i386 symbol prefix, SDL triple and fallback rule.
+if(CMAKE_SIZEOF_VOID_P EQUAL 4 AND NOT EMSCRIPTEN)
+    set(GE_32BIT ON CACHE BOOL "32-bit (i386) build with the old -m32 flags" FORCE)
+endif()
+if(GE_32BIT)
+    add_compile_options(-m32)
+endif()
+
 add_compile_options(
     # Use SSE scalar floats so every operation rounds to single precision like
     # the N64 FPU; x87's 80-bit excess precision flips borderline comparisons
@@ -215,11 +264,31 @@ add_compile_options(
     # unset one reads as false, as the option's OFF default would. The choice
     # stays in -fcommon's place so the plain build's flags keep their order.
     $<$<COMPILE_LANGUAGE:C>:$<IF:$<BOOL:${GE_SANITIZE}>,-fno-common,-fcommon>>
+    # -ffreestanding also drops GCC's builtins: give sqrtf back (bit-exact,
+    # see the header). Two items, not SHELL:, so a path with spaces survives.
+    $<$<COMPILE_LANGUAGE:C>:-include>
+    "$<$<COMPILE_LANGUAGE:C>:${CMAKE_SOURCE_DIR}/src/game/port_mathbuiltins.h>"
 )
+# GE_EXTRA_OPT (empty by default): flags added AFTER the -O2 above, so they win -
+# e.g. "-march=ivybridge;-O3" for one machine's CPU
+# (2026-11-20 benchmark). Never an FMA target (-march=haswell / broadwell or
+# newer): fused multiply-adds round differently from the players' builds - a
+# desync risk; ivybridge has AVX and no FMA.
+set(GE_EXTRA_OPT "" CACHE STRING "Compiler flags appended after -O2 (a ;-list), e.g. -march=ivybridge;-O3")
+if(GE_EXTRA_OPT)
+    add_compile_options(${GE_EXTRA_OPT})
+endif()
 # -no-pie: the compiled-in asset objects (below) are built -fno-pic so their
 # pointer-laden .data needs no PIC indirection; a PIE final link would reject
-# their R_386_32 relocations. MinGW PE has no PIE concept and its gcc driver
-# rejects the flag, so it is ELF-only.
+# their R_386_32 / R_X86_64_32 relocations. MinGW PE has no PIE concept and
+# its gcc driver rejects the flag, so it is ELF-only.
+# The exe image is itself DL memory (static display lists, oddtextures.c),
+# so both platforms pin it at 0x10000000: above the N64 segment range that
+# gfx_pc.cpp seg_addr tells apart from host addresses, below the 0x20000000
+# memp arena (pcsched.c).
+if(GE_32BIT)
+    add_link_options(-m32)
+endif()
 if(WIN32)
     # Statically link libstdc++/libgcc so the exe needs no extra DLLs, set the
     # image base above the N64 segment range so gfx_pc.cpp seg_addr can tell
@@ -232,20 +301,23 @@ if(WIN32)
         # portLp64CheckAddressSpace (port_lp64.c) checks that at startup.
         add_link_options(-static-libgcc -static-libstdc++ -Wl,--stack,16777216)
     else()
-        add_link_options(-m32 -static-libgcc -static-libstdc++
-                         -Wl,--image-base=0x10000000 -Wl,--disable-dynamicbase
-                         -Wl,--stack,16777216)
+    add_link_options(-static-libgcc -static-libstdc++
+                     -Wl,--image-base=0x10000000 -Wl,--disable-dynamicbase
+                     -Wl,--stack,16777216)   # the link map is ProjectMidas.map, named where the target is made
     endif()
     link_libraries(dbghelp comctl32 comdlg32)
 elseif(NOT EMSCRIPTEN AND GE_POINTER_BITS EQUAL 32)
-    add_link_options(-m32 -no-pie)
+    add_link_options(-no-pie -Wl,-Ttext-segment=0x10000000)
 endif()
 
-add_compile_definitions(
+# The game's defines and include path, once: the tree's own (here) and the
+# asset objects' hand-built command line (ASSET_C_FLAGS below) both use them.
+set(GE_DEFS
     VERSION_US LANG_US REFRESH_NTSC
     LEFTOVERDEBUG LEFTOVERSPECTRUM BUGFIX_R0
     NONMATCHING AVOID_UB _LANGUAGE_C
 )
+add_compile_definitions(${GE_DEFS})
 if(WIN32)
     # MinGW's ANSI-stdio layer defines static inline sprintf/printf wrappers
     # that collide with GE's own sprintf (src/sprintf.c, bespoke semantics).
@@ -273,6 +345,10 @@ if(GE_POINTER_BITS EQUAL 64)
         $<$<COMPILE_LANGUAGE:C>:${CMAKE_SOURCE_DIR}/src/inflate>)
 endif()
 include_directories(. ${PORT_PUBLIC_INCLUDE} include/ultra64 include/PR ${PORT_GAME_INCLUDE}
+                    port/include src/libultra)
+# Upstream's list of the same folders, plain, for the asset objects' own
+# command line (ASSET_C_FLAGS below).
+set(GE_INCLUDE_DIRS . include include/ultra64 include/PR src src/game src/inflate
                     port/include src/libultra)
 
 # Game logic: everything in src/game.
@@ -378,24 +454,32 @@ set(GU_SRC
 #
 # Known caveats: bg .c interior point tables, ANIM_DATA_* streams and
 # oddtextures texel data are big-endian blobs.
+# Pointer width: the -fno-toplevel-reorder/-malign-data=abi layout matches the
+# N64 file only with 4-byte pointers, so the SEG models kept in the exe
+# (PORT_ASSET_KEEP_SYMS) are 32-bit-only; the 64-bit build serves them from
+# the ROM. -fno-pic on x86-64 needs the -no-pie link above.
+if(GE_32BIT)
+    set(ASSET_C_ARCH -m32)
+else()
+    set(ASSET_C_ARCH)
+endif()
 set(ASSET_C_FLAGS
     -std=gnu11
-    -m32 -malign-data=abi
+    ${ASSET_C_ARCH} -malign-data=abi
     -fms-extensions -ffreestanding -fno-strict-aliasing -fwrapv -funsigned-char
     -fno-common -fno-zero-initialized-in-bss -fno-toplevel-reorder -fno-pic
-    -Og -w
-    -DVERSION_US -DLANG_US -DREFRESH_NTSC
-    -DLEFTOVERDEBUG -DLEFTOVERSPECTRUM -DBUGFIX_R0
-    -DNONMATCHING -DAVOID_UB -D_LANGUAGE_C
-    -I${CMAKE_SOURCE_DIR}
-    -I${CMAKE_SOURCE_DIR}/include
-    -I${CMAKE_SOURCE_DIR}/include/ultra64
-    -I${CMAKE_SOURCE_DIR}/include/PR
-    -I${CMAKE_SOURCE_DIR}/src
-    -I${CMAKE_SOURCE_DIR}/src/game
-    -I${CMAKE_SOURCE_DIR}/src/inflate
-    -I${CMAKE_SOURCE_DIR}/port/include
-    -I${CMAKE_SOURCE_DIR}/src/libultra)
+    -Og -w)
+# the tree's defines and include path (GE_DEFS / GE_INCLUDE_DIRS above), spelled for a command line
+foreach(d ${GE_DEFS})
+    list(APPEND ASSET_C_FLAGS -D${d})
+endforeach()
+foreach(i ${GE_INCLUDE_DIRS})
+    if(i STREQUAL ".")
+        list(APPEND ASSET_C_FLAGS -I${CMAKE_SOURCE_DIR})
+    else()
+        list(APPEND ASSET_C_FLAGS -I${CMAKE_SOURCE_DIR}/${i})
+    endif()
+endforeach()
 
 if(NOT CMAKE_OBJCOPY)
     set(CMAKE_OBJCOPY objcopy)
@@ -403,60 +487,76 @@ endif()
 set(ASSET_OBJ_DIR ${CMAKE_BINARY_DIR}/asset_obj)
 file(MAKE_DIRECTORY ${ASSET_OBJ_DIR})
 
-# i386 PE/COFF prefixes C symbols with `_` (ELF doesn't), so add it here to the
-# manifest's C-level names before objcopy uses them (like
+# i386 PE/COFF prefixes C symbols with `_` (x86-64 PE and ELF don't), so add
+# it here to the manifest's C-level names before objcopy uses them (like
 # port/include/asmsym.h).
-if(WIN32)
+if(WIN32 AND GE_32BIT)
     set(ASSET_SYM_PREFIX "_")
 else()
     set(ASSET_SYM_PREFIX "")
 endif()
 
-# NOTE: setup ai-list bytes are built from aicommands2.h's macros, so it must
-# stay in these DEPENDS; if an AI macro edit has no effect, check the asset
-# object is stale.
-# Asset TU whose C defines the file symbol itself (stan/setup/brief/text):
-# localize everything else.
 # Every file asset, including inline-texture menu models, comes from the user's
 # ROM; with GE_ROMDATA_FALLBACK=OFF all generated asset objects are dropped and
 # their weak file symbols resolve to NULL (ob_end.seg always lives in ob_seg.s).
-set(PORT_ASSET_KEEP_SYMS)
+set(PORT_ASSET_KEEP_SYMS "") # empty: the inline-texture menu models are served from the ROM too (romfile_model.c)
 function(port_asset_record obj sym)
-    if(${sym} IN_LIST PORT_ASSET_KEEP_SYMS)
+    if(PORT_ASSET_KEEP_SYMS AND ${sym} IN_LIST PORT_ASSET_KEEP_SYMS)
         set_property(GLOBAL APPEND PROPERTY PORT_ASSET_OBJS_KEEP ${obj})
     else()
         set_property(GLOBAL APPEND PROPERTY PORT_ASSET_OBJS_SERVED ${obj})
     endif()
 endfunction()
 
-function(port_add_asset_direct src sym)
+# An asset object's dependencies: the compiler's own list of every header the
+# TU read (a depfile), where the generator takes one from a custom command -
+# Ninja always, the Makefile generators from CMake 3.20. Elsewhere, the old
+# hand-kept list: the source and the four headers the asset data is built
+# from (setup ai-list bytes come from aicommands2.h's macros, so it must stay
+# in it; if an AI macro edit has no effect there, the asset object is stale).
+if(CMAKE_GENERATOR MATCHES "Ninja" OR
+   (CMAKE_GENERATOR MATCHES "Makefiles" AND NOT CMAKE_VERSION VERSION_LESS 3.20))
+    set(ASSET_DEPFILES ON)
+else()
+    set(ASSET_DEPFILES OFF)
+endif()
+set(ASSET_HEADER_DEPS
+    ${CMAKE_SOURCE_DIR}/src/bondtypes.h
+    ${CMAKE_SOURCE_DIR}/src/bondconstants.h
+    ${CMAKE_SOURCE_DIR}/src/bondaicommands.h
+    ${CMAKE_SOURCE_DIR}/src/aicommands2.h)
+
+# One asset TU -> asset_obj/<sym>.o with only its file symbol global. ARGN =
+# extra objcopy arguments (port_add_asset_seg's --add-symbol).
+function(port_add_asset src sym)
     set(obj ${ASSET_OBJ_DIR}/${sym}.o)
+    if(ASSET_DEPFILES)
+        # the depfile names the object as Ninja knows it: relative to the build tree
+        file(RELATIVE_PATH objrel ${CMAKE_BINARY_DIR} ${obj})
+        set(depflags -MD -MT ${objrel} -MF ${obj}.d)
+        set(depargs DEPENDS ${CMAKE_SOURCE_DIR}/${src} DEPFILE ${obj}.d)
+    else()
+        set(depflags)
+        set(depargs DEPENDS ${CMAKE_SOURCE_DIR}/${src} ${ASSET_HEADER_DEPS})
+    endif()
     add_custom_command(OUTPUT ${obj}
-        COMMAND ${CMAKE_C_COMPILER} ${ASSET_C_FLAGS} -c ${CMAKE_SOURCE_DIR}/${src} -o ${obj}.raw
-        COMMAND ${CMAKE_OBJCOPY} -G ${ASSET_SYM_PREFIX}${sym} ${obj}.raw ${obj}
-        DEPENDS ${CMAKE_SOURCE_DIR}/${src}
-                ${CMAKE_SOURCE_DIR}/src/bondtypes.h
-                ${CMAKE_SOURCE_DIR}/src/bondconstants.h
-                ${CMAKE_SOURCE_DIR}/src/bondaicommands.h
-                ${CMAKE_SOURCE_DIR}/src/aicommands2.h
+        COMMAND ${CMAKE_C_COMPILER} ${ASSET_C_FLAGS} ${depflags} -c ${CMAKE_SOURCE_DIR}/${src} -o ${obj}.raw
+        COMMAND ${CMAKE_OBJCOPY} -G ${ASSET_SYM_PREFIX}${sym} ${ARGN} ${obj}.raw ${obj}
+        ${depargs}
         COMMENT "asset ${sym}" VERBATIM)
     port_asset_record(${obj} ${sym})
+endfunction()
+
+# Asset TU whose C defines the file symbol itself (stan/setup/brief/text):
+# localize everything else.
+function(port_add_asset_direct src sym)
+    port_add_asset(${src} ${sym})
 endfunction()
 
 # Asset TU with no file symbol of its own (Model.c, bg .c): localize all
 # internals and plant the file symbol at .data offset 0 (the file start).
 function(port_add_asset_seg src sym)
-    set(obj ${ASSET_OBJ_DIR}/${sym}.o)
-    add_custom_command(OUTPUT ${obj}
-        COMMAND ${CMAKE_C_COMPILER} ${ASSET_C_FLAGS} -c ${CMAKE_SOURCE_DIR}/${src} -o ${obj}.raw
-        COMMAND ${CMAKE_OBJCOPY} -G ${ASSET_SYM_PREFIX}${sym} --add-symbol ${ASSET_SYM_PREFIX}${sym}=.data:0,global,object ${obj}.raw ${obj}
-        DEPENDS ${CMAKE_SOURCE_DIR}/${src}
-                ${CMAKE_SOURCE_DIR}/src/bondtypes.h
-                ${CMAKE_SOURCE_DIR}/src/bondconstants.h
-                ${CMAKE_SOURCE_DIR}/src/bondaicommands.h
-                ${CMAKE_SOURCE_DIR}/src/aicommands2.h
-        COMMENT "asset ${sym}" VERBATIM)
-    port_asset_record(${obj} ${sym})
+    port_add_asset(${src} ${sym} --add-symbol ${ASSET_SYM_PREFIX}${sym}=.data:0,global,object)
 endfunction()
 
 include(${CMAKE_SOURCE_DIR}/port/generated/asset_manifest.cmake)
@@ -627,15 +727,15 @@ set_source_files_properties(port/src/port_weapon_images.c PROPERTIES
     OBJECT_DEPENDS "${WEAPON_IMAGE_PACK}"
     COMPILE_OPTIONS "-Wa,-I${CMAKE_SOURCE_DIR}")
 
-# GE_HEADLESS: no SDL at all (null renderer, silent audio), for the Linux -m32
-# ASan build where no 32-bit SDL exists. GE_SANITIZE adds ASan+UBSan (Linux gcc
-# only).
+# GE_HEADLESS: no SDL at all (null renderer, silent audio), e.g. for a
+# GE_32BIT ASan build where no 32-bit SDL exists. GE_SANITIZE adds ASan+UBSan
+# (Linux gcc only).
 option(GE_HEADLESS "Build without SDL (null renderer, no audio)" OFF)
 option(GE_SANITIZE "AddressSanitizer + UBSan build (implies headless)" OFF)
 if(GE_SANITIZE)
     # Only default to headless when GE_VIDEO wasn't explicitly requested -
-    # a GE_VIDEO=ON + GE_SANITIZE=ON build (real fast3d/SDL2 renderer,
-    # e.g. via Docker's from-source 32-bit SDL2) must NOT also pull in
+    # a GE_VIDEO=ON + GE_SANITIZE=ON build (real fast3d/SDL3 renderer,
+    # e.g. via Docker's from-source 32-bit SDL3) must NOT also pull in
     # headless_stubs.c, or duplicate-definition link errors result
     # (ge_sky_push, gfx_texture_cache_* defined in both gfx_pc.cpp and
     # headless_stubs.c).
@@ -644,7 +744,11 @@ if(GE_SANITIZE)
     endif()
     # -g3 gives file:line in reports and no-sanitize-recover=all makes every UBSan
     # finding fatal; if deliberate decomp UB floods it, exempt specific checks here.
+    # alignment is exempt: on 64-bit the rwdata slots (4-byte words) and the
+    # setup/intro records are read through structs with 8-byte members, which
+    # x86-64 and arm64 handle (docs/port/sdl3-x64-migration.md 1.6).
     add_compile_options(-g3 -fsanitize=address -fsanitize=undefined
+                        -fno-sanitize=alignment
                         -fno-omit-frame-pointer -fno-sanitize-recover=all)
     add_link_options(-fsanitize=address -fsanitize=undefined)
     # Clang's undefined-behaviour checks (macOS, MAC-001 Task 6) report 43
@@ -708,10 +812,11 @@ if(GE_HEADLESS)
         ${CMAKE_SOURCE_DIR}/port/src/port_trigger_sdl.c
         ${CMAKE_SOURCE_DIR}/port/src/port_xwayland_pointer.c
         ${CMAKE_SOURCE_DIR}/port/src/raphnet.c)
-    # port_baked_trace.c includes SDL.h for its bake thread; headless has no
-    # SDL2, so give it the CI shim, which also selects the thread-free path.
+    # port_baked_trace.c includes <SDL3/SDL.h> for its bake thread; headless has no
+    # SDL, so give it the CI shim, which also selects the thread-free path.
     set_source_files_properties(port/src/port_baked_trace.c PROPERTIES
         INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/scripts/port/sdl_shim")
+    list(FILTER PORT_SRC EXCLUDE REGEX "/port/src/input_[a-z]+\\.c$")   # the files split out of input_pc.c
 else()
     list(REMOVE_ITEM PORT_SRC ${CMAKE_SOURCE_DIR}/port/src/headless_stubs.c)
 endif()
@@ -738,23 +843,28 @@ set_source_files_properties(port/src/ramrom_data.c PROPERTIES
 list(APPEND PORT_SRC src/libultrare/io/vitbl.c)
 
 # ---------------------------------------------------------------------------
-# Video: fast3d interpreter + SDL2/OpenGL. OFF by default until the
+# Video: fast3d interpreter + SDL3/OpenGL. OFF by default until the
 # GE microcode opcode work lands (docs/port/ge-microcode.md); the null
 # renderer in pcsched.c stays the headless default.
-option(GE_VIDEO "Build the fast3d renderer (SDL2 + OpenGL)" OFF)
+option(GE_VIDEO "Build the fast3d renderer (SDL3 + OpenGL)" OFF)
 if(APPLE AND GE_VIDEO AND CMAKE_SYSTEM_NAME STREQUAL "tvOS")
-    # TV-002 (scripts/port/apple_tv_tv_002.md): the tvOS video build links
-    # SDL2 static, built with the scene patch by tvos_build.py for its SDK.
-    set(SDL2_TVOS_ROOT "${CMAKE_SOURCE_DIR}/build/tvos/deps/${GE_TVOS_SDK}" CACHE PATH "Prefix holding include/SDL2, lib/libSDL2.a and lib/libSDL2main.a for the tvOS video build")
-    if(NOT EXISTS "${SDL2_TVOS_ROOT}/lib/libSDL2.a")
-        message(FATAL_ERROR "SDL2_TVOS_ROOT (${SDL2_TVOS_ROOT}) has no lib/libSDL2.a: run python3 scripts/port/tvos_build.py sdl --sdk ${GE_TVOS_SDK}, or pass -DSDL2_TVOS_ROOT=<prefix>")
+    # TV-002 (scripts/port/apple_tv_tv_002.md), and SDL3 since UPS-004
+    # (FORK-148): the tvOS video build links SDL3 static, built by
+    # tvos_build.py for its SDK from the pinned archive, with SDL's OpenGL ES
+    # code compiled in and the Menu patch.
+    set(SDL3_TVOS_ROOT "${CMAKE_SOURCE_DIR}/build/tvos/deps/${GE_TVOS_SDK}" CACHE PATH "Prefix holding include/SDL3 and lib/libSDL3.a for the tvOS video build")
+    if(NOT EXISTS "${SDL3_TVOS_ROOT}/lib/libSDL3.a")
+        message(FATAL_ERROR "SDL3_TVOS_ROOT (${SDL3_TVOS_ROOT}) has no lib/libSDL3.a: run python3 scripts/port/tvos_build.py sdl --sdk ${GE_TVOS_SDK}, or pass -DSDL3_TVOS_ROOT=<prefix>")
     endif()
 elseif(APPLE AND GE_VIDEO)
-    # MAC-002: the macOS video build takes SDL2 from one prefix, Homebrew's
-    # by default (MAC-004 pins and bundles its own build).
-    set(SDL2_MACOS_ROOT "/opt/homebrew" CACHE PATH "Prefix holding include/SDL2 and lib/libSDL2.dylib for the macOS video build")
-    if(NOT EXISTS "${SDL2_MACOS_ROOT}/lib/libSDL2.dylib")
-        message(FATAL_ERROR "SDL2_MACOS_ROOT (${SDL2_MACOS_ROOT}) has no lib/libSDL2.dylib: install SDL2 (brew install sdl2) or pass -DSDL2_MACOS_ROOT=<prefix>")
+    # MAC-002, and SDL3 since UPS-004 (FORK-148): the macOS video build takes
+    # SDL3 from one prefix, the pinned 3.4.18 that macos_build.py builds from
+    # its source archive under build/mac/deps. Every tree takes that one, the
+    # development trees and the release tree alike: nothing comes from
+    # Homebrew, so every build of the fork has one SDL version.
+    set(SDL3_MACOS_ROOT "${CMAKE_SOURCE_DIR}/build/mac/deps/sdl" CACHE PATH "Prefix holding include/SDL3 and lib/libSDL3.dylib for the macOS video build")
+    if(NOT EXISTS "${SDL3_MACOS_ROOT}/lib/libSDL3.dylib")
+        message(FATAL_ERROR "SDL3_MACOS_ROOT (${SDL3_MACOS_ROOT}) has no lib/libSDL3.dylib: run python3 scripts/port/macos_build.py --sdl-only, or pass -DSDL3_MACOS_ROOT=<prefix>")
     endif()
 endif()
 # The save backup's file panels (port_macos_panel.c, MAC-003): AppKit's own,
@@ -844,6 +954,12 @@ if(GE_RUMBLE_LAB)
     add_compile_definitions(GE_RUMBLE_LAB=1)
 endif()
 option(GE_ROMDATA_FALLBACK "Keep compiled-in copies of the ROM-served asset classes (GE_ROMDATA=0 / missing-ROM fallback)" OFF)
+# The compiled-in SEG assets reproduce the N64 file layout only with 4-byte
+# pointers (ASSET_C_FLAGS above), so the fallback is 32-bit-only. GE_32BIT is
+# forced ON above whenever the toolchain itself is 32-bit.
+if(GE_ROMDATA_FALLBACK AND NOT GE_32BIT)
+    message(FATAL_ERROR "GE_ROMDATA_FALLBACK=ON needs a 32-bit build (-DGE_32BIT=ON): the compiled-in asset layout assumes 4-byte pointers")
+endif()
 if(GE_ROMDATA_FALLBACK)
     set_source_files_properties(port/src/segments.c port/src/ramrom_data.c port/src/romdata.c port/src/animdata.c
         PROPERTIES COMPILE_DEFINITIONS GE_ROMDATA_FALLBACK=1)
@@ -865,17 +981,28 @@ if(GE_VIDEO)
     set(CMAKE_CXX_STANDARD 20) # gfx_cc.h uses operator<=> (PD builds C++20)
     include(port/fast3d/open_fonts_embed.cmake)
     midas_embed_open_fonts(OPEN_FONTS_DATA_SRC)
+    # UPS-002 (FORK-148): upstream 1.1.0's port/src/port_puff.c is a second puff(), the
+    # extractor's, which takes five arguments and has no caller in upstream's 1.1.0. Two
+    # functions of one name cannot be linked, and with only upstream's built the fork's
+    # callers passed it four arguments: the ROM setup window crashed reading its font
+    # (rom_setup_audit.py), as an HD pack or an update package would have. So a video
+    # build leaves upstream's out. A later upstream caller of it must be given a name of
+    # its own first.
+    list(REMOVE_ITEM PORT_SRC ${CMAKE_SOURCE_DIR}/port/src/port_puff.c)
     set(FAST3D_SRC
         port/fast3d/about.cpp
         port/fast3d/weapon_cache.cpp
         port/fast3d/weapon_worker.cpp
+        # zlib's puff, which the fork's PNG and package readers call (png_decode.cpp,
+        # hd_texture_pack.cpp, port_update_archive.c) with its own four arguments
         port/fast3d/third_party/puff/puff.c
         ${OPEN_FONTS_DATA_SRC}
         port/fast3d/gfx_pc.cpp
         port/fast3d/gfx_shiny.cpp
         port/fast3d/gfx_cc.cpp
+        port/fast3d/gfx_cc_glsl.cpp
         port/fast3d/gfx_opengl.cpp
-        port/fast3d/gfx_sdl2.cpp
+        port/fast3d/gfx_sdl3.cpp
         port/fast3d/glad/glad.c
     )
     # FORK-051, FORK-052: the font sources need no game headers, and the game's
@@ -894,11 +1021,12 @@ if(GE_VIDEO)
     add_library(ge_hdr_dxgi OBJECT port/fast3d/gfx_hdr_dxgi.cpp)
     set_target_properties(ge_hdr_dxgi PROPERTIES INCLUDE_DIRECTORIES "")
     if(WIN32 AND NOT GE_XBOX)
-        if(SDL2_MINGW_ROOT)
-            target_include_directories(ge_hdr_dxgi PRIVATE ${SDL2_MINGW_ROOT}/include/SDL2)
+        # SDL3 since UPS-002 (FORK-148): the file includes <SDL3/SDL.h>
+        if(SDL3_MINGW_ROOT)
+            target_include_directories(ge_hdr_dxgi PRIVATE ${SDL3_MINGW_ROOT}/include)
         else()
             target_include_directories(ge_hdr_dxgi PRIVATE
-                ${CMAKE_SOURCE_DIR}/third_party/SDL2-2.30.11/${GE_MINGW_TRIPLE}/include/SDL2)
+                ${CMAKE_SOURCE_DIR}/third_party/SDL3-3.4.18/${GE_MINGW_TRIPLE}/include)
         endif()
     endif()
     list(APPEND FAST3D_SRC $<TARGET_OBJECTS:ge_hdr_dxgi>)
@@ -940,20 +1068,21 @@ if(GE_VIDEO)
         set_target_properties(ge_save_transfer PROPERTIES
             INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/port/include")
         if(WIN32)
-            if(SDL2_MINGW_ROOT)
-                target_include_directories(ge_save_transfer PRIVATE ${SDL2_MINGW_ROOT}/include/SDL2)
+            # SDL3 since UPS-002 (FORK-148): the files include <SDL3/SDL.h>
+            if(SDL3_MINGW_ROOT)
+                target_include_directories(ge_save_transfer PRIVATE ${SDL3_MINGW_ROOT}/include)
             else()
                 target_include_directories(ge_save_transfer PRIVATE
-                    ${CMAKE_SOURCE_DIR}/third_party/SDL2-2.30.11/${GE_MINGW_TRIPLE}/include/SDL2)
+                    ${CMAKE_SOURCE_DIR}/third_party/SDL3-3.4.18/${GE_MINGW_TRIPLE}/include)
             endif()
         elseif(CMAKE_SYSTEM_NAME STREQUAL "tvOS")
-            target_include_directories(ge_save_transfer PRIVATE ${SDL2_TVOS_ROOT}/include/SDL2)
+            target_include_directories(ge_save_transfer PRIVATE ${SDL3_TVOS_ROOT}/include)
         elseif(APPLE)
-            target_include_directories(ge_save_transfer PRIVATE ${SDL2_MACOS_ROOT}/include/SDL2)
-        elseif(SDL2_LINUX_ROOT)
-            target_include_directories(ge_save_transfer PRIVATE ${SDL2_LINUX_ROOT}/include/SDL2)
-        else()
-            target_include_directories(ge_save_transfer PRIVATE /usr/include/SDL2)
+            target_include_directories(ge_save_transfer PRIVATE ${SDL3_MACOS_ROOT}/include) # <SDL3/SDL.h>, UPS-004
+        elseif(SDL3_LINUX_ROOT)
+            # SDL3 on Linux since UPS-003 (FORK-148): <SDL3/SDL.h>, from the
+            # self-built prefix or, without one, the system's include folder
+            target_include_directories(ge_save_transfer PRIVATE ${SDL3_LINUX_ROOT}/include)
         endif()
         if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND GE_POINTER_BITS EQUAL 32)
             target_compile_definitions(ge_save_transfer PRIVATE _FILE_OFFSET_BITS=64 _TIME_BITS=64)
@@ -976,18 +1105,17 @@ if(GE_VIDEO)
         set_target_properties(ge_rom_setup PROPERTIES
             INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/port/include")
         if(WIN32)
-            if(SDL2_MINGW_ROOT)
-                target_include_directories(ge_rom_setup PRIVATE ${SDL2_MINGW_ROOT}/include/SDL2)
+            # SDL3 since UPS-002 (FORK-148): the files include <SDL3/SDL.h>
+            if(SDL3_MINGW_ROOT)
+                target_include_directories(ge_rom_setup PRIVATE ${SDL3_MINGW_ROOT}/include)
             else()
                 target_include_directories(ge_rom_setup PRIVATE
-                    ${CMAKE_SOURCE_DIR}/third_party/SDL2-2.30.11/${GE_MINGW_TRIPLE}/include/SDL2)
+                    ${CMAKE_SOURCE_DIR}/third_party/SDL3-3.4.18/${GE_MINGW_TRIPLE}/include)
             endif()
         elseif(APPLE)
-            target_include_directories(ge_rom_setup PRIVATE ${SDL2_MACOS_ROOT}/include/SDL2)
-        elseif(SDL2_LINUX_ROOT)
-            target_include_directories(ge_rom_setup PRIVATE ${SDL2_LINUX_ROOT}/include/SDL2)
-        else()
-            target_include_directories(ge_rom_setup PRIVATE /usr/include/SDL2)
+            target_include_directories(ge_rom_setup PRIVATE ${SDL3_MACOS_ROOT}/include)
+        elseif(SDL3_LINUX_ROOT)
+            target_include_directories(ge_rom_setup PRIVATE ${SDL3_LINUX_ROOT}/include) # as ge_save_transfer
         endif()
         if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND GE_POINTER_BITS EQUAL 32)
             # As ge_hd_textures: i686 stat fails on a file with a 64-bit inode number.
@@ -1005,14 +1133,11 @@ if(GE_VIDEO)
     # build number from the environment (scripts/port/update_fixture.py).
     option(GE_UPDATE_TEST "In-game updater test build: honour GE_UPDATE_TEST_* (never shipped)" OFF)
     if(NOT EMSCRIPTEN AND NOT GE_XBOX AND NOT GE_COMPARE AND (NOT APPLE OR GE_MAC_UPDATER_BUILT))
-        # Only the files with its hooks need to know it is there: the
-        # startup hooks, the Updates option, the per-frame pump (boss.c's
-        # main loop) and the two menus' Updates pages (UPD-003).
-        set_property(SOURCE ${CMAKE_SOURCE_DIR}/port/src/main.c ${CMAKE_SOURCE_DIR}/port/src/port_startup.c
-            ${CMAKE_SOURCE_DIR}/port/src/video.c ${CMAKE_SOURCE_DIR}/port/src/port_options.c
-            ${CMAKE_SOURCE_DIR}/port/src/port_watchpages.c ${CMAKE_SOURCE_DIR}/src/game/front.c
-            ${CMAKE_SOURCE_DIR}/src/boss.c
-            APPEND PROPERTY COMPILE_DEFINITIONS GE_UPDATER=1)
+        # Every file of the game gets it, not a list of those with its hooks
+        # (UPS-007): when upstream split front.c and video.c, the parts that
+        # took the hooks were not on the list, and the Options folder lost
+        # its Updates page without a word.
+        add_compile_definitions(GE_UPDATER=1)
         if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND GE_POINTER_BITS EQUAL 32)
             # As ge_hd_textures: i686 stat fails (EOVERFLOW) on a file with a
             # 64-bit inode number (btrfs, XFS, network and container mounts),
@@ -1063,21 +1188,10 @@ if(GE_VIDEO)
         message(FATAL_ERROR "GE_RETROACHIEVEMENTS=ON is for Windows, Linux, macOS and Apple TV builds, never a browser or Xbox build, never a comparison build, never a lab")
     endif()
     if(GE_RETROACHIEVEMENTS)
-        # Only the files with its hooks need to know it is there: the ROM's
-        # hash (romdata.c), the per-tick call and the pop-ups (boss.c), the
-        # console's `ra` command (port_console.c), a Suspend Point's copy
-        # of the set's progress (port_state.c), and the Achievement
-        # Challenges control: its action (joy_port.c), its name on a
-        # controller (input_pc.c) and its Controls row (port_watchpages.c).
-        # RA-004: the Achievements pages in the Options folder (front.c) and
-        # on the watch (port_watchpages.c), and their three settings' rows
-        # (port_options.c).
-        set_property(SOURCE ${CMAKE_SOURCE_DIR}/port/src/romdata.c ${CMAKE_SOURCE_DIR}/src/boss.c
-            ${CMAKE_SOURCE_DIR}/port/src/port_console.c ${CMAKE_SOURCE_DIR}/port/src/port_state.c
-            ${CMAKE_SOURCE_DIR}/port/src/joy_port.c ${CMAKE_SOURCE_DIR}/port/src/input_pc.c
-            ${CMAKE_SOURCE_DIR}/port/src/port_watchpages.c
-            ${CMAKE_SOURCE_DIR}/src/game/front.c ${CMAKE_SOURCE_DIR}/port/src/port_options.c
-            APPEND PROPERTY COMPILE_DEFINITIONS GE_RETROACHIEVEMENTS=1)
+        # Every file of the game gets it, as GE_UPDATER above and for the same
+        # reason; port_joyport.h and menu_internal.h also size shared tables
+        # by it, so two files that disagree read past an end.
+        add_compile_definitions(GE_RETROACHIEVEMENTS=1)
         set_property(SOURCE ${CMAKE_SOURCE_DIR}/port/src/port_ra_client.c ${CMAKE_SOURCE_DIR}/port/src/port_ra_report.c
             ${CMAKE_SOURCE_DIR}/port/src/port_ra_play.c ${CMAKE_SOURCE_DIR}/port/src/port_ra_console.c
             ${CMAKE_SOURCE_DIR}/port/src/port_ra_menu.c ${CMAKE_SOURCE_DIR}/port/src/port_ra_badges.c
@@ -1107,7 +1221,12 @@ if(GE_VIDEO)
             C_STANDARD 99)
         # Its character tests and clock, kept apart from the game's own
         # (the header says why); the vendored files stay unmodified.
-        target_compile_options(ge_rcheevos PRIVATE -include ${CMAKE_SOURCE_DIR}/port/src/port_ra_rcheevos_prefix.h)
+        # SHELL: keeps this -include beside its file: upstream 1.1.0 gives
+        # every C file an -include of its own (port_mathbuiltins.h, above),
+        # and CMake drops a repeated option, which left this header on the
+        # line as a second source file and failed the compile (FORK-148).
+        target_compile_options(ge_rcheevos PRIVATE
+            "SHELL:-include \"${CMAKE_SOURCE_DIR}/port/src/port_ra_rcheevos_prefix.h\"")
         if(GE_RA_STUDY)
             # Compiled as rcheevos is, whose internal records it reads.
             set_property(SOURCE ${CMAKE_SOURCE_DIR}/port/src/port_ra_client.c
@@ -1143,6 +1262,49 @@ if(GE_VIDEO)
             ${CMAKE_SOURCE_DIR}/port/src/port_lockstep.c
             ${CMAKE_SOURCE_DIR}/port/src/port_simtrace.c)
     endif()
+
+    # GE_GPU: the SDL_GPU renderer beside GL ([display] renderer=gpu,
+    # docs/port/sdl-gpu-renderer.md). Shaders are compiled at runtime with
+    # shaderc (GLSL -> SPIR-V) and converted with spirv-cross (SPIR-V -> MSL),
+    # both linked statically. The libraries: Linux from the distro's packages, MinGW from
+    # scripts/port/build_gpu_mingw.sh (third_party/gpu-mingw/<triple>, or
+    # GE_GPU_MINGW_ROOT). The i386 builds have no such libraries.
+    if(WIN32)
+        if(GE_32BIT)
+            set(GE_GPU_MINGW_TRIPLE i686-w64-mingw32)
+        else()
+            set(GE_GPU_MINGW_TRIPLE x86_64-w64-mingw32)
+        endif()
+        set(GE_GPU_MINGW_ROOT "${CMAKE_SOURCE_DIR}/third_party/gpu-mingw/${GE_GPU_MINGW_TRIPLE}"
+            CACHE PATH "shaderc + spirv-cross built for MinGW (scripts/port/build_gpu_mingw.sh)")
+        # only that folder: the toolchain file confines finds to the MinGW
+        # sysroot, and lifting that alone lets the host's /usr/include win
+        set(GE_GPU_FIND_INC PATHS ${GE_GPU_MINGW_ROOT}/include NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)
+        set(GE_GPU_FIND_LIB PATHS ${GE_GPU_MINGW_ROOT}/lib NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)
+    else()
+        set(GE_GPU_FIND_INC)
+        set(GE_GPU_FIND_LIB)
+    endif()
+    find_path(GE_SHADERC_INCLUDE shaderc/shaderc.h ${GE_GPU_FIND_INC})
+    find_library(GE_SHADERC_LIB NAMES libshaderc_combined.a shaderc_combined ${GE_GPU_FIND_LIB})
+    find_path(GE_SPVC_INCLUDE spirv_cross/spirv_cross_c.h ${GE_GPU_FIND_INC})
+    find_library(GE_SPVC_LIB NAMES libspirv-cross-c.a spirv-cross-c ${GE_GPU_FIND_LIB})
+    # FORK-148, UPS-005: off unless asked for. Upstream turns it on wherever both
+    # libraries are found, so what a machine has installed would change a build.
+    option(GE_GPU "Build the SDL_GPU renderer (needs shaderc and spirv-cross)" OFF)
+    if(GE_GPU)
+        if(NOT (GE_SHADERC_INCLUDE AND GE_SHADERC_LIB AND GE_SPVC_INCLUDE AND GE_SPVC_LIB))
+            message(FATAL_ERROR "GE_GPU=ON needs shaderc (libshaderc-dev) and spirv-cross (libspirv-cross-c-shared-dev; "
+                                "for MinGW, scripts/port/build_gpu_mingw.sh); "
+                                "found shaderc '${GE_SHADERC_LIB}', spirv-cross '${GE_SPVC_LIB}'")
+        endif()
+        list(APPEND FAST3D_SRC port/fast3d/gfx_sdlgpu.cpp port/fast3d/gfx_gpu_shaders.cpp)
+        add_compile_definitions(GE_GPU=1 GE_GPU_MSL=1)
+        message(STATUS "GE_GPU: SDL_GPU renderer on (shaderc ${GE_SHADERC_LIB}, spirv-cross ${GE_SPVC_LIB})")
+    else()
+        message(STATUS "GE_GPU: SDL_GPU renderer off (renderer=gpu falls back to GL); shaderc / spirv-cross "
+                       "are not looked at; -DGE_GPU=ON builds it")
+    endif()
 else()
     set(FAST3D_SRC)
     list(REMOVE_ITEM PORT_SRC ${RA_SRC})   # FORK-136: RetroAchievements needs a video build
@@ -1158,7 +1320,9 @@ else()
         # FORK-131: no window to set a ROM up in
         ${CMAKE_SOURCE_DIR}/port/src/port_rom_setup_logic.c
         ${CMAKE_SOURCE_DIR}/port/src/port_rom_setup_copy.c)
+    list(FILTER PORT_SRC EXCLUDE REGEX "/port/src/input_[a-z]+\\.c$")   # the files split out of input_pc.c
 endif()
+
 
 add_executable(ge ${GAME_SRC} ${ENGINE_SRC} ${GU_SRC} ${PORT_SRC}
                ${ASSET_LOOSE_SRC} ${ASSET_OBJS} ${FAST3D_SRC})
@@ -1258,7 +1422,10 @@ if(WIN32)
     # flag go together: __wrap_exit calls __real_exit, a name only this flag
     # gives a meaning. The console has no render thread to join.
     if(NOT GE_XBOX)
+        # video_thread.c: upstream 1.1.0 moved the render thread, and with it the join the wrapper
+        # calls, out of video.c (FORK-148)
         set_property(SOURCE ${CMAKE_SOURCE_DIR}/port/src/main.c ${CMAKE_SOURCE_DIR}/port/src/video.c
+            ${CMAKE_SOURCE_DIR}/port/src/video_thread.c
             APPEND PROPERTY COMPILE_DEFINITIONS PORT_WRAP_EXIT=1)
         target_link_options(ge PRIVATE -Wl,--wrap=exit)
     endif()
@@ -1297,7 +1464,33 @@ add_custom_target(ge_buildinfo
     COMMENT "build stamp"
     VERBATIM)
 add_dependencies(ge ge_buildinfo)
+# GE_BUILD_NAME="CLOSED NETPLAY": a named build - the window title and the
+# legal screen's build line read "<name> Build <YYYYMMDD>" (the day it was
+# built) in place of "<branch> Build <count>-<YYYYMMDD>". Empty = as ever.
+# Upstream's default is its version, "1.1.0", since 9930e8cc. This fork's builds keep their own
+# branch and build number, which the updater and What's New go by (UPS-011, decision 1).
+set(GE_BUILD_NAME "" CACHE STRING "A named build: shown with the build date in place of the branch and build number; empty = the branch")
+if(GE_BUILD_NAME)
+    set_source_files_properties(${CMAKE_SOURCE_DIR}/port/src/sysstubs.c PROPERTIES COMPILE_DEFINITIONS "GE_BUILD_NAME=\"${GE_BUILD_NAME}\"")
+    message(STATUS "NAMED BUILD: ${GE_BUILD_NAME}")
+endif()
 target_include_directories(ge PRIVATE ${CMAKE_BINARY_DIR}/generated)
+
+# SOFT RESET range table (docs/port/soft-reset.md): the game's .data/.bss/
+# COMMON ranges, from THIS link's map, written next to the exe as ge.snap.
+# Ships with ge.exe; without it (or stale) soft reset says unavailable.
+if(WIN32)
+    find_package(Python3 COMPONENTS Interpreter)
+    if(Python3_FOUND)
+        add_custom_command(TARGET ge POST_BUILD
+            COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/port/gen_softreset_ranges.py
+                    ${CMAKE_BINARY_DIR}/ProjectMidas.map $<TARGET_FILE:ge> ${CMAKE_SOURCE_DIR}
+                    $<TARGET_FILE_DIR:ge>/ge.snap
+            COMMENT "soft reset range table (ge.snap)"
+            VERBATIM)
+    endif()
+endif()
+
 
 # libm: sinf/cosf/sqrtf (math_sincos.s and gu asm on N64; libm on PC).
 target_link_libraries(ge m)
@@ -1310,26 +1503,39 @@ endif()
 
 if(GE_VIDEO AND NOT EMSCRIPTEN)
     if(WIN32)
-        # the SDL2 MinGW development package: third_party/ by default, or
-        # SDL2_MINGW_ROOT (the Docker image unpacks it in the home folder)
-        set(SDL2_MINGW_ROOT "" CACHE PATH "SDL2 MinGW package's folder for this width, i686-w64-mingw32 or x86_64-w64-mingw32 (default: under third_party/SDL2-2.30.11)")
-        if(SDL2_MINGW_ROOT)
-            set(SDL2_ROOT ${SDL2_MINGW_ROOT})
+        # the SDL3 MinGW development package: third_party/ by default, or
+        # SDL3_MINGW_ROOT (the Docker image unpacks it in the home folder).
+        # The package has one subfolder per target; pick it by pointer width.
+        if(GE_32BIT)
+            set(SDL3_MINGW_TRIPLE i686-w64-mingw32)
         else()
-            set(SDL2_ROOT ${CMAKE_SOURCE_DIR}/third_party/SDL2-2.30.11/${GE_MINGW_TRIPLE})
+            set(SDL3_MINGW_TRIPLE x86_64-w64-mingw32)
         endif()
-        target_include_directories(ge PRIVATE ${SDL2_ROOT}/include ${SDL2_ROOT}/include/SDL2)
-        target_link_libraries(ge ${SDL2_ROOT}/lib/libSDL2.dll.a opengl32 gdi32 imm32 winmm setupapi hid version ole32 oleaut32
+        set(SDL3_MINGW_ROOT "" CACHE PATH "SDL3 MinGW package's target folder (default: third_party/SDL3-3.4.18/<x86_64|i686>-w64-mingw32)")
+        if(SDL3_MINGW_ROOT)
+            set(SDL3_ROOT ${SDL3_MINGW_ROOT})
+        else()
+            set(SDL3_ROOT ${CMAKE_SOURCE_DIR}/third_party/SDL3-3.4.18/${SDL3_MINGW_TRIPLE})
+        endif()
+        # the code includes <SDL3/SDL.h>, so only the package's include/ root
+        target_include_directories(ge PRIVATE ${SDL3_ROOT}/include)
+        # the system libs are what the DLL import library still needs
+        target_link_libraries(ge ${SDL3_ROOT}/lib/libSDL3.dll.a opengl32 gdi32 imm32 winmm setupapi hid version ole32 oleaut32
             winhttp)  # winhttp: the Enhanced fonts' download (FORK-052)
-        # the game needs SDL2.dll beside the exe
+        # the game needs SDL3.dll beside the exe
         add_custom_command(TARGET ge POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different ${SDL2_ROOT}/bin/SDL2.dll $<TARGET_FILE_DIR:ge>)
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different ${SDL3_ROOT}/bin/SDL3.dll $<TARGET_FILE_DIR:ge>)
     elseif(CMAKE_SYSTEM_NAME STREQUAL "tvOS")
-        # TV-002: SDL2 static, with the frameworks its sdl2.pc names (two of
-        # them weak, as SDL itself checks for them at run time) and libobjc.
-        # OpenGL ES comes from the OpenGLES framework through SDL.
-        target_include_directories(ge PRIVATE ${SDL2_TVOS_ROOT}/include/SDL2)
-        target_link_libraries(ge ${SDL2_TVOS_ROOT}/lib/libSDL2main.a ${SDL2_TVOS_ROOT}/lib/libSDL2.a
+        # TV-002, SDL3 since UPS-004: SDL3 static, with the frameworks its
+        # sdl3.pc names and libobjc. CoreHaptics is weak there; GameController
+        # stays weak as it was with SDL2, whose sdl2.pc had it so.
+        # SDL3/SDL_main.h supplies the entry point, so there is no second
+        # library. OpenGL ES comes from the OpenGLES framework through SDL,
+        # whose sdl3.pc does not name it: SDL's CMake build leaves that code
+        # out on tvOS and tvos_build.py compiles it in. sdl3.pc's CoreMedia
+        # is on TV-006's line below.
+        target_include_directories(ge PRIVATE ${SDL3_TVOS_ROOT}/include)
+        target_link_libraries(ge ${SDL3_TVOS_ROOT}/lib/libSDL3.a
             "-framework CoreVideo" "-framework CoreAudio" "-framework AudioToolbox"
             "-framework AVFoundation" "-framework CoreBluetooth" "-framework CoreGraphics"
             "-framework Foundation" "-weak_framework GameController" "-framework Metal"
@@ -1338,33 +1544,59 @@ if(GE_VIDEO AND NOT EMSCRIPTEN)
             # TV-006: HDR Output's surfaces and the television's mode
             "-framework IOSurface" "-framework AVKit" "-framework CoreMedia")
     elseif(APPLE)
-        # MAC-002: SDL2 and two system libraries. macOS has no libGL (glad
+        # MAC-002: SDL3 (UPS-004) and two system libraries. macOS has no libGL (glad
         # resolves every GL function through SDL) and dlopen and threads are
         # in libSystem. CoreGraphics holds the window server's pointer hide
         # count and libobjc sends AppKit the question of what lies under
         # the pointer (port_macos.h): SDL's own way of hiding the arrow does
         # not hold on macOS 27.
-        target_include_directories(ge PRIVATE ${SDL2_MACOS_ROOT}/include/SDL2)
-        target_link_libraries(ge ${SDL2_MACOS_ROOT}/lib/libSDL2.dylib "-framework CoreGraphics" objc)
+        target_include_directories(ge PRIVATE ${SDL3_MACOS_ROOT}/include)
+        target_link_libraries(ge ${SDL3_MACOS_ROOT}/lib/libSDL3.dylib "-framework CoreGraphics" objc)
         if(GE_MAC_UPDATER_BUILT)
             target_link_libraries(ge "-framework Security")  # port_macos_update.c
         endif()
     else()
-        # 32-bit SDL2: needs libsdl2-dev:i386 (+ libgl-dev:i386), or set
-        # SDL2_LINUX_ROOT to a self-built prefix (e.g. CI's cached, user-writable
-        # install, avoiding a system-wide /usr install).
-        if(SDL2_LINUX_ROOT AND GE_POINTER_BITS EQUAL 64)
-            target_include_directories(ge PRIVATE ${SDL2_LINUX_ROOT}/include/SDL2)
-            target_link_directories(ge PRIVATE ${SDL2_LINUX_ROOT}/lib)
-            target_link_libraries(ge SDL2 GL dl pthread)
-        elseif(SDL2_LINUX_ROOT)
-            target_include_directories(ge PRIVATE ${SDL2_LINUX_ROOT}/include/SDL2)
-            target_link_libraries(ge ${SDL2_LINUX_ROOT}/lib/i386-linux-gnu/libSDL2.so GL dl pthread)
-            set_target_properties(ge PROPERTIES BUILD_RPATH ${SDL2_LINUX_ROOT}/lib/i386-linux-gnu)
+        # SDL3: set SDL3_LINUX_ROOT to a self-built prefix (include/SDL3,
+        # lib/libSDL3.so; CI's cached, user-writable install, avoiding a
+        # system-wide /usr install; Ubuntu 24.04 has no libsdl3-dev). Without
+        # it, the distro's libsdl3-dev (Debian 13, Ubuntu 25.04+) is linked by
+        # name. That also covers GE_32BIT with a multiarch libsdl3-dev:i386:
+        # gcc -m32 searches the i386 libdir itself, where find_package(SDL3)
+        # would not (-m32 is a compile option, so CMake still thinks the
+        # toolchain is 64-bit and SDL3ConfigVersion rejects every 32-bit SDL3).
+        set(SDL3_LINUX_ROOT "" CACHE PATH "self-built SDL3 install prefix matching the pointer width (include/SDL3, lib/libSDL3.so)")
+        if(SDL3_LINUX_ROOT)
+            target_include_directories(ge PRIVATE ${SDL3_LINUX_ROOT}/include)
+            target_link_libraries(ge ${SDL3_LINUX_ROOT}/lib/libSDL3.so GL dl pthread)
+            # the game needs libSDL3.so.0 beside the exe (as SDL3.dll above): the
+            # prefix exists only on the machine that built it (a Docker build's
+            # $HOME). $ORIGIN first, appended so a CMAKE_BUILD_RPATH survives.
+            set_property(TARGET ge APPEND PROPERTY BUILD_RPATH "\$ORIGIN" ${SDL3_LINUX_ROOT}/lib)
+            add_custom_command(TARGET ge POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different ${SDL3_LINUX_ROOT}/lib/libSDL3.so.0 $<TARGET_FILE_DIR:ge>)
         else()
-            target_include_directories(ge PRIVATE /usr/include/SDL2)
-            target_link_libraries(ge SDL2 GL dl pthread)
+            target_link_libraries(ge SDL3 GL dl pthread)
         endif()
+    endif()
+    if(GE_GPU)
+        # Debian/Ubuntu's libshaderc_combined.a leaves glslang and SPIRV-Tools
+        # out: add their static libraries when they sit beside it
+        get_filename_component(GE_SHADERC_DIR ${GE_SHADERC_LIB} DIRECTORY)
+        get_filename_component(GE_SPVC_DIR ${GE_SPVC_LIB} DIRECTORY)
+        set(GE_GPU_LIBS ${GE_SHADERC_LIB})
+        foreach(l glslang MachineIndependent GenericCodeGen OSDependent SPIRV SPIRV-Tools-opt SPIRV-Tools)
+            if(EXISTS ${GE_SHADERC_DIR}/lib${l}.a)
+                list(APPEND GE_GPU_LIBS ${GE_SHADERC_DIR}/lib${l}.a)
+            endif()
+        endforeach()
+        list(APPEND GE_GPU_LIBS ${GE_SPVC_LIB})
+        foreach(l msl glsl hlsl cpp reflect util core)
+            if(EXISTS ${GE_SPVC_DIR}/libspirv-cross-${l}.a)
+                list(APPEND GE_GPU_LIBS ${GE_SPVC_DIR}/libspirv-cross-${l}.a)
+            endif()
+        endforeach()
+        target_include_directories(ge PRIVATE ${GE_SHADERC_INCLUDE} ${GE_SPVC_INCLUDE})
+        target_link_libraries(ge ${GE_GPU_LIBS})
     endif()
     # the files a release ships beside the game, so a fresh build runs the
     # same: controller mappings and layouts (without them a new install has
@@ -1388,3 +1620,8 @@ if(GE_LP64_ORACLE)
     list(FILTER GE_ORACLE_QUIET_SRC EXCLUDE REGEX "/romconv_[^/]*\\.c$")
     set_property(SOURCE ${GE_ORACLE_QUIET_SRC} APPEND PROPERTY COMPILE_OPTIONS -w)
 endif()
+# ProjectMidas.syms: the function map crash reports name stack frames from
+# (port/src/crash_report.c, docs/port/crash-reports.md); ships beside the exe
+add_custom_command(TARGET ge POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -DNM=${CMAKE_NM} -DIN=$<TARGET_FILE:ge>
+        -DOUT=$<TARGET_FILE_DIR:ge>/ProjectMidas.syms -P ${CMAKE_SOURCE_DIR}/scripts/port/gen_syms.cmake)

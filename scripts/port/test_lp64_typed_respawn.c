@@ -1,13 +1,15 @@
 /* ROM-free check that the multiplayer respawn walk steps a watch or credits
- * intro record by its own size at 64 bits (LP64-005 strict batch 1, entry 16,
- * test_lp64_typed_reads.sh). bondview2.c is included whole, with stubs for
+ * intro record by its own size at each pointer width (LP64-005 strict batch
+ * 1, entry 16, test_lp64_typed_reads.sh). bondview2.c is included whole, with stubs for
  * what mp_respawn_handler calls; --gc-sections drops the rest. Each intro is
  * built here from invented numbers: a watch or credits record whose words
  * after the type would read as other record types, then an item record the
  * walk must reach, then the end. Stepping the first record by 4 bytes, as the
- * N64 code does, reads those words as types and misses the item. At 32 bits
- * the walk is left as inherited (the owner section of FORK-089's entry 16),
- * and the test expects the item to be missed there. */
+ * N64 code does, reads those words as types and misses the item. The 32-bit
+ * walk kept that step as inherited (the owner section of FORK-089's entry
+ * 16), and this test pinned the item as missed there, until upstream 1.1.0
+ * sized both records at 32 bits too: a Co-Op respawn walks the solo setup,
+ * which has a watch record (UPS-002). The item is reached at both widths. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -51,7 +53,7 @@ u32 randomGetNext(void) { return 0; }
 s32 getTileRoom(StandTile *tile) { return 0; }
 f32 stanGetPositionYValue(StandTile *tile, f32 p_x, f32 p_z) { return 0.0f; }
 void bondinvReinitInv(void) {}
-s32 check_ramrom_flags(void) { return 0; }
+u32 check_ramrom_flags(void) { return 0; }
 s32 get_is_ramrom_flag(void) { return 0; }
 s32 portMpSpawnWeapon(void) { return 0; }
 /* Only Spawn with Weapon reaches these; the test leaves it off. */
@@ -60,6 +62,17 @@ s32 get_max_ammo_for_type(s32 type) { abort(); }
 WeaponStats *get_ptr_item_statistics(ITEM_IDS item) { abort(); }
 void give_cur_player_ammo(s32 type, s32 quantity) {}
 s32 currentPlayerEquipWeaponWrapper(GUNHAND hand, s32 next_weapon) { return 0; }
+/* Upstream 1.1.0 (UPS-002): a match of two players where the fork asked
+ * getPlayerCount() >= 2, and no seat short of a pad to share one. */
+s32 portMultiRegime(void) { return 1; }
+void portMpSpawnShare(struct coord3d *pos, StandTile **stan, s32 pad) {}
+/* Only Co-Op reaches these; the test leaves it off. */
+s32 portCoopActive(void) { return 0; }
+void portCoopRespawnAtStart(struct coord3d *pos, StandTile **stan, s32 pad) { abort(); }
+f32 portCoopPlayerPov(s32 player) { abort(); }
+void bondinvCoopKeep(void) { abort(); }
+void bondinvCoopRestore(void) { abort(); }
+void countdownTimerSetVisible(int clocklockbits, bool unset) { abort(); }
 
 int bondinvAddInvItem(ITEM_IDS item)
 {
@@ -115,15 +128,7 @@ static void testWalkStepsAWatchRecordWhole(void)
     respawnWithIntro(sizeof(watch));
 
     // Assert
-    if (IS_64_BIT)
-    {
-        expect(itemsAdded == 1 && lastItemAdded == ITEM_GIVEN, "the walk reaches the item after a watch record");
-    }
-    else
-    {
-        /* pins the inherited wrong 32-bit walk: FORK_CHANGES.md, "Inherited at 32 bits, for the owner", entry 16 */
-        expect(itemsAdded == 0, "the 32-bit walk keeps the inherited 4-byte step past a watch record");
-    }
+    expect(itemsAdded == 1 && lastItemAdded == ITEM_GIVEN, "the walk reaches the item after a watch record");
 }
 
 /* A credits record's words after its type are not record types. */
@@ -144,15 +149,7 @@ static void testWalkStepsACreditsRecordWhole(void)
     respawnWithIntro(sizeof(credits));
 
     // Assert
-    if (IS_64_BIT)
-    {
-        expect(itemsAdded == 1 && lastItemAdded == ITEM_GIVEN, "the walk reaches the item after a credits record");
-    }
-    else
-    {
-        /* pins the inherited wrong 32-bit walk: FORK_CHANGES.md, "Inherited at 32 bits, for the owner", entry 16 */
-        expect(itemsAdded == 0, "the 32-bit walk keeps the inherited 4-byte step past a credits record");
-    }
+    expect(itemsAdded == 1 && lastItemAdded == ITEM_GIVEN, "the walk reaches the item after a credits record");
 }
 
 int main(void)

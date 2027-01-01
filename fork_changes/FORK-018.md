@@ -156,3 +156,46 @@ the workflow). After: 188 s on the first run (Sentry built and cached) and
 132 s once cached (Sentry 16 s with the build skipped; tests 58 s and Linux
 104 s alongside; then Windows 53 s, smoke 25 s and publish 21 s), all jobs
 passing.
+
+Since upstream 1.1.0 (FORK-148, UPS-002 Task 10) the 32-bit Windows
+package carries `SDL3.dll` and `SDL3-LICENSE.txt` where it carried SDL2's
+(`package_windows.py`, `test_distribution.py`), and `START-HERE.txt` and the
+README name `SDL3.dll`. The release workflow still fetches SDL2 and passes its
+licence; it is moved with the other platforms' builds in a later stage, so no
+package was built from the branch. The text above describes the game before it.
+
+Since upstream 1.1.0 (FORK-148, UPS-002's driven play) the
+converter no longer swaps the three menu models' inline pictures to the
+compiled layout (`port/src/romfile_model.c`). Upstream 1.1.0 repairs the same
+pictures in the game instead (`portSwapInlineTextures`' ROM arm in
+`src/game/objecthandler_2.c`, which also covers mip chains), and the merge
+had kept both, so each picture was converted twice: the legal screen's logo,
+rating badge and signatures and the Nintendo logo were drawn scrambled, and
+the GoldenEye title purple without its red ring. Upstream's repair is the one
+kept. Checked by pictures of the legal screen, the three logos and the front
+end beside `main`'s game, and by a texture dump: the 128x32 logo picture is
+the same bytes in both.
+
+Since upstream 1.1.0 (FORK-148, UPS-003 Tasks 4 to 6, 2026-12-28)
+the check that went out with the fork's swap is back in
+`port/src/romfile_model.c`: an inline picture whose depth is over 3, or
+that does not lie inside the file with its smaller levels, makes the
+conversion refuse the file, where `portSwapInlineTextures` would otherwise
+read and write past it. The texels are still left as the cart has them.
+`scripts/port/test_inline_models.c` (run by `test_distribution.py`) now
+expects that: the texels unchanged, and both bad files refused. It had not
+compiled since the Core merge, which gave the converter a seventh argument;
+the oracle and three converter harness files that still declared six have
+it too. The 64-bit converter (`port/src/romconv_model_records.c`, FORK-089)
+leaves the texels as the cart has them as well: it had written each word
+reversed, the compiled files' form, which the game's ROM arm would have
+reversed again.
+
+Since upstream 1.1.0 (FORK-148, UPS-003 Task 10, 2026-12-29) the
+release workflow fetches SDL's 3.4.18 MinGW package by its SHA-256
+(`SDL3_VERSION`, `SDL3_MINGW_SHA256`) where it fetched SDL2's, its caches
+are keyed by them, the packagers take SDL's licence from
+`third_party/SDL3-3.4.18`, and `scripts/port/release_inputs.py` records
+`sdl3_version` and `sdl3_sha256` in a release's inputs. The Windows and
+Linux build jobs still run on `main` alone, so none of this was run by CI;
+the Windows x64 package was made locally (FORK-094).

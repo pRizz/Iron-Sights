@@ -112,7 +112,7 @@ HD Textures page or copied in, along with any custom pack the player adds
 AppImage squashfs and Steam Deck ZIP contain none.
 
 The build uses a fresh GitHub-hosted Ubuntu 24.04 runner, the checked-out
-commit, the SHA256-pinned SDL2 2.30.11 package, and runner-installed
+commit, the pinned SDL 3.4.18 package, checked by its hash, and runner-installed
 MinGW/CMake/Python. Actions are pinned to full commit hashes. Tracked source
 changes after compilation fail the job. No ROM, ROM URL or private asset secret
 is used by CI. `build-inputs.json` records actual
@@ -172,7 +172,7 @@ It runs the release's app from the tool's work folder with its own data root
 and home, refuses a work folder in an Applications folder or inside an app,
 and runs a prepared case once only: prepare it again for another run.
 `package_windows.py` uses an explicit file allow-list. It includes the EXE,
-SDL2 DLL/license, controller defaults, shader list, instructions and metadata;
+SDL3 DLL/license, controller defaults, shader list, instructions and metadata;
 it never sweeps a local build directory or includes ROM files, personal settings,
 profiles or saves. `GE_ROMDATA_FALLBACK` is off and generated weapon images are
 not embedded. The three previously compiled menu/logo model files are now

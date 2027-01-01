@@ -43,7 +43,8 @@ class SdlArguments(unittest.TestCase):
         arguments = strings(macos_build.sdl_configure_args(SOURCE, BUILD, PREFIX, "11.0"))
         # Assert
         for expected in ("-DCMAKE_OSX_ARCHITECTURES=arm64", "-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0",
-                         "-DSDL_SHARED=ON", "-DSDL_STATIC=OFF", "-DSDL_TESTS=OFF"):
+                         "-DSDL_SHARED=ON", "-DSDL_STATIC=OFF", "-DSDL_TESTS=OFF",
+                         "-DSDL_TEST_LIBRARY=OFF", "-DSDL_EXAMPLES=OFF"):
             self.assertIn(expected, arguments)
 
     def test_sdl_fails_on_an_unguarded_call_newer_than_the_target(self):
@@ -75,7 +76,7 @@ class GameArguments(unittest.TestCase):
         for expected in ("-DGE_POINTER_BITS=64", "-DGE_VIDEO=ON", "-DGE_ROMDATA_FALLBACK=OFF",
                          "-DGE_RETROACHIEVEMENTS=ON",  # RA-005 (FORK-136): the release has the client
                          "-DGE_MAC_UPDATER=ON",  # UPD-008 (FORK-095): and the in-game updater
-                         "-DSDL2_MACOS_ROOT=/PREFIX", "-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0"):
+                         "-DSDL3_MACOS_ROOT=/PREFIX", "-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0"):
             self.assertIn(expected, arguments)
 
     def test_the_game_is_never_a_test_build(self):
@@ -170,10 +171,14 @@ class SentryRecord(unittest.TestCase):
 
 
 class Pins(unittest.TestCase):
-    def test_sdl_is_the_version_the_macos_checks_ran_with(self):
-        # Arrange / Act / Assert
-        self.assertEqual(macos_build.SDL_VERSION, "2.32.10")
-        self.assertIn(macos_build.SDL_VERSION, macos_build.SDL_URL)
+    def test_sdl_is_the_version_upstream_pins(self):
+        # Arrange / Act / Assert (FORK-148, UPS-004: 3.4.18, the archive the Linux build pins too)
+        import linux_build
+        self.assertEqual(macos_build.SDL_VERSION, "3.4.18")
+        self.assertEqual((macos_build.SDL_VERSION, macos_build.SDL_SHA256),
+                         (linux_build.SDL_VERSION, linux_build.SDL_SHA256))
+        self.assertIn(f"SDL3-{macos_build.SDL_VERSION}.tar.gz", macos_build.SDL_URL)
+        self.assertEqual(macos_build.SDL_LIBRARY, "libSDL3.0.dylib")
 
     def test_a_changed_archive_is_refused(self):
         # Arrange
@@ -193,6 +198,19 @@ class CommandLine(unittest.TestCase):
             macos_build.main(["--bogus"])
         # Assert
         self.assertEqual(caught.exception.code, 2)
+
+    def test_sdl_only_builds_the_library_and_no_game(self):
+        # Arrange (UPS-004: what a development tree needs, since no tree takes Homebrew's SDL)
+        with mock.patch.object(macos_build.sys, "platform", "darwin"), \
+                mock.patch.object(macos_build, "sdl", return_value=(Path("/S"), Path("/P"))) as sdl, \
+                mock.patch.object(macos_build, "build") as build, \
+                contextlib.redirect_stdout(io.StringIO()) as out:
+            # Act
+            macos_build.main(["--sdl-only", "--work", "/W"])
+        # Assert
+        self.assertEqual(sdl.call_count, 1)
+        build.assert_not_called()
+        self.assertEqual(out.getvalue().strip(), str(Path("/P")))
 
 
 if __name__ == "__main__":

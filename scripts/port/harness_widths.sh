@@ -13,6 +13,8 @@
 #   harness_skip_unless_tool NAME TOOL # false, with a SKIP line, on a Mac without TOOL
 #   harness_weak_undefined SYMBOL...   # what a link needs for weak references
 #   harness_host_sources               # the host's own port sources (macOS)
+#   harness_sdl3_flags WIDTH KIND      # SDL3's cflags or libs at WIDTH
+#   harness_sdl3_libdir WIDTH          # where its library is, when not the system's
 #
 # MIDAS_HARNESS_WIDTHS="32" or "64" restricts the widths. CC is the compiler
 # asked, as in the harnesses.
@@ -214,6 +216,54 @@ harness_weak_undefined() {
 harness_host_sources() {
     if harness_apple_compiler; then
         echo port/src/port_macos.c
+    fi
+    return 0
+}
+
+# SDL3 for a harness that compiles a file including <SDL3/SDL.h> (upstream
+# 1.1.0, FORK-148): an install prefix for WIDTH when there is one, else the
+# system's. SDL3_ROOT_32 and SDL3_ROOT_64 name the prefixes; their defaults are
+# where the build image keeps the libraries it builds from SDL's source
+# (Dockerfile, and lp64-arm64.Dockerfile on aarch64: the 64-bit one is named
+# by the machine, sdl3-linux-x86_64 or sdl3-linux-aarch64). On a Mac the
+# 64-bit default is the pinned SDL3 that
+# `macos_build.py --sdl-only` builds under the checkout's build/mac/deps
+# (UPS-004: no tree and no harness takes Homebrew's), found from this file's
+# place. harness_sdl3_prefix prints the prefix, or nothing.
+harness_sdl3_prefix() {
+    local width=$1 root
+    if [[ $width == 32 ]]; then
+        root=${SDL3_ROOT_32:-/home/dev/sdl3-linux-i686}
+    elif [[ $(uname -s) == Darwin ]]; then
+        root=${SDL3_ROOT_64:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/build/mac/deps/sdl}
+    else
+        root=${SDL3_ROOT_64:-/home/dev/sdl3-linux-$(uname -m)}
+    fi
+    if [[ -f $root/lib/pkgconfig/sdl3.pc ]]; then
+        echo "$root"
+    fi
+    return 0
+}
+
+# Prints SDL3's compiler (KIND cflags) or linker (KIND libs) flags at WIDTH,
+# from pkg-config. Fails, with pkg-config's message, when SDL3 is not found.
+harness_sdl3_flags() {
+    local width=$1 kind=$2 prefix
+    prefix=$(harness_sdl3_prefix "$width")
+    if [[ -n $prefix ]]; then
+        PKG_CONFIG_PATH=$prefix/lib/pkgconfig pkg-config "--$kind" sdl3
+    else
+        pkg-config "--$kind" sdl3
+    fi
+}
+
+# Prints the folder a harness's program must be told to load SDL3 from
+# (LD_LIBRARY_PATH), or nothing when the system's own loader finds it.
+harness_sdl3_libdir() {
+    local prefix
+    prefix=$(harness_sdl3_prefix "$1")
+    if [[ -n $prefix ]]; then
+        echo "$prefix/lib"
     fi
     return 0
 }

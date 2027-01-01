@@ -11,7 +11,6 @@
 #ifndef PORT_WATCHPAGES_H
 #define PORT_WATCHPAGES_H
 
-#ifndef TARGET_N64
 
 #include <ultra64.h>
 
@@ -68,6 +67,8 @@ enum PortWatchPage {
     PORTWATCH_IS_RA_LIST,
     PORTWATCH_IS_CHALLENGES,    /* FORK-141: Challenges; last of these, so the numbers before
                                  * it (capture recipes) stay put, the Control tab's up one */
+    PORTWATCH_TWEAKS,           /* Port Options' sub-pages, as in the folder */
+    PORTWATCH_FIXES,
     PORTWATCH_CONTROLLER,       /* the Control Options tab */
     PORTWATCH_CONTROLLER_MORE,  /* the device's own page: mouse and keyboard, or controller */
     PORTWATCH_CTLGENERAL,       /* general control options */
@@ -174,7 +175,6 @@ s32         portWatchDropIndex(void);
 s32         portWatchDropScroll(void);
 s32         portWatchDropCount(void);
 s32         portWatchDropLiveIndex(void);
-s32         portWatchDropOpenOn(s32 page, s32 row);
 const char *portWatchDropTextAt(s32 i);
 void        portWatchDropOpen(s32 page, s32 row);
 void        portWatchDropClose(void);
@@ -202,5 +202,4 @@ void        portWatchResCancel(void);  /* moved away: forget */
 void        portWatchResStep(s32 dir);
 const char *portWatchResText(void);
 
-#endif /* TARGET_N64 */
 #endif /* PORT_WATCHPAGES_H */

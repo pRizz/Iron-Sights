@@ -4,7 +4,7 @@
  * the only one of the client's files that includes SDL. An Apple TV has no
  * browser and a build with no window has none to ask. */
 #if defined(GE_VIDEO) && !defined(GE_TVOS)
-#include <SDL.h>
+#include <SDL3/SDL.h>
 #endif
 #include <stddef.h>
 
@@ -37,7 +37,7 @@ int portRaSiteOpen(const char *url)
         }
     }
 #if defined(GE_VIDEO) && !defined(GE_TVOS)
-    if (SDL_OpenURL(url) != 0) {
+    if (!SDL_OpenURL(url)) { /* SDL3: true when the page was opened */
         portConLogf("ge: ra: cannot open %s: %s\n", url, SDL_GetError());
         return 0;
     }

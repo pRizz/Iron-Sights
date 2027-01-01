@@ -204,7 +204,7 @@ try {
     ]);
     await reachFiles();
     const restored = (await backup()).files;
-    for (const path of ['Data/Saves/eeprom.bin', 'Data/Profiles/Transfer.geprofile'])
+    for (const path of ['Data/Saves/midas.sav', 'Data/Profiles/Transfer.geprofile'])
         assert.deepEqual(
             restored.find((file) => file.path === path),
             transferred.files.find((file) => file.path === path),
@@ -244,6 +244,13 @@ try {
     );
 } catch (error) {
     await page.screenshot({ path: resolve(output, 'failure.png') }).catch(() => {});
+    console.log(
+        'Page hint: ' +
+            (await page
+                .locator('.experience-hint')
+                .textContent({ timeout: 1000 })
+                .catch(() => 'none')),
+    );
     console.log(
         await page
             .locator('pre')

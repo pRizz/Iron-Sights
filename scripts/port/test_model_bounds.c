@@ -16,8 +16,10 @@ static void truncated_records(void)
         /* Arrange: a valid node pointing at one remaining byte of rodata. */
         u8 *data = calloc(1, 48);
         data[1] = types[i]; data[4] = 5; data[7] = 47;
-        /* Act/assert: reject before reading any record's fields. */
-        assert(!romfileModelConvert(data, 48, 0, 0, "truncated", NULL));
+        /* Act/assert: reject before reading any record's fields. (The last
+         * argument is the compiled copy's root, read only with a compiled
+         * copy; there is none here, so it is the file's own root.) */
+        assert(!romfileModelConvert(data, 48, 0, 0, "truncated", NULL, 0));
         free(data);
     }
 }
@@ -29,9 +31,9 @@ int main(void)
     u8 data[48] = {0}, done[48] = {0};
     struct mconv c = {.d=data, .size=48, .done=done};
     assert(!mark(&c, 0xfffffffc, 8));
-    assert(!romfileModelConvert(data, sizeof(data), 0x40000000, 0, "count", NULL));
-    assert(!romfileModelConvert(data, sizeof(data), 0, 0x40000000, "count", NULL));
-    assert(!romfileModelConvert(NULL, sizeof(data), 0, 0, "null", NULL));
+    assert(!romfileModelConvert(data, sizeof(data), 0x40000000, 0, "count", NULL, 0));
+    assert(!romfileModelConvert(data, sizeof(data), 0, 0x40000000, "count", NULL, 0));
+    assert(!romfileModelConvert(NULL, sizeof(data), 0, 0, "null", NULL, 0));
 
     /* Act/assert: a deterministic malformed-input campaign under sanitizers. */
     u32 random = 1;
@@ -39,7 +41,7 @@ int main(void)
         const u32 size = 24 + round % 488;
         u8 *bytes = malloc(size);
         for (u32 i = 0; i < size; i++) { random = random * 1664525u + 1013904223u; bytes[i] = random >> 24; }
-        romfileModelConvert(bytes, size, round % 8, round % 8, "mutated", NULL);
+        romfileModelConvert(bytes, size, round % 8, round % 8, "mutated", NULL, (round % 8) * 16);
         free(bytes);
     }
     puts("Model span/count checks and 10000 malformed inputs passed");

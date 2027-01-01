@@ -447,6 +447,29 @@ int32_t portTrigClickPulseLength(const PortReloadFeelFigures *f, int32_t pulse)
     return pulse == 2 ? len[1] : len[0];
 }
 
+int32_t portTrigPadFeelWanted(const PortTrigPadFeel *p)
+{
+    if (p->level > 0 || p->forkHolds || !p->on || !p->focused) return 0;
+    return p->feel;
+}
+
+int32_t portTrigPadFeelSends(const PortTrigPadFeel *p, int32_t sent,
+                             int32_t held)
+{
+    const int32_t want = portTrigPadFeelWanted(p);
+    if (want == sent) return 0;
+    if (want != 0 || held) return 1;
+    /* A first Off clears what an earlier run may have left on the pad. */
+    return p->on && p->level <= 0 && !p->forkHolds;
+}
+
+uint16_t portTrigThudMotor(int32_t figure, int32_t rumblePct)
+{
+    const int32_t level = figure * rumblePct / PORT_TRIG_RUMBLE_PCT_DEFAULT;
+    if (level < 0) return 0;
+    return (uint16_t) (level > 0xFFFF ? 0xFFFF : level);
+}
+
 uint32_t portTrigThudLeftMs(uint32_t nowMs, uint32_t untilMs)
 {
     const int32_t left = (int32_t) (untilMs - nowMs);

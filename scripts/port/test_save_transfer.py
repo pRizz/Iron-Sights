@@ -80,6 +80,26 @@ class Transfer(unittest.TestCase):
         self.run_driver('apply', self.root)
         self.assert_files(self.new)
 
+    def test_text_save_is_exported_and_replaced(self):
+        # Arrange: upstream 1.1.0's text save beside the eeprom.bin it was made from (FORK-148).
+        text = b'; save\n[save]\nversion=4\n\n[folder1]\nbond=0\ndam.agent=75\n'
+        self.put('Data/Saves/midas.sav', text)
+        self.put('Data/Saves/midas.sav.bak', b'[folder1]\n')
+        self.old['Data/Saves/midas.sav'] = text
+        # Act / Assert: the export takes it and never its .bak
+        self.assert_files(self.old)
+        # a backup from before the text save takes its place: the game then reads eeprom.bin
+        self.stage(self.new)
+        self.run_driver('apply', self.root)
+        self.assert_files(self.new)
+        self.assertFalse((self.root / 'Data/Saves/midas.sav').exists())
+        # and one with a text save, its heading indented, puts it back
+        newer = dict(self.new)
+        newer['Data/Saves/midas.sav'] = b'[save]\n  [folder3]\nbond=1\n'
+        self.stage(newer)
+        self.run_driver('apply', self.root)
+        self.assert_files(newer)
+
     def test_interrupted_restore_recovers_preimage_before_retry(self):
         # Arrange: an interrupted write, plus a durable pre-image and pending input.
         self.stage(self.new)
@@ -125,6 +145,11 @@ class Transfer(unittest.TestCase):
         valid = json.loads(backup(self.new))
         cases = ['{}', '{', '[]', backup({'../escape': b'bad'}),
                  backup({'Data/Saves/eeprom.bin': b'short'}),
+                 backup({'Data/Saves/midas.sav': b''}),
+                 backup({'Data/Saves/midas.sav': b'[save]\nversion=4\n'}),
+                 backup({'Data/Saves/midas.sav': b'[folder5]\n'}),
+                 backup({'Data/Saves/midas.sav': b'\x00' * 64 + b'[folder1]\n'}),
+                 backup({'Data/Saves/midas.sav.bak': b'[folder1]\n'}),
                  backup({'Data/Profiles/CON.geprofile': b'bad'}),
                  backup({'Data/Profiles/none.geprofile': b'bad'}),
                  backup({'Data/Profiles/TOO-LONG-PROFILE-NAME-12345.geprofile': b'bad'})]
