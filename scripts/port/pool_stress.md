@@ -23,7 +23,7 @@ failed runs beside it (`--keep` for all of them).
 
 ## What is played
 
-A level is played four ways, an arena once with four players:
+A level is played four ways, an arena three, with four players:
 
 - **tour**: Bond visits every room, which loads and draws the whole level.
 - **fight**: he stands and fires for 90 seconds, so the guards come to him.
@@ -32,7 +32,11 @@ A level is played four ways, an arena once with four players:
   keep none.
 - **coop**: four players fight the mission together in Co-Op, each with a
   whole frame of it drawn in their quarter of the window (FORK-148).
-- **versus**: four players wander and fire for 90 seconds.
+- **versus**: four players wander and fire for 90 seconds, with their names
+  overhead, as in the two below.
+- **flags**: the same as Capture the Flag by four teams in the mirrored
+  arena, with Highlight Teams on (FORK-148).
+- **hill**: the same as King of the Hill, which recolours the hill's room.
 
 The settings are the script's `STRESS` list: 10x Reinforcements, Enemy X-Ray
 and boxes, explosive rounds for everyone, unlimited explosions, and the extra

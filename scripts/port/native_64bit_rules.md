@@ -329,7 +329,9 @@ scripts/port/lp64_equiv_expected.txt DIR...` then compares the builds
 not repeat (its `equiv.json` records whether each case ran and agreed
 with itself), and `sensitivity` requires every stream to
 differ between two seeds. The `coop` set, outside the 38, plays Dam with
-two Co-Op players and Silo with four (FORK-148). A demo is paced, so its `sim` stream is its
+two Co-Op players and Silo with four (FORK-148). The `modes` set, also outside
+the 38, plays a match of each of upstream 1.1.0's modes, one in a mirrored
+arena. A demo is paced, so its `sim` stream is its
 playback only: the trace's `demo=K` lines (`port_simtrace.h`), keyed by
 the recording's tick and compared without `n` and `timer`, which the
 host's pace sets (`lp64_equiv_streams.py`'s `sim-demo`). The lockstep

@@ -14,6 +14,8 @@
             the 38
     coop    a Co-Op mission with two players and with four, in lockstep, the same route for pad 0
             (FORK-148, UPS-009); outside the 38
+    modes   a match of each multiplayer mode of upstream 1.1.0, one of them in a mirrored arena, in
+            lockstep, the same route for pad 0 (FORK-148, UPS-010); outside the 38
 
 Every case but a demo requires `ge: lockstep: on`. A case with the generated route requires
 SHOT_FLOOR shots or more and `moved` (player 0's own counters, port/src/port_playlog.c,
@@ -153,6 +155,25 @@ def coop_case(stage: str, players: int) -> Case:
     required = ((LOCKSTEP_ON, Required(line, re.compile(rf'{line}$'))) + LAUNCHED_STAGE
                 + (MOVED, frame_limit(ROUTE_TICKS)))
     return Case(f'coop-{stage}-{players}p', 'coop', env, ROUTE_TICKS, required,
+                route=Route(presses=route_presses()), lockstep=True)
+
+
+# The modes of a match (FORK-148, UPS-010): name, arena, players, scenario and its switches. Between
+# them they mirror a level, tint a hill's room, place pads and flags, put a flag in a hand, name the
+# players overhead and give one player's body to another.
+MODE_CASES = (
+    ('hill', 'complex', 3, 11, ()),
+    ('pads', 'facility', 2, 12, (('GE_MPMIRROR', '1'),)),
+    ('flags', 'temple', 4, 13, (('GE_MPTEAMS', 'rbgy'), ('GE_MPTEAMCOUNT', '4'), ('GE_CTFGIVE', '1'))),
+    ('swop', 'temple', 4, 10, (('GE_SWOPSECS', '5'),)),
+)
+
+
+def mode_case(name: str, arena: str, players: int, scenario: int, switches: tuple) -> Case:
+    env = ((('GE_MP', arena), ('GE_MPPLAYERS', str(players)), ('GE_MPSCENARIO', str(scenario)))
+           + switches + PLAY_ENV)
+    required = (LOCKSTEP_ON,) + launched_arena(players, scenario) + (MOVED, frame_limit(ROUTE_TICKS))
+    return Case(f'mode-{name}', 'modes', env, ROUTE_TICKS, required,
                 route=Route(presses=route_presses()), lockstep=True)
 
 
@@ -296,6 +317,7 @@ SETS = {
     'reload': lambda: [dam_twice_case()],
     'saves': lambda: [saves_depot_case()],
     'coop': lambda: [coop_case(stage, players) for stage, players in COOP_CASES],
+    'modes': lambda: [mode_case(*case) for case in MODE_CASES],
 }
 # The sets whose cases start from `run --saves DIR` (Task 13).
 SAVES_SETS = ('saves',)

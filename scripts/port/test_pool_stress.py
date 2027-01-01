@@ -71,9 +71,10 @@ class CaseTests(unittest.TestCase):
     def options(self, **env):
         return argparse.Namespace(visible=False, env=env)
 
-    def test_a_level_is_played_three_ways_and_an_arena_by_four_players(self):
+    def test_a_level_is_played_four_ways_and_an_arena_in_three_modes(self):
         self.assertEqual([case.name for case in stress.cases(['dam', 'temple'])],
-                         ['dam-tour', 'dam-fight', 'dam-bodies', 'dam-coop', 'temple-versus'])
+                         ['dam-tour', 'dam-fight', 'dam-bodies', 'dam-coop', 'temple-versus', 'temple-flags',
+                          'temple-hill'])
 
     def test_every_run_is_hidden_silent_and_ends_itself(self):
         for case in stress.cases(['dam', 'temple']):
