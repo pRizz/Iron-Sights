@@ -182,6 +182,9 @@ of scope" call now notes that the owner lifted it for this plan.
   then one that never returns, which must; `test_sentry_windows.py` runs it as
   its twelfth case. That the players' own machines were only slow is inferred
   from the stacks, not shown.
+  On the `upstream-1.1.0` branch (FORK-148) the watchdog is in
+  `port/src/crash_handlers.c`; a slow step there also counts as progress of
+  upstream's loader count.
 - *The stage in a report* (2027-01-01). Every crash and freeze report said
   `stage: -1`: the reporters and `crash.log` read `g_MainStageNum`, the stage
   asked for next, which is -1 in play. They now read `g_StageNum`, the one

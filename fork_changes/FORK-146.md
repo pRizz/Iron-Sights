@@ -92,7 +92,10 @@ level at every level, because it is made before a stage knows its
 Reinforcements share. The 256 blocks that say which props a room holds stay as
 they were: the same fights used at most 109. Their use is now in the pool
 report (`room prop blocks`), and running out of them, which the original
-leaves unsaid, is logged.
+leaves unsaid, is logged. On the `upstream-1.1.0` branch (FORK-148) upstream's
+own `roomGetProps` also stops at the list's end and leaves the rest of the
+props out; both changes stay, so the list has a place for every prop and
+nothing is left out.
 
 **The stress test.** [`pool_stress.py`](../scripts/port/pool_stress.py)
 ([guide](../scripts/port/pool_stress.md)) plays every level and arena with
@@ -247,3 +250,11 @@ their heads: `versus` as before, `flags` (Capture the Flag, four teams) and
 new ways are the fullest in no pool. The fullest arena figure is 50%, the
 held gun's room in Temple. Jungle's Co-Op run came to the run's time limit
 while other jobs held the laptop, and was run again alone.
+
+With the longer prop list from `main` merged in (2027-01-01) the 98 runs were
+played again. No pool refused a request or ran out. Archives' Co-Op run came to
+the time limit at 17 to 20 frames a second beside the other runs, and passes
+alone. The synthesizer's parameters reached 75% once, in Facility's Co-Op run.
+That figure follows the clock: in eight more runs it was 35% to 60%, and with
+the game from before UPS-010 and the one after it played in turn, five times
+each, it averaged 41% and 42%.
