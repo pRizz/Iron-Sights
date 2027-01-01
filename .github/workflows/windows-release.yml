@@ -438,7 +438,7 @@ jobs:
       - name: Choose build identity
         run: |
           echo "MIDAS_BUILD_TIME_UTC=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
-          echo "MIDAS_RELEASE_TAG=build-${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}-${GITHUB_SHA:0:12}" >> "$GITHUB_ENV"
+          echo "MIDAS_RELEASE_TAG=build-${GITHUB_RUN_NUMBER}.1-${GITHUB_SHA:0:12}" >> "$GITHUB_ENV"
       - name: Compile exact checked-out commit
         env:
           CCACHE_DIR: ${{ runner.temp }}/midas-ccache
@@ -557,7 +557,7 @@ jobs:
       - name: Choose build identity
         run: |
           echo "MIDAS_BUILD_TIME_UTC=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
-          echo "MIDAS_RELEASE_TAG=build-${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}-${GITHUB_SHA:0:12}" >> "$GITHUB_ENV"
+          echo "MIDAS_RELEASE_TAG=build-${GITHUB_RUN_NUMBER}.1-${GITHUB_SHA:0:12}" >> "$GITHUB_ENV"
       - name: Compile exact checked-out commit
         env:
           CCACHE_DIR: ${{ runner.temp }}/midas-ccache
@@ -638,7 +638,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/midas-linux-ccache"
           export MIDAS_BUILD_TIME_UTC=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-          export MIDAS_RELEASE_TAG="build-${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}-${GITHUB_SHA:0:12}"
+          export MIDAS_RELEASE_TAG="build-${GITHUB_RUN_NUMBER}.1-${GITHUB_SHA:0:12}"
           docker run --rm -v "$PWD:/src" -v "$RUNNER_TEMP/midas-linux-ccache:/ccache" -e CCACHE_DIR=/ccache -e CCACHE_BASEDIR=/src -e CCACHE_COMPILERCHECK=content -e CCACHE_MAXSIZE=256M -e MIDAS_CLEAN_BUILD="$CLEAN_BUILD" -e GITHUB_ACTIONS -e GITHUB_SHA -e GITHUB_REF_NAME -e GITHUB_REPOSITORY -e GITHUB_RUN_ID -e MIDAS_BUILD_TIME_UTC -e MIDAS_RELEASE_TAG midas-linux-release python3 scripts/port/linux_build.py --work /src/build_linux_ci/deps --output /src/build_linux_ci
           git diff --exit-code HEAD
           python3 -c "import json; m=json.load(open('build_linux_ci/generated/build-info.json')); assert m['ci'] and not m['dirty']"
@@ -724,7 +724,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/midas-linux-ccache"
           export MIDAS_BUILD_TIME_UTC=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-          export MIDAS_RELEASE_TAG="build-${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}-${GITHUB_SHA:0:12}"
+          export MIDAS_RELEASE_TAG="build-${GITHUB_RUN_NUMBER}.1-${GITHUB_SHA:0:12}"
           docker run --rm -v "$PWD:/src" -v "$RUNNER_TEMP/midas-linux-ccache:/ccache" -e CCACHE_DIR=/ccache -e CCACHE_BASEDIR=/src -e CCACHE_COMPILERCHECK=content -e CCACHE_MAXSIZE=256M -e MIDAS_CLEAN_BUILD="$CLEAN_BUILD" -e GITHUB_ACTIONS -e GITHUB_SHA -e GITHUB_REF_NAME -e GITHUB_REPOSITORY -e GITHUB_RUN_ID -e MIDAS_BUILD_TIME_UTC -e MIDAS_RELEASE_TAG midas-linux-release-x86_64 python3 scripts/port/linux_build.py --arch x86_64 --work /src/build_linux_x86_64_ci/deps --output /src/build_linux_x86_64_ci
           git diff --exit-code HEAD
           python3 -c "import json; m=json.load(open('build_linux_x86_64_ci/generated/build-info.json')); assert m['ci'] and not m['dirty']"
@@ -944,7 +944,7 @@ jobs:
       - name: Choose build identity
         run: |
           echo "MIDAS_BUILD_TIME_UTC=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
-          echo "MIDAS_RELEASE_TAG=build-${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}-${GITHUB_SHA:0:12}" >> "$GITHUB_ENV"
+          echo "MIDAS_RELEASE_TAG=build-${GITHUB_RUN_NUMBER}.1-${GITHUB_SHA:0:12}" >> "$GITHUB_ENV"
       - name: Build the release tree with the pinned SDL3 and Sentry SDK
         timeout-minutes: 20
         run: |
@@ -1178,14 +1178,17 @@ jobs:
           (cd dist && sha256sum -c SHA256SUMS-linux-x86_64.txt)
           (cd dist && sha256sum -c SHA256SUMS-macos-arm64.txt)
           cp "$BUNDLE" dist/build-provenance.sigstore.json
-          tag="build-${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}-${GITHUB_SHA:0:12}"
+          # The same tag at every attempt (FORK-139): a re-run of the one job no runner took
+          # publishes packages the other jobs built earlier, and each of them names this
+          # tag in its build-info.json, which is where the game's updater looks.
+          tag="build-${GITHUB_RUN_NUMBER}.1-${GITHUB_SHA:0:12}"
           # The newest published release of another commit; a tag ends with its commit.
           # Without one, or without its commit here, the notes carry the link alone.
           previous=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --limit 30 --json tagName --jq '.[].tagName' | grep -v -- "-${GITHUB_SHA:0:12}\$" | head -n 1 || true)
           python3 source/scripts/port/whats_new.py since "${previous##*-}" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA" > whats-new.md || printf '%s\n' "## What's new in this build" > whats-new.md
           # Download buttons for this release's own files; release_buttons.py says why.
           python3 source/scripts/port/release_buttons.py "$tag" "$GITHUB_SHA" "$GITHUB_REPOSITORY" > buttons.md
-          python3 - <<'PY'
+          TAG="$tag" python3 - <<'PY'
           import json, os
           from pathlib import Path
           m=json.loads(Path('dist/build-info.json').read_text())
@@ -1198,6 +1201,9 @@ jobs:
           assert linux64['commit']==m['commit'] and linux64['ci'] and not linux64['dirty']
           mac=json.loads(Path('dist/macos-arm64-build-info.json').read_text())
           assert mac['commit']==m['commit'] and mac['ci'] and not mac['dirty'] and mac['architecture']=='aarch64'
+          # The updater follows release_url: one that names another tag is a 404 for its players.
+          for info in (m, win64, linux, linux64, mac):
+              assert info['release_url'].endswith('/releases/tag/'+os.environ['TAG']), info['release_url']
           text=f'''Download **Iron-Sights-windows-x86.zip**, extract the entire ZIP, put your own stock USA ROM in its Data folder, then run IronSights.exe.
 
           64-bit Windows: **Iron-Sights-windows-x64.zip** is a native 64-bit build of the same game for 64-bit Windows 10/11, installed the same way. It has no suspend points (campaign saves work), so the x86 download stays the default and the one with suspend points. Keep the two in separate folders.
@@ -1230,7 +1236,12 @@ jobs:
           every=f"{os.environ['GITHUB_SERVER_URL']}/{m['repository']}/blob/{m['commit']}/WHATS_NEW.md"
           Path('notes.md').write_text(f"{buttons}\n{news}\nEvery day's changes: [WHATS_NEW.md]({every})\n\n## Download and install\n\n{text}", encoding='utf-8')
           PY
-          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "Native build ${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT} (${GITHUB_SHA:0:9})" --notes-file notes.md dist/Iron-Sights-windows-x86.zip dist/SHA256SUMS.txt dist/build-info.json dist/build-inputs.json dist/Iron-Sights-windows-x64.zip dist/SHA256SUMS-windows-x64.txt dist/windows-x64-build-info.json dist/windows-x64-build-inputs.json dist/build-provenance.sigstore.json dist/Iron-Sights-linux-i686.tar.gz dist/Iron-Sights-linux-i686.AppImage dist/Iron-Sights-steamdeck-i686.zip dist/SHA256SUMS-linux.txt dist/linux-build-info.json dist/linux-build-inputs.json dist/Iron-Sights-linux-x86_64.tar.gz dist/Iron-Sights-linux-x86_64.AppImage dist/Iron-Sights-steamdeck-x86_64.zip dist/SHA256SUMS-linux-x86_64.txt dist/linux-x86_64-build-info.json dist/linux-x86_64-build-inputs.json dist/Iron-Sights-macos-arm64.dmg dist/Iron-Sights-macos-arm64-update.tar.gz dist/SHA256SUMS-macos-arm64.txt dist/macos-arm64-build-info.json dist/macos-arm64-build-inputs.json
+          # A whole run started again after it published has nothing to add; a draft is one left half-made.
+          case "$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null || true)" in
+            false) echo "$tag is published already"; exit 0 ;;
+            true) gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --yes ;;
+          esac
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "Native build ${GITHUB_RUN_NUMBER}.1 (${GITHUB_SHA:0:9})" --notes-file notes.md dist/Iron-Sights-windows-x86.zip dist/SHA256SUMS.txt dist/build-info.json dist/build-inputs.json dist/Iron-Sights-windows-x64.zip dist/SHA256SUMS-windows-x64.txt dist/windows-x64-build-info.json dist/windows-x64-build-inputs.json dist/build-provenance.sigstore.json dist/Iron-Sights-linux-i686.tar.gz dist/Iron-Sights-linux-i686.AppImage dist/Iron-Sights-steamdeck-i686.zip dist/SHA256SUMS-linux.txt dist/linux-build-info.json dist/linux-build-inputs.json dist/Iron-Sights-linux-x86_64.tar.gz dist/Iron-Sights-linux-x86_64.AppImage dist/Iron-Sights-steamdeck-x86_64.zip dist/SHA256SUMS-linux-x86_64.txt dist/linux-x86_64-build-info.json dist/linux-x86_64-build-inputs.json dist/Iron-Sights-macos-arm64.dmg dist/Iron-Sights-macos-arm64-update.tar.gz dist/SHA256SUMS-macos-arm64.txt dist/macos-arm64-build-info.json dist/macos-arm64-build-inputs.json
           gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --latest
           echo "## Native downloads" >> "$GITHUB_STEP_SUMMARY"
           echo "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/tag/$tag" >> "$GITHUB_STEP_SUMMARY"

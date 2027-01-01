@@ -798,10 +798,10 @@ Questions the milestone plans bring to the owner:
 Update this table before handing off. Record evidence in the notes; do not
 mark a milestone done without it.
 
-**On the `upstream-1.1.0` branch (FORK-148, UPS-004, 2026-12-30), not on
-`main`:** the Mac game builds on SDL 3.4.18 in place of SDL2, passes its
-checks hidden, is packaged and checked but not published, and was played by
-the owner with no fault reported. The milestones below describe `main`.
+**On SDL3 since upstream 1.1.0 (FORK-148, UPS-004; on `main` since
+2027-01-01):** the Mac game builds on SDL 3.4.18 in place of SDL2, passes its
+checks hidden, and was played by the owner with no fault reported. The
+milestones below were written on SDL2.
 [UPS-004's plan](upstream_1_1_0_ups_004.md) has the record.
 
 | ID | Status | Notes |

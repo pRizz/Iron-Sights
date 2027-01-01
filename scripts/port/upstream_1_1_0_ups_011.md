@@ -154,3 +154,18 @@ Two things on the way were set-up, not the game. My first Windows packages
 sent no crash report because I had left out `MIDAS_SENTRY_INCLUDE_DIR`, which
 CI's configure line names. The owner's Mac lacks the SDK its command-line
 tools point to, so the release build there needs `SDKROOT=macosx`.
+
+**Task 5, the landing.** `524a8057` on `main`, one merge commit whose tree is
+the branch's, pushed on 2027-01-01. The browser game was deployed from it and
+its manifest names that commit. The release run passed but for the macOS job,
+which no runner took at the first two attempts; the third published
+`build-928.3-524a80578528`.
+
+`update_cycle.py` then updated `build-924.1`, the last SDL2 release, from the
+real one. The Mac's two cases pass: the signed app replaced itself, its
+signature is valid, the data is as it was, and the new game reached the legal
+screen. **All 16 Windows and Linux cases failed**, with a 404 and nothing
+changed in the install: their packages were built at the first attempt and
+named its tag, not the third's. The fault came with the retry of unclaimed
+jobs, not with the merge, and release 922.2 had it too. FORK-139 has the mend,
+which the next release carries.

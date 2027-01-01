@@ -14,8 +14,11 @@ publishes a uniquely tagged GitHub Release. Manual dispatch on `main` supports
 retries (`gh workflow run windows-release.yml -R pRizz/Iron-Sights --ref main`).
 If a push does not create a run, inspect Actions settings/policies and use this
 manual main dispatch rather than uploading a locally modified executable.
-Tags include run number, attempt and commit, so a rerun never replaces
-an existing build. Releases are marked latest to support the README's simple
+Tags are `build-RUN.1-COMMIT`, the same at every attempt of a run: each
+package names its tag in its `build-info.json`, and the game's updater looks
+there, so a re-run of one job must not change it (FORK-139). `publish`
+refuses packages that name another tag, and a run started again after it
+published leaves its release as it is. Releases are marked latest to support the README's simple
 download link; they are development builds rather than manually certified
 stable versions. PRs run tests only, without publication
 permissions. The previous Linux/Windows three-day EXE-only artifact workflow

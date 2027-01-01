@@ -2,6 +2,7 @@
 """Checks for ci_retry_unclaimed.py's rules (FORK-139). No network: the job
 records are the shapes GitHub's API gave for real runs."""
 import sys
+import re
 import unittest
 from pathlib import Path
 
@@ -89,6 +90,14 @@ class Taken(unittest.TestCase):
         self.assertEqual(retry.taken(jobs, ['a', 'b', 'c']), (['b'], ['a'], ['c']))
         self.assertEqual(retry.taken(jobs, ['d']), (['d'], [], []))
         self.assertEqual(retry.taken(jobs, []), ([], [], []))
+
+    def test_a_retried_run_publishes_the_tag_its_packages_name(self):
+        """A re-run publishes packages the first attempt built, and the updater follows the tag in them."""
+        text = (Path(__file__).parents[2] / '.github/workflows/windows-release.yml').read_text(encoding='utf-8')
+        tags = re.findall(r'(?:MIDAS_RELEASE_TAG="?|tag=")(build-[^"\s]+)', text)
+        self.assertEqual(tags, ['build-${GITHUB_RUN_NUMBER}.1-${GITHUB_SHA:0:12}'] * 6)
+        self.assertNotIn('GITHUB_RUN_ATTEMPT', text)
+        self.assertIn("info['release_url'].endswith('/releases/tag/'+os.environ['TAG'])", text)
 
 
 if __name__ == '__main__':

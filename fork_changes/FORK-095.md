@@ -3831,3 +3831,9 @@ first folder's missions. `--work` may be a relative folder; the game restarts
 by the path it was started with, so a relative one had made the restart fail
 in the harness. UPS-011's plan has the results of updating the published
 SDL2 game to the merged one.
+
+The release cycle from `build-924.1` to the first SDL3 release (2027-01-01):
+the Mac's two cases pass, signature, data and restart included. The 16 Windows
+and Linux cases failed with a 404, since that release was published at the
+run's third attempt and their packages named the first one's tag; FORK-139 has
+the cause and the mend. No install was changed by it.

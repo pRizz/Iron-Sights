@@ -20,12 +20,15 @@ play (2026-12-31), UPS-008, upstream's Gameplay commit, done there with the
 owner's play (2026-12-31), UPS-009, upstream's Co-Op and split screen
 commit, done there with the owner's play waived (2027-01-01), UPS-010,
 upstream's Multiplayer commit, done there (2027-01-01), and
-UPS-011 at "Not started". `main` holds none of upstream's 1.1.0 code. One of the plan's first nine questions had
+UPS-011, the release commit and the landing, done on 2027-01-01. The branch
+is on `main` as the merge commit `524a8057`; [FORK-150](FORK-150.md) says what
+the game is since. One of the plan's first nine questions had
 no recommendation and is still open (below); the owner's tenth decision
 came out of the probes.
 
-**Inherited behaviour:** none of 1.1.0 is in the fork. Upstream released it
-on 2026-12-24 as nine commits on top of the fork's baseline, ending at
+**Inherited behaviour:** the fork's baseline was upstream from before 1.1.0
+until the landing, and is 1.1.0 since. Upstream released it on 2026-12-24 as
+nine commits on top of the older baseline, ending at
 `9930e8cc922476274940f2c0f8b5c22e29961cbc`.
 
 **Now:** [the plan](../scripts/port/upstream_1_1_0_merge_plan.md) records

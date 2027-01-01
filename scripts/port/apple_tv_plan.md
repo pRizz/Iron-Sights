@@ -505,14 +505,14 @@ after the probe on the Apple TV:
 Update this table before handing off. Record evidence in the notes; do
 not mark a milestone done without it.
 
-**On the `upstream-1.1.0` branch (FORK-148, UPS-004, 2026-12-30), not on
-`main`:** the app builds on a static SDL 3.4.18, with SDL3's own scene
+**On SDL3 since upstream 1.1.0 (FORK-148, UPS-004; on `main` since
+2027-01-01):** the app builds on a static SDL 3.4.18, with SDL3's own scene
 delegate, and was installed beside the owner's app under a bundle identifier
 of its own, where the owner played a mission. It first skipped its weapon icons, since OpenGL ES
 cannot read HDR Output's half-float picture back as bytes; HDR Output now
 waits for them there. `main` had the same fault since TV-006 and has the
 same fix since 2027-01-01 (FORK-019); its app has not been tried on a
-device with it. The milestones below describe `main`.
+device with it. The milestones below were written on SDL2.
 [UPS-004's plan](upstream_1_1_0_ups_004.md) has the record.
 
 | Milestone | Status | Notes |

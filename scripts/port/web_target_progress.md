@@ -665,13 +665,13 @@ WEB-006 compatibility and mission/effect coverage.
 
 ## WEB-006 | 2026-10-24 | Browser compatibility and polish
 
-**On the `upstream-1.1.0` branch (FORK-148, UPS-004), 2026-12-29:** the
+**On SDL3 since upstream 1.1.0 (FORK-148, UPS-004, 2026-12-29; on `main`
+since 2027-01-01):** the
 browser build links SDL 3.4.18 in place of the toolchain's SDL2 port, with
 upstream 1.1.0's Core commit under it. What changed and what was checked
 is in FORK-024 (the build, the page, the save `midas.sav`, fullscreen),
 FORK-041 (the sound's pump, kept on the game's thread) and FORK-130 (the
-pauses and the Render ms beside `main`). Nothing is deployed from the
-branch. The owner played it in Chrome on the laptop and on an iPad on
+pauses and the Render ms beside `main`). The owner played it in Chrome on the laptop and on an iPad on
 2026-12-29 and 30. Four faults came of it, each changed on the branch:
 fences drew black (FORK-057), upstream's vertex ring and its high-density
 window slowed the iPad (FORK-130), and a finger did not move the menu cursor

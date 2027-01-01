@@ -120,3 +120,18 @@ cases for want of the library. The video tree's configure line names no SDL pref
 since `CMakeLists.txt` looks in `build/mac/deps/sdl`. The two tvOS SDL
 caches' keys hash `scripts/port/tvos/sdl3-menu.patch` where they hashed
 SDL2's patch. `main` has these workflows since the landing (FORK-150).
+
+**One release tag at every attempt (2027-01-01).** The tag held the run's
+attempt number. When the retry workflow re-ran the macOS job alone,
+`publish` named the release after the later attempt, while the Windows and
+Linux packages, built at the first, named the first attempt's tag in
+`build-info.json`. The game's updater follows that name (FORK-095), so on
+Windows and Linux it asked for files that were not there and logged a 404;
+nothing was changed in the install. Releases 922.2 and 928.3 had it; the
+second was found by `update_cycle.py`, 0 of 16 cases, while the Mac's two
+passed, its package being of the publishing attempt. The tag is
+`build-RUN.1-COMMIT` in every job now. `publish` checks that all five
+`build-info.json` files name it and stops if one does not; where the run has
+published already it stops without an error, and a draft left half-made is
+made again. `test_ci_retry_unclaimed.py` holds the six places together. A release
+from before the fix stays as it is: its players update to the next one.
