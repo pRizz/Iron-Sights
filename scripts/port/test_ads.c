@@ -37,7 +37,7 @@ static s32 savedHud[HUD_OPTIONS] = { [0 ... HUD_OPTIONS - 1] = -1 }; /* one a HU
 uintptr_t osVirtualToPhysical(void *address) { return (uintptr_t)address; }
 
 s32 portVideoOptionGet(const char *key, s32 *out) { (void) key; (void) out; return 0; }
-const char *portEnhancedFontsValueText(const char *text) { return text; }   /* port_enhanced_fonts.c */
+#include "test_ads_standins.h"
 const char *portTexturePackValueText(const char *text) { return text; }     /* hd_textures.cpp (FORK-053) */
 s32 portVideoOptionSet(const char *key, s32 v) { (void) key; (void) v; return 0; }
 s32 portInputOptionGet(const char *key, s32 *out) { (void) key; (void) out; return 0; }

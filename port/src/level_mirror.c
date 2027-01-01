@@ -27,9 +27,9 @@
 #include "chrai.h"
 #include "port_game.h"
 
-struct StanPrefixRecord
+struct StanPrefixRecord   /* as stan.c's (FORK-089) */
 {
-    s32 stanfile;
+    struct StanPrefixRecord *stanfile;
     StandTile *ptr_firstroom;
 };
 extern u8 list_of_tilesizes[];
