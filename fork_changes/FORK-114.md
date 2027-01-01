@@ -174,6 +174,18 @@ stage loads, by the stage's count; at Original every figure is Rare's:
   body of the larger levels. When a new stain finds the store full, the oldest
   kept body that still has one gives it up (`portDeadBodiesBloodMakeRoom`,
   from a wrapper around `vtxstore_allocate`) and the request is tried again.
+- *Whose head the walk meets* (2027-01-01). Guards share their body's model
+  file, and the file's head slot holds the head of whichever guard was walked
+  last. Until this date `freeBlood` walked a body without putting that body's
+  own head in first (`modelApplyHeadRelations`), so it read another head's
+  records at this model's offsets, took them for stains, and wrote that head's
+  vertex pointer over this one's records, often over a display list pointer.
+  The renderer then ran vertices as commands. It now calls Rare's own walk
+  (`sub_GAME_7F050DE8`, which a freed character goes through), and puts the
+  heads' parents back after it, since the shot being dealt out still finds its
+  records through them. This was the `gfx_run_dl` crash players reported from
+  2026-12-06 on (23 reports, 32-bit Windows, in play), and the one inside
+  `freeBlood` itself (4 reports).
 - Not raised, with the reason: the rooms' prop list blocks (256 blocks of 15,
   and the 512-entry lookup list `roomGetProps` fills without a bound), which a
   kept body never enters; the run-time gun slots (30), since a body's guns
@@ -206,7 +218,10 @@ screen.
 **Audits** (`port_dead_bodies_audit.c`; nothing runs unless its variable is
 set). `GE_DEAD_BODIES_LOG=1` prints the stage's pool sizes and, every 5
 seconds, the bodies kept, fading and drawn, the free character slots and
-props, the stage bank's free bytes and the hits recorded on kept bodies.
+props, the stage bank's free bytes, the hits recorded on kept bodies, and the
+character model records whose display list is no longer their file's (it must
+be 0). `GE_DEAD_BODIES_STAINS=1` stains a guard on every part before
+`GE_DEAD_BODIES_KILL` kills it, so the stain store fills within seconds.
 `GE_DEAD_BODIES_KILL=N` kills the living guard nearest Bond every N ticks as
 an explosion would; `GE_DEAD_BODIES_KILL_WITHIN=D` only within D units and
 `GE_DEAD_BODIES_KILL_SEEN=1` only one drawn that frame, so the bodies lie in
@@ -461,6 +476,21 @@ were deleted afterwards, so the figures are here):
   drawn or computed in a frame changes, the Windows build's default is as
   measured above, and the browser's is the Original those runs compared
   against. The 64-bit gate was not run again.
+- *Whose head the walk meets* (2027-01-01). Hidden 32-bit runs of about a
+  minute with `GE_DEAD_BODIES_STAINS=1`, `GE_DEAD_BODIES_KILL=10`,
+  `reinforcements=5` forced and sent every 10 ticks, on Dam, Facility,
+  Archives (render thread off) and Streets (on). With the old walk a temporary
+  counter found bad display list pointers on all four (500 in 2,401 walks on
+  Streets, 468,070 in 1,170,201 on Archives); Dam ended after 4 seconds and
+  Streets after 5, the latter reading 0xfff4f4f4 in the renderer, an address
+  three players' reports have. With the new walk the counter stayed at 0 over
+  372,601 to 468,601 walks a level, and Dam, Archives and Streets played to
+  the end of the run. Facility crashed in `propIsOfCdType` with either walk,
+  and with no bodies kept or stained: 531 props had answered one
+  `roomGetProps` query, whose list holds 512. That is a separate, inherited
+  limit, met here through hundreds of guns dropped in one place, and is not
+  fixed by this change. No 64-bit game was played with the change, and no
+  benchmark was run: the walk runs only when the stain store is full.
 - *Not done.* The automated runs count and time more than they judge the
   picture: the session looked only at screenshots of the tunnel and of Dam's
   start, which show the bodies lying where they fell. No run opened a door

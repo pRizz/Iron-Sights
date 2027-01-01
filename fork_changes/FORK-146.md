@@ -1,10 +1,11 @@
 # FORK-146 — Frame pools that grow, and one report of how full every pool is
 
 **Status:** Implemented 2026-12-26. The first form, a larger buffer that left
-things out when nearly full, fixed a crash on the render thread
-(`gfx_run_dl`) that players met with many guards in view. The same day the
-buffer was made to grow instead, and the pool report reached every build and
-the crash reports.
+things out when nearly full, fixed an overflow that crashed the render thread
+with many guards in view. The same day the buffer was made to grow instead,
+and the pool report reached every build and the crash reports. The overflow
+was first taken for the cause of the players' `gfx_run_dl` reports; it was not
+(see The fault).
 
 **Inherited behaviour:** every frame's drawing commands go into one half of a
 buffer whose size comes from the stage's `-mgfx` token, and its vertices,
@@ -25,11 +26,12 @@ the next frame while the render thread still reads the commands, so vertices
 are run as commands. A 64-bit build stopped with a named error instead
 (`portLp64PoolFatal`).
 
-- In Sentry this is the group `gfx_run_dl`: 15 reports from 11 players by
-  2026-12-26, all 32-bit Windows. In five of the six addresses read, the bad
-  address is a level's ROM offset plus an exact grey vertex colour. The
-  reports do not say which settings were on, so that each has this cause is
-  inferred from that match and the runs below, not shown for each report.
+- Corrected 2027-01-01: this is not what players reported. The Sentry group
+  `gfx_run_dl` (15 reports by 2026-12-26) went on after the change, with six
+  reports from five players on builds that have it and every pool well under
+  half full. Their cause was Visual Dead Bodies Kept writing over a model's
+  display list pointer ([FORK-114](FORK-114.md)). The overflow was a fault of
+  its own, found by the runs below; no report is known to come from it.
 - Reproduced on the build before the change with `render_thread=1`: two
   Archives runs (with and without Enemy Boxes) ended in `Unknown GBI opcode
   0x99` and `0x98` within 30 seconds; the same runs that stayed inside the

@@ -14,6 +14,7 @@ The days before 2026-12-05 were written on that day from the commit history.
 ## 2027-01-01
 
 - Fixed the game closing itself on slower PCs while it was still starting, loading a level or restarting after an update ([FORK-094](fork_changes/FORK-094.md))
+- Fixed a crash in long fights with Visual Dead Bodies Kept on, once there was too much blood to keep it on every body ([FORK-114](fork_changes/FORK-114.md))
 
 ## 2026-12-28
 
