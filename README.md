@@ -4,46 +4,46 @@ Counted every night from the files of [pRizz/Iron-Sights's releases](https://git
 
 ![Downloads of the game's packages over time](downloads.svg)
 
-As of 31 Dec 2026:
+As of 1 Jan 2027:
 
 | Platform | Downloads |
 |---|---:|
-| Windows | 6,051 |
-| Linux | 5,302 |
-| Steam Deck | 2,463 |
-| macOS | 733 |
-| **All game packages** | **14,549** |
+| Windows | 6,201 |
+| Linux | 5,421 |
+| Steam Deck | 2,508 |
+| macOS | 773 |
+| **All game packages** | **14,903** |
 
 | File | Downloads |
 |---|---:|
-| `Iron-Sights-windows-x64.zip` | 3,438 |
-| `Iron-Sights-windows-x86.zip` | 2,536 |
-| `build-info.json` | 1,489 |
-| `Iron-Sights-linux-x86_64.AppImage` | 1,481 |
-| `Iron-Sights-linux-i686.AppImage` | 1,476 |
-| `Iron-Sights-linux-i686.tar.gz` | 1,316 |
-| `Iron-Sights-steamdeck-i686.zip` | 1,301 |
-| `windows-x64-build-info.json` | 1,236 |
-| `Iron-Sights-steamdeck-x86_64.zip` | 1,162 |
-| `SHA256SUMS.txt` | 1,098 |
-| `Iron-Sights-linux-x86_64.tar.gz` | 1,029 |
-| `build-provenance.sigstore.json` | 908 |
-| `build-inputs.json` | 900 |
-| `linux-build-info.json` | 823 |
-| `SHA256SUMS-windows-x64.txt` | 753 |
-| `SHA256SUMS-linux.txt` | 742 |
-| `linux-x86_64-build-info.json` | 740 |
-| `Iron-Sights-macos-arm64.dmg` | 564 |
-| `SHA256SUMS-linux-x86_64.txt` | 553 |
-| `windows-x64-build-inputs.json` | 497 |
-| `macos-arm64-build-info.json` | 288 |
-| `macos-arm64-build-inputs.json` | 286 |
-| `linux-build-inputs.json` | 260 |
-| `SHA256SUMS-macos-arm64.txt` | 223 |
-| `linux-x86_64-build-inputs.json` | 188 |
-| `Iron-Sights-macos-arm64-update.tar.gz` | 169 |
+| `Iron-Sights-windows-x64.zip` | 3,536 |
+| `Iron-Sights-windows-x86.zip` | 2,588 |
+| `Iron-Sights-linux-x86_64.AppImage` | 1,525 |
+| `build-info.json` | 1,521 |
+| `Iron-Sights-linux-i686.AppImage` | 1,503 |
+| `Iron-Sights-linux-i686.tar.gz` | 1,338 |
+| `Iron-Sights-steamdeck-i686.zip` | 1,319 |
+| `windows-x64-build-info.json` | 1,270 |
+| `Iron-Sights-steamdeck-x86_64.zip` | 1,189 |
+| `SHA256SUMS.txt` | 1,125 |
+| `Iron-Sights-linux-x86_64.tar.gz` | 1,055 |
+| `build-provenance.sigstore.json` | 922 |
+| `build-inputs.json` | 913 |
+| `linux-build-info.json` | 837 |
+| `SHA256SUMS-windows-x64.txt` | 780 |
+| `linux-x86_64-build-info.json` | 770 |
+| `SHA256SUMS-linux.txt` | 755 |
+| `Iron-Sights-macos-arm64.dmg` | 584 |
+| `SHA256SUMS-linux-x86_64.txt` | 579 |
+| `windows-x64-build-inputs.json` | 512 |
+| `macos-arm64-build-info.json` | 304 |
+| `macos-arm64-build-inputs.json` | 300 |
+| `linux-build-inputs.json` | 266 |
+| `SHA256SUMS-macos-arm64.txt` | 237 |
+| `linux-x86_64-build-inputs.json` | 195 |
+| `Iron-Sights-macos-arm64-update.tar.gz` | 189 |
 | `Project-Midas-ADS-windows-x86.zip` | 77 |
-| **Every file** | **25,533** |
+| **Every file** | **26,189** |
 
 A download is one fetch of a file, as GitHub counts it: a new player, the game updating itself, a mirror or a bot all count the same. The browser build is not a download and is not counted.
 
