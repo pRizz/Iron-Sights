@@ -186,11 +186,11 @@ stage loads, by the stage's count; at Original every figure is Rare's:
   records through them. This was the `gfx_run_dl` crash players reported from
   2026-12-06 on (23 reports, 32-bit Windows, in play), and the one inside
   `freeBlood` itself (4 reports).
-- Not raised, with the reason: the rooms' prop list blocks (256 blocks of 15,
-  and the 512-entry lookup list `roomGetProps` fills without a bound), which a
-  kept body never enters; the run-time gun slots (30), since a body's guns
-  are freed when it is kept; and the on-screen list's sort, which is still
-  Rare's selection sort.
+- Not raised, with the reason: the rooms' prop list blocks (256 blocks of 15)
+  and the lookup list `roomGetProps` fills, which a kept body never enters
+  (that list holds every prop since 2027-01-01, [FORK-146](FORK-146.md)); the
+  run-time gun slots (30), since a body's guns are freed when it is kept; and
+  the on-screen list's sort, which is still Rare's selection sort.
 
 **Shared hooks in upstream files**, each inside `#ifndef TARGET_N64`:
 
@@ -488,9 +488,10 @@ were deleted afterwards, so the figures are here):
   the end of the run. Facility crashed in `propIsOfCdType` with either walk,
   and with no bodies kept or stained: 531 props had answered one
   `roomGetProps` query, whose list holds 512. That is a separate, inherited
-  limit, met here through hundreds of guns dropped in one place, and is not
-  fixed by this change. No 64-bit game was played with the change, and no
-  benchmark was run: the walk runs only when the stain store is full.
+  limit, met here through hundreds of guns dropped in one place, and was fixed
+  the same day ([FORK-146](FORK-146.md)). No 64-bit game was played with the
+  change, and no benchmark was run: the walk runs only when the stain store is
+  full.
 - *Not done.* The automated runs count and time more than they judge the
   picture: the session looked only at screenshots of the tunnel and of Dam's
   start, which show the bodies lying where they fell. No run opened a door

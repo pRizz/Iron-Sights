@@ -183,7 +183,16 @@ Rotate Image:
 #include "port_reinforcements_pools.h"
 #define MAX_PROPS (PORT_PROPS_STOCK + PORT_DEAD_BODIES_MOST_PROPS + PORT_REINFORCEMENTS_MOST_PROPS)
 #endif
+#ifdef TARGET_N64
 #define PTR_LIST_OBJECT_LOOKUP_INDICES_LEN 512
+#else
+/* FORK-146: roomGetProps lists each prop near a place once and never checks
+ * the end, so its list holds every prop there can be, and the -1. The heaviest
+ * level's figure at every level (23 KB): the list is made before a stage knows
+ * its Reinforcements share. Whole 16 bytes, as the 32-bit bank does not align
+ * what follows. */
+#define PTR_LIST_OBJECT_LOOKUP_INDICES_LEN ((MAX_PROPS + 1 + 7) & ~7)
+#endif
 #define BSS_8007161C_LEN 256
 #define BSS_8007161C_DATA_LEN 16
 #ifdef TARGET_N64
