@@ -30,7 +30,7 @@
 #define PORT_ARC_HAND_SPEED   16.666666f  /* generate_player_thrown_grenade: along the aim */
 #define PORT_ARC_HAND_LIFT    5.0f        /* ...plus this upwards */
 #define PORT_ARC_HAND_BOUNCE  0.3f        /* its Projectile.unk8C */
-#define PORT_ARC_HAND_FRICTION 0.13333333f /* its unk94: speed lost a field once it lies flat */
+#define PORT_ARC_HAND_FRICTION 0.13333333f /* its unk94, times PORT_SETTLE_SLIDE_CADENCE: speed lost a field once it lies flat */
 #define PORT_ARC_HAND_HOP     2.2222223f  /* a first bounce hops at least this fast */
 #define PORT_ARC_KNIFE_SPEED  25.0f       /* generate_player_thrown_knife: along the aim, plus the lift */
 #define PORT_ARC_LIGHT_BOUNCE 0.1f        /* a knife's or mine's Projectile.unk8C */
@@ -124,11 +124,9 @@ typedef struct PortArcLaunch {
     f32 tickStep;       /* fields a game tick moves it (g_GlobalTimerDelta): 1 at a
                          * steady 60 Hz, 60/tickhz above it; 0 reads as 1 */
     f32 slideFriction;  /* 0: it keeps PORT_ARC_SLIDE_FACTOR of its speed a field.
-                         * Otherwise a hand grenade's speed lost a field once it lies flat:
-                         * objectTick applies unk94 once a field, scaled at
-                         * 60 Hz by the tick's step (g_GlobalTimerDelta: 2 on
-                         * a frame that took two fields); above 60 Hz one
-                         * field's worth (SLIDE_FRICTION_STEP, FORK-070) */
+                         * Otherwise a hand grenade's speed lost a field once it lies flat,
+                         * unk94 by objectTick's GRENADE_SLIDE_CADENCE, at
+                         * any tick rate (FORK-070) */
 } PortArcLaunch;
 
 /* One free-flight parabola: start + vel*t - (0, g*t*t/2, 0), 0 <= t <= duration. */

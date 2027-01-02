@@ -30,22 +30,23 @@ static PortArcLaunch arcThrow(f32 vx, f32 fuse, f32 step)
 
     l.maxFields = fuse;
     l.floorClearance = PORT_ARC_HAND_CLEARANCE;
-    l.slideFriction = PORT_ARC_HAND_FRICTION;
+    l.slideFriction = PORT_ARC_HAND_FRICTION * PORT_SETTLE_SLIDE_CADENCE;
     l.bounce = PORT_ARC_HAND_BOUNCE;
     l.restHeight = PORT_ARC_HAND_REST;
     l.turnFields = PORT_ARC_HAND_TURN_FIELDS;
     return l;
 }
 
-/* At 60 Hz the game scales the slide's friction by the tick's step; while
- * frames take two fields each, the roll after the turn is half as long. */
-static void testArcThrownTickRate(void)
+/* The game brakes a landed grenade by three fields' friction a field (the
+ * console's frame), so its roll after the turn is a third of what one
+ * field's friction gives. */
+static void testArcThrownBrake(void)
 {
     ArcFixture fx = { 0.0f, TRUE, TRUE, 0.0f, FALSE, 0.0f, FALSE, 0 };
     PortArcWorld w = arcThrownWorld(&fx);
     PortArcLaunch l = arcThrow(4.0f, 2000.0f, 3.0f);
-    PortArcPath steady;
-    PortArcPath twoFields;
+    PortArcPath oneField;
+    PortArcPath console;
     f32 friction;
     f32 rollShort;
     f32 rollLong;
@@ -54,16 +55,16 @@ static void testArcThrownTickRate(void)
      * slides at 4 units a field. */
     l.pos.y = PORT_ARC_HAND_REST + 0.1f;
     l.vel.y = -3.0f;
-    portArcSimulateThrown(&l, &w, &steady);
-    l.slideFriction = PORT_ARC_HAND_FRICTION * 2.0f;
-    portArcSimulateThrown(&l, &w, &twoFields);
-    assert(steady.impact && twoFields.impact);
+    portArcSimulateThrown(&l, &w, &console);
+    l.slideFriction = PORT_ARC_HAND_FRICTION;
+    portArcSimulateThrown(&l, &w, &oneField);
+    assert(oneField.impact && console.impact);
     friction = PORT_ARC_HAND_FRICTION;
-    rollShort = twoFields.end.x;
-    rollLong = steady.end.x;
+    rollShort = console.end.x;
+    rollLong = oneField.end.x;
     /* The same flight and turn; past them, v^2 / 2f apart. */
     assert(rollLong > rollShort + 20.0f);
-    assert(fabsf((rollLong - rollShort) - (16.0f / (2.0f * friction)) * (1.0f - 0.5f)) < 6.0f);
+    assert(fabsf((rollLong - rollShort) - (16.0f / (2.0f * friction)) * (1.0f - 1.0f / PORT_SETTLE_SLIDE_CADENCE)) < 6.0f);
 }
 
 static f32 arcRestY(const ArcFixture *fx)
@@ -318,7 +319,7 @@ static void testProjectileArcThrown(void)
     testArcThrownRolls();
     testArcThrownFuse();
     testArcThrownWalls();
-    testArcThrownTickRate();
+    testArcThrownBrake();
     testArcThrownMine();
     testArcThrownMineFloor();
     testArcThrownKnife();

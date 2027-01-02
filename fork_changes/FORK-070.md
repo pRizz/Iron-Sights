@@ -1,5 +1,25 @@
 # FORK-070 — Thrown grenades slide the same at any tick rate
 
+**Since 2027-01-01 the slide's friction is upstream's** (owner decision, over
+the fork's one field): a landed grenade loses three fields of friction
+(`unk94`) on each field of its slide, at every tick rate. That is upstream
+1.1.0's `GRENADE_SLIDE_CADENCE` in `propobj.c`, which stands for the console's
+frame of about 20 a second. While a demo plays or is recorded the recorded
+step is used, as upstream has it. The fork's `SLIDE_FRICTION_STEP`,
+`portSettleFrictionStep` and `portSettleFrictionStepFor` are gone; the
+friction bullet and the 60 Hz wording below describe the time before. What
+stays the fork's is the spin: the turn a grenade settles with is measured
+over the last whole field. `PORT_SETTLE_SLIDE_CADENCE` in
+`port_settle_ticks.h` is the same figure for the Projectile Arc (FORK-069),
+and a static assertion in `propobj.c` holds the two together. It covers the
+player's and guards' grenades; knives and mines are unchanged. No setting.
+
+Measured with `audit_projectile_arc.ps1 -Mode grenade` on Dam, hidden, 19
+throws by each build, pitches -24 to -32 degrees, at 60 and 144 Hz: the whole
+throw covers a median 1,070 units (958 to 1,171), where it covered 1,642
+(1,231 to 1,797). The two rates agree: a -25 degree throw ends near 19,100
+along x at both. Guards' grenades were not watched.
+
 **Status:** Implemented on 2026-11-10 at the owner's request, after they saw
 hand grenades slide well past the Projectile Arc's ring (FORK-069) on Runway
 at their raised tick rate. Built for Windows (isolated worktree build) and

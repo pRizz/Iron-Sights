@@ -244,16 +244,12 @@ and the dash layout.
   and its vertical speed reversed times 0.3, a first bounce hopping at least
   2.22 units a field and a slower later one settling it (`objSettle`).
   Settled, it slides at its horizontal speed while it turns flat, then loses
-  0.133 units of speed a field (`unk94`) until it stops, resting 8.2 units
-  over the floor. At 60 Hz the game scales that friction by the tick's step
-  (`g_GlobalTimerDelta`), so a frame that runs two fields applies twice the
-  friction each pass; the prediction follows (`slideFriction`, by the step
-  of recent whole-field ticks, `portProjectileArcNoteTickStep`, smoothed and
-  rounded to 0.02). Above 60 Hz the game used to scale it by the tick's
-  fraction and slide grenades about 2.4 times as far at 144 Hz, which the
-  owner saw on Runway, the ring well short of where grenades stopped;
-  FORK-070 makes it a whole field's friction there, as the prediction now
-  assumes. Settled objects move with `objTryMovePropWithCollision`,
+  0.4 units of speed a field (`unk94`, 0.133, by upstream 1.1.0's cadence of
+  three fields, at any tick rate, since 2027-01-01: FORK-070) until it stops,
+  resting 8.2 units over the floor. The prediction uses the same figure
+  (`slideFriction`, `PORT_SETTLE_SLIDE_CADENCE`). Before that it was 0.133 a
+  field, scaled at 60 Hz by the tick's step.
+  Settled objects move with `objTryMovePropWithCollision`,
   not the airborne point test, so the slide asks a new `slide` world
   callback that makes the same stan calls (the line to the target and the
   object's width there against walls, objects, doors and characters; when
@@ -412,7 +408,7 @@ power runs out; a hand grenade hops once, settles and rolls to rest past
 its landing before its fuse, bursts in the air where a short fuse ends,
 comes back off a wall in the air, lands where field-by-field tests put it
 with fewer tests, stops its width short of a wall it rolls into, and at
-twice the friction (a 60 Hz frame of two fields) rolls v²/2f shorter for
+three times the friction (the console's brake) rolls v²/2f shorter for
 each f; a mine sticks to a wall and hops and rests on open floor, and over
 falls from 40 to 1,400 units turns from hopping to sticking to the floor
 exactly once (never back and forth), while at 144 Hz the highest fall still
@@ -530,3 +526,9 @@ into a character in game, a cooked hand grenade (the audit always held the
 trigger 30 fields), a knife striking a character, timed and proximity mines
 in game (they share the remote mine's throw), dual rocket launchers, and a
 browser build.
+
+**After upstream's brake (2027-01-01, FORK-070):** 19 throws by each build on
+Dam, hidden, at 60 and 144 Hz. A grenade stopped a median 16 units past the
+drawn arc's end in both builds; the range is -76 to 186 units now, where it
+was -301 to 212. The rest is the random spin it lands with, as before. Not
+timed: the arc's triangles and work are unchanged.

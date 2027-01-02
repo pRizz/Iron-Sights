@@ -19,11 +19,6 @@ static PortSettleSpin *spinRecord(Projectile *projectile)
     return (projectile != NULL && i >= 0 && i < PROJECTILES_ARR_MAX) ? &sSpin[i] : NULL;
 }
 
-f32 portSettleFrictionStep(void)
-{
-    return portSettleFrictionStepFor(portTickHz() != 60, g_GlobalTimerDelta);
-}
-
 /* objectTick's airborne branch, where it reads the axis before the spin. */
 void portSettleSpinNote(Projectile *projectile, const coord3d *axisBefore)
 {

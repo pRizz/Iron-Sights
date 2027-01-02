@@ -1,7 +1,8 @@
 /* Included by test_ads.c: a settled projectile slides the same at any tick
  * rate (FORK-070). At 60 Hz objSettle and the slide keep the inherited
- * step; above it the friction is a whole field's and the spin is the last
- * whole field's, even when the object settles on an in-between tick. */
+ * step; above it the spin is the last whole field's, even when the object
+ * settles on an in-between tick. The slide's friction is the console's three
+ * fields at every rate, as the Projectile Arc predicts. */
 static void testSettleTicks(void)
 {
     const coord3d a = { 1.0f, 0.0f, 0.0f };
@@ -10,10 +11,7 @@ static void testSettleTicks(void)
     coord3d prev;
     f32 step;
 
-    /* Friction: the tick's step at 60 Hz (2 on a frame of two fields), a
-     * field above it. */
-    assert(portSettleFrictionStepFor(FALSE, 2.0f) == 2.0f);
-    assert(portSettleFrictionStepFor(TRUE, 60.0f / 144.0f) == 1.0f);
+    assert(PORT_SETTLE_SLIDE_CADENCE == 3.0f);
 
     /* No whole-field spin seen yet: the current axis over one field. */
     portSettleSpinPick(&rec, TRUE, &b, 0.4166667f, &prev, &step);

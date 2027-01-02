@@ -99,11 +99,7 @@ extern s32 portPickupAnyPitch(void);   /* video.c [display] pickup_any_pitch; we
  * one-field steps smear across sub-ticks and drift from the pauses (murkantor/Project-Midas#27). */
 #undef MONITOR_TIMER_DELTA
 #define MONITOR_TIMER_DELTA ((portTickHz() != 60) ? (f32) g_ClockTimer : g_GlobalTimerDelta)
-/* FORK-070: a settled projectile's slide loop runs once per whole field, so
- * above 60 Hz each pass is one field of friction, not the tick's fraction
- * (which let grenades slide 2.4 times as far at 144 Hz). 60 Hz unchanged. */
-#include "port_settle_ticks.h"
-#define SLIDE_FRICTION_STEP portSettleFrictionStep()
+#include "port_settle_ticks.h" /* FORK-070: the turn a landed grenade settles with */
 
 #if defined(VERSION_JP)
 #define OBJECT_INTERACTION_TIMER_DELTA g_JP_GlobalTimerDelta
@@ -134,6 +130,8 @@ extern s32 portPickupAnyPitch(void);   /* video.c [display] pickup_any_pitch; we
  * to frame rate. 3.0 matches the N64's roughly 20 fps frame, the same as
  * gunfire.c's PLAYER_LAUNCH_CADENCE, where 60Hz PC play would be 1.0. */
 #define GRENADE_SLIDE_CADENCE           3.0f
+_Static_assert((int) GRENADE_SLIDE_CADENCE == (int) PORT_SETTLE_SLIDE_CADENCE,
+               "the Projectile Arc predicts this brake"); /* FORK-069 */
 
 #if defined(VERSION_EU)
 
@@ -5961,7 +5959,16 @@ s32 objTick(struct PropRecord *prop)
 						{
 							if (Rocket->unk94 > 0.0f)
 							{
-								temp_f12_5 = (Rocket->unk94 * SLIDE_FRICTION_STEP) / sqrtf((Rocket->speed.f[0] * Rocket->speed.f[0]) + (Rocket->speed.f[2] * Rocket->speed.f[2]));
+								{ /* GE_TICKHZ: on N64 a landed grenade's brake scaled with the frame's
+								   * delta (about 3 fields) on every field of this loop, so pin that
+								   * console cadence live and use the recorded delta in demo replay to
+								   * keep demos in sync. */
+									f32 cad = portDemoCadenceActive(1)
+												? g_GlobalTimerDelta
+												: GRENADE_SLIDE_CADENCE;
+
+									temp_f12_5 = (Rocket->unk94 * cad) / sqrtf((Rocket->speed.f[0] * Rocket->speed.f[0]) + (Rocket->speed.f[2] * Rocket->speed.f[2]));
+								}
 								if (temp_f12_5 >= 1.0f)
 								{
 									Rocket->speed.f[0] = 0.0f;

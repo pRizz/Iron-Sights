@@ -76,12 +76,12 @@ commit is missing. Mended then: the sight's size in Co-Op
 (a crash report's `addr2line` line, and the symbol file that
 `package_release.ps1` copies, which is `ProjectMidas.syms`).
 
+Decided then: landed grenades take upstream's brake
+(`GRENADE_SLIDE_CADENCE`), which the merge had left out for the fork's own
+([FORK-070](FORK-070.md)).
+
 Known and left:
 
-- **Landed grenades** slide as the fork's 60 Hz rule has it
-  ([FORK-070](FORK-070.md)). Upstream 1.1.0 brakes them three times as hard
-  (`GRENADE_SLIDE_CADENCE`), its figure for the console's 20 frames a
-  second. Its constant is in `propobj.c`, unused. The owner's to decide.
 - **Player Windows in Co-Op** shows every view in every window. Each
   Co-Op view is a whole frame placed by `G_SUBSCREEN_EXT`, so the rectangle
   handed to the renderer is the whole screen. The code is upstream's,

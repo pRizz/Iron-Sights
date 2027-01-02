@@ -49,6 +49,7 @@ The days before 2026-12-05 were written on that day from the commit history.
 - Fixed updates not installing on Windows and Linux after some releases: the game looked for a download that was not there ([FORK-095](fork_changes/FORK-095.md), [FORK-139](fork_changes/FORK-139.md))
 - Fixed the sight being half size in two-player Co-Op ([FORK-010](fork_changes/FORK-010.md))
 - Fixed black windows with HDR Output and Player Windows both on; HDR Output is off while the windows are open ([FORK-082](fork_changes/FORK-082.md))
+- Changed thrown grenades to stop sooner after they land, as on the N64; the Projectile Arc shows the new distance ([FORK-070](fork_changes/FORK-070.md), [FORK-069](fork_changes/FORK-069.md))
 
 ## 2026-12-28
 

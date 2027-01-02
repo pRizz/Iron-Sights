@@ -64,15 +64,13 @@ void portProjectileArcFlightFor(PortArcLaunch *launch)
     launch->strikes = kind == PORT_ARC_KNIFE;
     launch->tickStep = sArcTickStep;
     launch->slideFriction = (kind == PORT_ARC_THROWN)
-        ? PORT_ARC_HAND_FRICTION * portSettleFrictionStepFor(portTickHz() != 60, sArcTickStep) : 0.0f;
+        ? PORT_ARC_HAND_FRICTION * PORT_SETTLE_SLIDE_CADENCE : 0.0f;
 }
 
 /* portProjectileArcTick, each tick: the step of the latest whole-field tick
- * (g_GlobalTimerDelta where g_ClockTimer > 0), which at 60 Hz scales a
- * settled grenade's friction: 1 at a steady rate, 2 while frames take two
- * fields. Above 60 Hz the game applies a whole field's friction
- * (SLIDE_FRICTION_STEP in propobj.c, FORK-070). Smoothed and rounded so a
- * steady rate gives a steady launch (a changed launch is predicted again). */
+ * (g_GlobalTimerDelta where g_ClockTimer > 0): 1 at a steady 60 Hz, 2 while
+ * frames take two fields. Smoothed and rounded so a steady rate gives a
+ * steady launch (a changed launch is predicted again). */
 void portProjectileArcNoteTickStep(void)
 {
     static f32 smooth = 1.0f;
