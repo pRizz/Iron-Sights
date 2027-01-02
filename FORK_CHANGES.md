@@ -57,6 +57,7 @@ publication state.
 
 ## Inventory
 
+- [FORK-151](fork_changes/FORK-151.md) — Android build
 - [FORK-150](fork_changes/FORK-150.md) — Upstream 1.1.0 integration (baseline 9930e8cc)
 - [FORK-149](fork_changes/FORK-149.md) — A made-up DualSense for harness runs
 - [FORK-148](fork_changes/FORK-148.md) — Upstream 1.1.0 merge plan

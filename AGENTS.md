@@ -467,6 +467,14 @@ from there. A worktree's gallery run passes its own executable.
   do not reopen its recorded decisions or the 64-bit and macOS plans', never
   let a ROM reach anything but the builder's own install, and update its
   milestone status table before handing off.
+- The Android build (AND-001 to AND-006, FORK-151) follows the accepted
+  [Android plan](scripts/port/android_plan.md). Read it before resuming, do
+  not reopen its recorded decisions or the 64-bit plan's, never let a ROM or
+  the release signing key reach Git, a log, a CI artifact or an APK, never
+  install the Android SDK or accept its licence for the owner, and update
+  its milestone status table before handing off. Android defines
+  `__linux__`: read every Linux branch a change touches for whether it
+  means Android too.
 - The native Windows x64 build (WIN64-001 to WIN64-004) follows the accepted
   [Windows x64 plan](scripts/port/windows_x64_plan.md). Read it before
   resuming, do not reopen its recorded decisions or the 64-bit plan's, keep
