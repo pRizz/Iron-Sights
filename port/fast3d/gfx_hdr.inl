@@ -232,7 +232,10 @@ static void gl_hdr_sync(uint32_t w, uint32_t h) {
     const bool want = g_PortGraphicsRender.hdr_output && gfx_framebuffers_enabled && !flipped_off &&
                       !portIconStageActive();
 #else
-    const bool want = g_PortGraphicsRender.hdr_output && gfx_framebuffers_enabled && !gl_es && !flipped_off;
+    /* Not with Player Windows (upstream 1.1.0): each window is drawn and swapped
+     * by itself through GL's framebuffer 0, and this presenter has one window. */
+    const bool want = g_PortGraphicsRender.hdr_output && gfx_framebuffers_enabled && !gl_es && !flipped_off &&
+                      gfx_player_windows_active() < 2;
 #endif
     if (!want) {
         gl_hdr_stop();

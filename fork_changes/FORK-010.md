@@ -306,3 +306,14 @@ is 0.05 to 0.09 ms a frame more while the reticle or a cursor shows, about
 a tenth of this laptop's Render ms in play. Visual Reticle Shading at Off
 draws 500, the arms' two pieces being the 24 over 476. The browser runner's
 Render ms was not checked.
+
+**Since 2027-01-01, Co-Op's wide views (FORK-150):** in Co-Op with a
+full-width half view the rest of the HUD is drawn twice as large
+(upstream's `PORT_COOP_HUD_SCALE`), and upstream's own sight grows with it.
+The merge had left the fork's sight in `port/src/port_sight.c` out, so the
+reticle and the always-on cross were half the size they have in solo. They
+take the same factor now while `portCoopHudScaleOn()`, and the colour comes
+from upstream's `portSeatCrosshairColor`, which gives the same colour as
+before for players on one machine. The triangles and draw calls are
+unchanged. `test_upstream_merge.sh` checks the size. Hidden runs on Dam at
+1280x720 show the cross in Co-Op at solo's size and solo's own unchanged.

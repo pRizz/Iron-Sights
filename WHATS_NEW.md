@@ -47,6 +47,8 @@ The days before 2026-12-05 were written on that day from the commit history.
 - Fixed a crash in long fights where hundreds of dropped guns lay in one area ([FORK-146](fork_changes/FORK-146.md))
 - Fixed the Apple TV giving up on its weapon icons, and so showing names instead, when it first started with HDR Output on ([FORK-019](fork_changes/FORK-019.md))
 - Fixed updates not installing on Windows and Linux after some releases: the game looked for a download that was not there ([FORK-095](fork_changes/FORK-095.md), [FORK-139](fork_changes/FORK-139.md))
+- Fixed the sight being half size in two-player Co-Op ([FORK-010](fork_changes/FORK-010.md))
+- Fixed black windows with HDR Output and Player Windows both on; HDR Output is off while the windows are open ([FORK-082](fork_changes/FORK-082.md))
 
 ## 2026-12-28
 

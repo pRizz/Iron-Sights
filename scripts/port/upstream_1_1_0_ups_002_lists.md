@@ -461,3 +461,14 @@ verified (2026-12-28). A line with a stage's name waits for that stage.
   second, and the sound's ten-second line then reports a low drain rate
   ("WRONG RATE"); check on `main`'s game whether its line does the same
   before treating it as the branch's
+
+## Closed on 2027-01-01
+
+Every line above was read again beside `main` after the landing (`31fb29f5`),
+and this page is closed. What was still open was mended, or is listed under
+"Known and left" in [FORK-150](../../fork_changes/FORK-150.md): the grenade
+slide, Player Windows in Co-Op, and the prop pool for mods. Mended: the Co-Op
+size of the sight and its colour by seat, HDR Output with Player Windows, and
+the names in the crash report. The mission clock stays the fork's: solo only,
+with its own format. Player Windows' frame for each match view was checked in
+a hidden run of Temple with two players.

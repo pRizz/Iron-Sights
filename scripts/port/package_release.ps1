@@ -170,7 +170,7 @@ function PlatformSet([string]$suffix, [string]$winDir, [string]$deckDir, [string
     $win = Join-Path $out "windows$suffix"; Common $win
     Copy-Item (Join-Path $root "$winDir\IronSights.exe") $win
     Copy-Item (Join-Path $root "$winDir\SDL3.dll") $win
-    if (Test-Path (Join-Path $root "$winDir\IronSights.syms")) { Copy-Item (Join-Path $root "$winDir\IronSights.syms") $win }   # crash reports name frames from it
+    if (Test-Path (Join-Path $root "$winDir\ProjectMidas.syms")) { Copy-Item (Join-Path $root "$winDir\ProjectMidas.syms") $win }   # crash reports name frames from it
     # the soft reset's range table for THIS exe (docs/port/soft-reset.md);
     # without it soft reset is unavailable
     if (Test-Path (Join-Path $root "$winDir\ge.snap")) {
@@ -183,13 +183,13 @@ function PlatformSet([string]$suffix, [string]$winDir, [string]$deckDir, [string
     # 2026-10-18: a Linux user got 'libSDL2-2.0.so.0 missing' (a 64-bit distro has no
     # i386 SDL). Ship the deck's RUNPATH $ORIGIN exe and the portable SDL3 here too.
     Copy-Item (Join-Path $root "$deckDir\IronSights") $lin
-    if (Test-Path (Join-Path $root "$deckDir\IronSights.syms")) { Copy-Item (Join-Path $root "$deckDir\IronSights.syms") $lin }   # crash reports name frames from it
+    if (Test-Path (Join-Path $root "$deckDir\ProjectMidas.syms")) { Copy-Item (Join-Path $root "$deckDir\ProjectMidas.syms") $lin }   # crash reports name frames from it
     Copy-Item $sdlso (Join-Path $lin "libSDL3.so.0")
     "Needs a $arch Linux with $glibcNote. SDL3 is bundled.`r`nIf ./IronSights says 'Permission denied': chmod +x IronSights (the archive does not keep the exec bit).`r`n" | Add-Content -Encoding ASCII (Join-Path $lin "README.txt")
 
     $deck = Join-Path $out "steamdeck$suffix"; Common $deck
     Copy-Item (Join-Path $root "$deckDir\IronSights") $deck
-    if (Test-Path (Join-Path $root "$deckDir\IronSights.syms")) { Copy-Item (Join-Path $root "$deckDir\IronSights.syms") $deck }   # crash reports name frames from it
+    if (Test-Path (Join-Path $root "$deckDir\ProjectMidas.syms")) { Copy-Item (Join-Path $root "$deckDir\ProjectMidas.syms") $deck }   # crash reports name frames from it
     Copy-Item $sdlso (Join-Path $deck "libSDL3.so.0")
     "Needs $glibcNote (an older SteamOS fails with 'GLIBC_... not found').`r`nStart it with: sh run.sh  (or chmod +x run.sh IronSights once - the archive does not keep the exec bit).`r`n" | Add-Content -Encoding ASCII (Join-Path $deck "README.txt")
     # LF line endings: this runs on the deck

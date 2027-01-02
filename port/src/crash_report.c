@@ -589,7 +589,7 @@ void portCrashReportFinish(void)
 
     fprintf(f, "\n== For developers ==\n");
     fprintf(f, "  Frames name functions from ProjectMidas.syms beside the exe. For file:line run\n");
-    fprintf(f, "  addr2line -f -i -e ProjectMidas.exe <address> on the same build.\n");
+    fprintf(f, "  addr2line -f -i -e IronSights.exe <address> on the same build.\n");
     fflush(f);
     reportPrune();
 }

@@ -4,6 +4,7 @@
 #include <fr.h>
 #include "game/player.h"
 #include "game/bondview.h"
+#include "game/options.h"
 #include "port_ads.h"
 #include "port_hud.h"
 #include "port_crosshair.h"
@@ -22,13 +23,13 @@ static void portDrawTarget(Gfx **gdl, s32 ring, f32 scopeBlend, const f32 *at)
 {
     extern f32 portAimReachX(void);
     extern f32 g_bondviewSceneWideFactor;
-    extern s32 portPlayerCrosshairColor(s32 player);
+    extern s32 portSeatCrosshairColor(s32 pn); /* options.c */
     Gfx *g = *gdl;
     f32 x = (at != NULL) ? at[0] : g_CurrentPlayer->crosshair_angle.x;
     f32 y = (at != NULL) ? at[1] : g_CurrentPlayer->crosshair_angle.y;
     f32 scaleX = 1.0f;
     const f32 reach = portAimReachX();
-    s32 color = portPlayerCrosshairColor(get_cur_playernum());
+    s32 color = portSeatCrosshairColor(get_cur_playernum());
     u32 alpha = 220;
     if (scopeBlend > 0.0f)
     {
@@ -45,7 +46,9 @@ static void portDrawTarget(Gfx **gdl, s32 ring, f32 scopeBlend, const f32 *at)
     }
     const f32 hudScale = (!ring && scopeBlend == 0.0f
         ? portCrosshairSizeScale(portHudScaleActive())
-        : (portHudScaleActive() ? 0.5f : 1.0f)) * (at != NULL ? at[3] : 1.0f);
+        : (portHudScaleActive() ? 0.5f : 1.0f)) * (at != NULL ? at[3] : 1.0f)
+        /* a full-width half view in Co-Op: the sight grows with the rest of the HUD, as upstream's does */
+        * (portCoopHudScaleOn() ? PORT_COOP_HUD_SCALE : 1.0f);
     if (at != NULL && at[2] >= 0.0f)
         g = portHudReticleDashed(g, x, y, scaleX * hudScale, hudScale,
             ((u32)(color < 0 ? PORT_HUD_RETICLE_RED : color) << 8) | (alpha * 2 / 3), at[2]);

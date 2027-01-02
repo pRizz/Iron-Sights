@@ -10,7 +10,7 @@ static struct player player;
 struct player *g_CurrentPlayer = &player;
 f32 g_bondviewSceneWideFactor = 2.0f;
 static f32 baseFov = 90.0f, adsBlend, scopeBlend, reach = 1.0f;
-static s32 weaponFov = 1, hudScale, calls, ringDrawn, dashedDrawn, adsDual;
+static s32 weaponFov = 1, hudScale, coopWide, calls, ringDrawn, dashedDrawn, adsDual;
 static f32 drawnX, drawnY, drawnScaleX, drawnScaleY;
 static u32 drawnColor;
 
@@ -23,7 +23,8 @@ s32 portAdsDualActive(void) { return adsDual; }
 s32 get_cur_playernum(void) { return 0; }
 f32 portAimReachX(void) { return reach; }
 f32 bondviewAimUnpinX(f32 x) { return x * 2.0f; }
-s32 portPlayerCrosshairColor(s32 playerNum) { return 0x123456; }
+s32 portSeatCrosshairColor(s32 pn) { return 0x123456; }
+s32 portCoopHudScaleOn(void) { return coopWide; }
 s32 portAlwaysCrosshair(void) { return 1; }
 s32 portHudScaleActive(void) { return hudScale; }
 s16 viGetViewLeft(void) { return 20; }
@@ -91,6 +92,10 @@ static void sightChecks(void)
     portHudGunSight(&gdl);
     assert(calls == 1 && ringDrawn && drawnX == 100.25f && drawnY == 90.5f);
     assert(drawnScaleX == 1.0f && drawnColor == 0x123456dc);
+    coopWide = 1;                                     /* Co-Op's full-width half: twice the size, as its HUD */
+    portHudGunSight(&gdl);
+    assert(calls == 2 && ringDrawn && drawnX == 100.25f && drawnScaleX == 2.0f && drawnScaleY == 2.0f);
+    coopWide = 0; calls = 1;
     hudScale = 1; reach = 2.0f; player.gunsightmode = GUNSIGHTREASON_NOTAIMING;
     portHudGunSight(&gdl);
     assert(calls == 2 && !ringDrawn && drawnX == 200.5f && drawnY == 90.5f);

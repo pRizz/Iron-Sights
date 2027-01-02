@@ -1529,3 +1529,12 @@ row changed HDR Paper White while the game ran, but a saved value was not
 read at the next start: a hidden run with 300 saved answered 200. That
 reading is now under `GE_GPU`, which the fork builds off, and the same run
 answers 300. Not seen on an HDR display.
+
+**Off with Player Windows (2027-01-01, FORK-150):** upstream 1.1.0's Player
+Windows draws and swaps each player's window through GL's framebuffer 0,
+which HDR Output replaces, and its presenter has one window. With both on,
+every window was black (seen in hidden runs with `GE_HDR_FORCE=1`).
+`gl_hdr_sync` now holds HDR Output off while two or more player windows
+exist, and it returns when they close. Player Windows' help says so. The same
+run draws the main window's picture after the change. Not seen on an HDR
+display, nor on a Mac.

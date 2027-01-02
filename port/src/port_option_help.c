@@ -203,7 +203,7 @@ static const struct PortOptHelp sHelp[] = {
     { "mp_no_armor",        "No body armor on the map." },
     { "mp_hud_wide",        "Wide puts ammo and messages at the edges of each view." },
     { "mp_pillarbox",       "Plays in 4:3 with black side bars." },
-    { "mp_player_windows",  "P2 to P4 each get their own window." },
+    { "mp_player_windows",  "P2 to P4 each get their own window. HDR Output is off meanwhile." },
     { "mp_friendly_fire",   "Teammates can hurt each other." },
 
     /* MOUSE AND KEYBOARD */
